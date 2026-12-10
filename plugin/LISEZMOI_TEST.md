@@ -1,0 +1,378 @@
+# Procedural Armor Destruction 0.15.3 — version de test
+
+(Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
+
+Les coups sur une épaule usent l'épaulière ; à 100 elle **casse et tombe au sol**. Ça marche **sans Community Shaders** : le plugin retire les triangles de la plaque sur l'armure portée, pour n'importe quelle armure.
+**Depuis la 0.9.5** : jamais de membre invisible ; si une partie n'a rien dessous, ton vrai bras ou ta vraie jambe est montré à sa place. **Depuis la 0.9.2** : les épaulières soudées (armure de peau, fourrure) sont découpées. **Touches** : F8 = coup d'essai, zone après zone ; Maj + F8 = tout réparer.
+Cases cochées `[x]` : vues bonnes en jeu par toi.
+Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent les coups.
+**Nouveau en 0.7.1** : les **réglages du menu en français** ; la main/le pied du corps de dessous a la **teinte de peau** de l'acteur ; un **éclat** qui part tombe au sol, fait son bruit et est annoncé (« Casque de fer : un morceau s'en détache ! ») ; **compatibilité** : on ne touche plus jamais au mesh d'un mort (Flesh and Steel coupe les cadavres), Locational Damage AE est détecté (réglage `fWithLocationalDamage`) ; la réparation suit les recettes de **CCOR** (vérifié hors du jeu : `plugin\work\reparation_ccor.md`).
+**Déjà en 0.7** (points 13 à 21) : vue à la **première personne** (casse et bosses aussi sur tes bras en vue subjective) ; ta pièce détruite (et celle d'un compagnon) **tombe au sol en vrai objet**, à ramasser puis réparer ; **son** de la pièce quand elle casse ; l'usure tient compte aussi de l'**indice d'armure** de la pièce et du **niveau** du porteur ; **déchirures** du tissu et du cuir (trous là où il y a la peau dessous) ; **éclats** (bandes de visière, cornes, ornements) ; messages et menu **en français** ; deux essais désactivés par défaut : **corps de dessous** (main/pied sous un gantelet/une botte cassé·e d'un côté) et **decals du jeu**.
+**Déjà en 0.6.1** : l'établi répare aussi les pièces des **compagnons** proches (tu paies ; une pièce détruite est remise sur eux) ; la lecture des meshes est gardée en mémoire (un coup coûte moins) et le journal dit combien de millisecondes prend chaque mise à jour ; les ennemis qui ne sont plus autour de toi sont oubliés.
+**Déjà en 0.6** : **toutes les parties** peuvent casser seules, à gauche et à droite : épaulières, plaques de bras, tassettes, genouillères et plaques de jambes — à condition qu'il reste quelque chose dessous dans la même armure (sinon la main, le pied ou le bras disparaîtraient : un gantelet qui EST la main reste entier, il se détruit d'un bloc). **Bosses** sans Community Shaders : le mesh est enfoncé là où tombent les coups (métal, cuir moitié moins, jamais le tissu), gardées dans la sauvegarde. (Épaulières soudées : voir 0.9.2.) Aperçus de tout ça sur tes armures, hors du jeu : `plugin\work\preview\*.png`.
+**Déjà en 0.5** : les **boucliers** s'usent quand ils parent (la compétence Parade les protège) et tombent quand ils sont détruits ; une **pièce usée protège moins** là où elle couvre (jusqu'à +20 % de dégâts juste avant de casser). Un coup paré au bouclier n'use plus l'armure derrière.
+**Déjà en 0.4** : **toutes les pièces** (cuirasse, casque, gantelets, bottes) s'usent sous les coups : à 50 « damaged », à 100 **détruite** — elle tombe au sol et ne peut plus être portée avant réparation (celle d'un ennemi disparaît : rien à piller). L'usure dépend du coup, du matériau (tissu > cuir > métal) et de la compétence d'armure du porteur. **Menu en jeu** avec SKSE Menu Framework : état de tes pièces, coups de test, tous les réglages, bouton pour les enregistrer.
+**Déjà en 0.3** : l'état est **gardé dans la sauvegarde** (joueur et compagnons ; les ennemis sont oubliés) ; un coup sur une **épaule nue** fait plus de dégâts (×1,25 par défaut) ; l'**établi d'armurier** ou la **forge** répare, en payant avec le matériau de l'armure (lingot de fer pour le fer…).
+
+## Il faut
+- SKSE, Address Library
+- Core Impact Framework (pour les coups en combat ; sans lui, seules les touches de test marchent)
+- Community Shaders : **non** (seulement pour les marques fines)
+- SKSE Menu Framework : facultatif (sans lui, tout se règle dans l'INI) — tu l'as (3.5)
+
+## Installation
+Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.16.0 — sans Core Impact Framework, lame qui se courbe
+- [ ] Le journal dit « 0.16.0 loaded » et « built without Core Impact Framework (no GPL code): blows are read from the game ». CIF peut rester installé.
+- [ ] En combat : les armures s'abîment toujours là où les coups tombent, les boucliers quand on pare, ton arme s'use en frappant.
+- [ ] « Wear down my weapon » avec une épée jusqu'à 80-90 : la lame se **courbe un peu** vers la pointe (vue de côté) ; puis elle se brise comme avant.
+- [ ] Frappé sur une épaule nue : un peu plus de dégâts (journal « protection (game hits) »), jamais mortels à eux seuls.
+
+## Essai 0.15.5 — profil « Plus de dégâts »
+- [ ] Menu, page Settings, en haut : bouton **Plus de dégâts**. Puis en combat ou F8 : les morceaux partent en 2 coups environ au même endroit, plus gros ; les pièces s'usent bien plus vite. « Enregistrer dans l'INI » pour le garder. Trop fort : bouton Brutal ou Équilibré.
+
+## Essai 0.15.4 — objets du corps (à faire avant la liste 0.15.3)
+- [ ] Installer la 0.15.4, écraser l'INI. Charger la partie où « HDTSMPObjectBase - destroyed » apparaissait : le journal dit « body object: … put back on », la physique du corps (GT Softbody) revient.
+- [ ] Page Status : plus de ligne HDTSMPObjectBase ni TNG GenitalCover.
+- [ ] Une armure de Drémora (non jouable) portée par un Drémora : elle s'abîme toujours en combat.
+
+## Essai 0.15.3 — LA LISTE À SUIVRE
+Elle remplace toutes les listes plus bas, gardées pour le détail. **Sauvegarder avant**, dans un emplacement à part. S'arrêter à la première étape qui ne va pas : la suite dépend d'elle.
+Menu : SKSE Menu Framework, « Procedural Armor Destruction ». F8 = coup là où la caméra regarde. Maj + F8 = tout réparer. « Test key strikes with » : 1 masse, 2 lame, 3 flèche, 4 feu, 7 acide.
+
+### Étape 1 — cinq minutes, l'essentiel
+- [ ] Installer la 0.15.3 avec Vortex, écraser l'INI. Le jeu démarre.
+- [ ] Armure de plaques (Iron Reinforced, ébène ou Wind Ruler), « Test key strikes with » = 1, caméra **face au torse**, F8 sans bouger : une bosse, puis une fissure, puis un bout qui part et tombe. Le premier coup peut mettre une seconde à se voir.
+- [ ] Dans le trou : la peau, de la bonne couleur.
+- [ ] Caméra vers **une épaule**, F8 : l'épaulière pend de travers, puis tombe.
+- [ ] Maj + F8 : tout redevient neuf.
+- [ ] Refaire quelques dégâts, sauvegarder, recharger : les mêmes dégâts, rien ne retombe.
+
+### Étape 2 — boucliers, armes, chiffre d'armure
+- [ ] Page Status, « Shield (block) » : marque, puis trou ; **le morceau qui tombe est visible**.
+- [ ] « Wear down my weapon », épée ordinaire en main droite : ébréchures, puis la lame se brise ; **le bout qui tombe est visible**.
+- [ ] Ranger et ressortir l'arme, puis le bouclier : un seul de chaque, toujours abîmé.
+- [ ] Chiffre d'armure de l'inventaire : il baisse après plusieurs « Chest », revient après Maj + F8.
+- [ ] Vue subjective : bras, bouclier et arme corrects.
+
+### Étape 3 — en vrai
+- [ ] Un combat contre des bandits : leurs armures s'abîment où tu frappes, pas d'à-coups.
+- [ ] Vêtement, « Test key strikes with » = 4 (feu) : trous brûlés. Puis 7 (acide) sur du métal : trou rongé.
+- [ ] Deux ou trois de tes armures moddées préférées : noter celles qui rendent mal.
+- [ ] Charger une sauvegarde plus ancienne : armure, bouclier et arme sont comme dans cette sauvegarde.
+- [ ] **En dernier** : cocher « Scorch marks », refaire le feu. Si l'armure devient noire ou invisible : décocher, Maj + F8.
+
+### À me dire
+Ce qui marche, ce qui est laid (une capture suffit), et si les bouts partent trop tôt, trop tard ou trop gros. **Après un plantage ou un défaut, ne pas relancer le jeu** avant que j'aie lu le journal : il s'efface à chaque lancement.
+Revenir en arrière : décocher « Damage where the blow lands » rend le fonctionnement de la 0.9. Pour réinstaller la 0.9.4 ou la 0.9.5, reprendre la sauvegarde faite avant.
+
+## Essai 0.15.2 — armures enchantées
+Ce zip contient tout ; faire d'abord les essais plus anciens, plus bas.
+- [ ] Deux vêtements semblables, l'un enchanté contre le feu. « Test key strikes with » = 4, F8 le même nombre de fois sur chacun : l'enchanté est **nettement moins brûlé**, mais un peu quand même.
+- [ ] Le journal a des lignes « ward: » avec le bon pourcentage (je peux les lire pour toi).
+- [ ] Pièce enchantée abîmée puis réparée : l'enchantement est toujours là.
+- [ ] Pièce enchantée détruite, ramassée, réparée à la forge : l'enchantement est toujours là.
+
+## Essai 0.15.1 — sorts des mods, acide, pierre
+Ce zip contient tout ; faire d'abord les essais plus anciens, plus bas.
+- [ ] « Test key strikes with » = 7 (acide), armure de plaques, F8 une dizaine de fois : un trou rongé, rien ne tombe.
+- [ ] = 8 (pierre) : une bosse, comme avec une masse.
+- [ ] Un sort d'acide de Venomancy, ou de pierre de Natura, reçu ou lancé sur un ennemi en armure : le même effet.
+- [ ] Deux ou trois de tes sorts bizarres : noter ceux qui font quelque chose d'absurde, ou rien alors qu'ils devraient. Une ligne dans `ProceduralArmorDestruction_Spells.ini` les corrige.
+
+## Essai 0.15.0 — chiffre d'armure et sorts
+Ce zip contient tout. **Faire d'abord « D'abord, l'essentiel » de l'essai 0.10.0**, puis les essais 0.13.0 et 0.14.0, puis :
+- [ ] Noter le chiffre d'armure dans l'inventaire. Page Status, « Chest » une dizaine de fois : **le chiffre baisse**. Maj + F8 : il revient exactement comme avant.
+- [ ] Sauvegarder avec une armure usée, recharger : même chiffre, pas plus bas.
+- [ ] Robe ou vêtement, « Test key strikes with » = 4 (feu), F8 plusieurs fois : des **trous brûlés**, rien ne tombe.
+- [ ] Armure de plaques, feu : pas de trou ni de bosse.
+- [ ] Un vrai mage ou un dragon : le tissu brûle, pas d'à-coups pendant un jet de flammes.
+- [ ] **En dernier, après une sauvegarde** : cocher « Scorch marks », refaire le feu (4) et la foudre (6). Traces noires ou brunes à l'endroit. Si l'armure devient noire, invisible ou bizarre : décocher, Maj + F8, et me le dire.
+
+## Essai 0.14.0 — épaulière qui pend, sons, éclats, vue subjective
+Ce zip contient tout. **Faire d'abord « D'abord, l'essentiel » de l'essai 0.10.0 et l'essai 0.13.0**, plus bas, puis :
+- [ ] Iron Reinforced Armor ou Wind Ruler, caméra vers une épaule, F8 au même endroit : vers le cinquième coup, « is coming loose » et l'épaulière **pend de travers** ; quelques coups plus tard elle tombe.
+- [ ] Marcher, lever l'arme avec l'épaulière qui pend : elle suit le bras, ne s'étire pas, ne traverse pas trop le corps.
+- [ ] Un bout qui se détache : son de métal, de bois ou de tissu selon la matière, étincelles ou poussière, puis un bruit quand il touche le sol.
+- [ ] Pas de son en double gênant avec Dynamic Impact ou MIF.
+- [ ] Vue subjective, après avoir perdu une manche ou une épaulière (Sombrage, Wind Ruler) : on voit le bras nu, entier, de la bonne couleur.
+- [ ] Maj + F8 : l'épaulière revient droite, le bras ajouté disparaît.
+
+## Essai 0.13.0 — casse réaliste
+Ce zip contient tout : armures, boucliers, armes. **Commencer par « D'abord, l'essentiel » de l'essai 0.10.0**, plus bas, puis :
+- [ ] Armure de plaques (ébène, Wind Ruler), masse (« Test key strikes with » = 1), F8 au même endroit : bosse, puis **fissure**, puis un bout qui part **jusqu'au bord de la plaque**, pas un trou rond.
+- [ ] Le trou ne se referme jamais en continuant à frapper.
+- [ ] Pas de peau qui ressort au milieu d'une bosse.
+- [ ] Par le trou, on voit la peau ou l'intérieur de l'armure, pas le décor.
+- [ ] Bouclier impérial ou de fer, « Shield (block) » : un **bout de planche** part, la ferrure reste.
+- [ ] Deux ou trois de tes armures moddées préférées : rien d'étiré, rien de laid. Noter leurs noms sinon.
+- [ ] À dire : les bouts partent-ils trop tôt, trop tard, trop gros ? (réglages « Blows before a piece comes off » et « Size of what comes off »)
+
+## Essai 0.12.0 — armes
+Ce zip contient aussi les essais 0.10.0 (armures) et 0.11.0 (boucliers) ci-dessous. **Commencer par « D'abord, l'essentiel » de la 0.10.0.**
+- [ ] Épée de fer ou d'acier ordinaire en main droite, menu du mod, page Status, bouton « Wear down my weapon » plusieurs fois : des ébréchures sur la lame.
+- [ ] Au neuvième appui environ : la lame **se brise**, le bout tombe, le moignon reste en main.
+- [ ] Même chose avec une hache ou une masse : le manche casse.
+- [ ] Ranger puis sortir l'arme brisée : toujours brisée, une seule arme visible.
+- [ ] Sauvegarder, recharger : toujours brisée, le bout ne retombe pas.
+- [ ] Meule : « only a forge can mend it ». Forge, avec 2 lingots : réparée.
+- [ ] Maj + F8 : réparée aussi.
+- [ ] Artefact ou arme unique : le bouton dit qu'elle ne s'use jamais.
+- [ ] En combat, une arme brisée fait bien moins mal.
+- [ ] Vue subjective : la lame est abîmée aussi.
+
+## Essai 0.11.0 — boucliers
+Ce zip contient aussi tout l'essai 0.10.0 ci-dessous : **faire la partie « D'abord, l'essentiel » de la 0.10.0 avant celle-ci**.
+- [ ] Bouclier de fer en main, menu du mod, page Status, bouton « Shield (block) » : une marque au centre, puis un trou après quelques coups ; le morceau tombe.
+- [ ] Bouclier de bois et de métal (impérial, fer) : le bois éclate, la ferrure reste.
+- [ ] Maj + F8 : le bouclier est de nouveau entier.
+- [ ] Ranger, sortir, enlever puis remettre le bouclier : les marques sont toujours là, une seule fois (pas deux boucliers superposés).
+- [ ] Parer un vrai bandit : la marque apparaît à peu près là où il a frappé.
+- [ ] Vue subjective : le bouclier est marqué aussi.
+
+## Essai 0.10.0 — dégâts à l'endroit du coup
+**Sauvegarder avant.** F8 frappe maintenant **là où la caméra regarde** : toi (tourne la caméra autour de toi, monte ou descends), ou la personne que tu vises. Six coups de masse, puis six de lame, puis six de flèche ; le menu permet d'en choisir une (« Test key strikes with », section « Damage where the blow lands »). Maj + F8 répare. Le tout premier coup sur une armure peut mettre une seconde à se voir.
+
+**D'abord, l'essentiel**
+- [ ] Le journal dit « 0.15.2 loaded » (ou le numéro du zip installé), et pas de plantage au premier F8.
+- [ ] Iron Reinforced Armor, caméra face au torse, F8 sans bouger : une **bosse visible** à cet endroit, qui se creuse.
+- [ ] Encore quelques coups au même endroit : **un bout part et tombe**, on voit la peau dans le trou, le reste du torse est intact.
+- [ ] Caméra dans le dos : les coups marquent le dos, pas le devant.
+- [ ] Maj + F8 : tout redevient neuf.
+- [ ] Sauvegarder, recharger : les mêmes dégâts au même endroit, rien ne retombe.
+
+**Les matières**
+- [ ] Vêtement ou robe, lame : une **fente**, puis un morceau part ; jamais de bosse.
+- [ ] Vêtement, masse : presque rien.
+- [ ] Hide Armor ou Sombrage : le cuir et la fourrure s'entaillent, le métal se bosselle.
+- [ ] Flèche sur du métal : petit creux, puis petit trou.
+
+**En combat**
+- [ ] Les armures des bandits s'abîment là où tu frappes ; pas d'à-coups.
+- [ ] Une sauvegarde faite avec la 0.9 se charge normalement.
+- [ ] Vue subjective, F8 : les avant-bras sont marqués, rien d'étiré.
+
+**Si quelque chose ne va pas** : décocher « Damage where the blow lands » dans le menu rend le fonctionnement de la 0.9. Pour revenir au zip 0.9.5, reprendre la sauvegarde faite avant.
+
+## Essai 0.9.5
+Déjà validé avec la 0.9.4 : fer renforcé, ébène, peau, sauvegarde, vue subjective, Maj + F8.
+- [ ] Le journal dit « 0.9.5 loaded ».
+- [ ] **Wind Ruler**, F8 jusqu'au bout : les morceaux partent, **aucune partie du corps invisible**, la peau des bras apparaît.
+- [ ] Armure Sombrage : les manches partent, le bras est entier.
+- [ ] Armure en os de dragon : épaulières et jambières partent, bras et jambes visibles.
+- [ ] La peau ajoutée a la bonne couleur et la bonne épaisseur ; elle ne traverse pas l'armure en courant.
+- [ ] Changer d'armure : la peau ajoutée disparaît avec elle.
+- [ ] Iron Reinforced Armor et ébène marchent toujours comme avant.
+
+## Essai 0.9.4
+**D'abord, sans rien changer aux réglages :**
+- [ ] F8 plusieurs fois : les coups passent d'une épaule à l'autre, puis aux bras, cuisses et jambes si l'armure les couvre ; « rien ne peut se détacher ici » quand c'est le cas.
+- [ ] Armure de métal au-delà de 50 d'usure : elle brille moins ; Maj + F8 lui rend son éclat ; un PNJ qui porte la même armure garde le sien.
+
+**Ensuite, sauvegarder, puis cocher « Montrer le vrai corps là où l'armure n'en a pas » dans le menu :**
+- [ ] Pas de plantage.
+- [ ] Armure Sombrage, F8 : les manches partent, le bras est entier.
+- [ ] Armure en os de dragon, F8 : épaulières et jambières partent, bras et jambes visibles.
+- [ ] La peau ajoutée a la même couleur que le reste ; pas de marche visible entre les deux.
+- [ ] En courant et en attaquant, la peau ne traverse pas l'armure.
+- [ ] Changer d'armure : le bout de corps ajouté disparaît avec elle.
+
+## Essai 0.9.3
+- [x] **Maj + F8** répare tout ; **F7** ne fait plus rien dans ce mod.
+- [x] (vu sur Hide Armor) Vêtement ou armure de cuir, F8 une quinzaine de fois : des déchirures sur la peau ou la couche du dessous ; jamais de trou où l'on voit le décor à travers le corps.
+- [ ] Armure de métal, boutons du menu (Casque, Cuirasse) : les petits morceaux qui partent ne laissent pas de trou.
+
+## Essai 0.9.2 (après « Essai 0.9.1 » ci-dessous)
+- [x] **Armure de peau (Hide Armor)**, F8 ×10 : l'épaulière soudée est découpée et tombe ; la peau de l'épaule est visible, sans trou.
+- [ ] **Armure de fourrure de bandit (Fur Armor)** : pareil.
+- [ ] **Armure Sombrage** et **Kitsune** : rien ne part aux manches (normal), aucun bras qui flotte ou disparaît.
+- [ ] Le morceau découpé, au sol, ressemble à l'épaulière.
+- [ ] Pas d'à-coup au moment où l'épaulière casse (journal : « rule: … (N ms) »).
+
+## Essai 0.9.1 (à faire en premier)
+Corrigé : les bandes étirées jusqu'à l'horizon, et les épaulières qui ne cassaient jamais (même cause).
+- [x] **Iron Reinforced Armor** (celle qui a les épaulières ; « Iron Armor » simple n'en a pas), 3e personne, F8 une dizaine de fois : une épaulière disparaît et tombe au sol, puis l'autre.
+- [x] Aucune bande étirée, sous aucun angle.
+- [ ] **Iron Armor** simple, F8 ×10 : des bosses aux épaules, aucune bande (pas d'épaulière à perdre, c'est normal).
+- [x] **Ebony Armor**, F8 ×10 : les épaulières partent.
+- [x] Maj + F8 : tout revient.
+- [x] Casser une épaulière, sauvegarder, recharger : elle est toujours partie.
+- [x] Vue subjective après une casse : l'épaulière est partie aussi, rien d'étiré.
+
+## Essai 0.2 (casse)
+- [ ] Le jeu démarre ; `Documents\My Games\Skyrim Special Edition\SKSE\ProceduralArmorDestruction.log` dit « 0.9.5 loaded » et « text: language FRENCH » et « menu: added to SKSE Menu Framework ».
+- [ ] Mettre l'**armure de fer** (la lourde, celle qui a l'épaulière), vue à la 3e personne.
+- [ ] **F8** = un coup de test sur une épaule (gauche ou droite au hasard). Vers le 2e coup sur la même épaule : « Épaulière gauche/droite : en mauvais état ».
+- [ ] Vers le 4e coup : « Épaulière gauche/droite se détache ! » — l'épaulière disparaît de l'armure et **un morceau tombe au sol** à côté.
+- [ ] Le reste de l'armure et le corps sont intacts (pas de trou ailleurs).
+- [ ] On bouge, on court : l'armure garde l'épaule nue ; le morceau reste au sol (60 s).
+- [ ] Changer d'armure puis remettre la fer : l'épaulière est toujours cassée.
+- [ ] **Maj + F8** = réparer : l'épaulière revient.
+- [ ] En combat (bandits en armure de fer) : leurs épaulières cassent aussi.
+- [ ] Une autre armure avec épaulières (acier, ébène…) : F8 casse-t-il les épaulières ? Le journal dit pour chaque morceau ce qu'il a trouvé (« cut: ... pauldron: N piece(s) » ou « no separate plate »).
+
+## Essai 0.3 (sauvegarde, protection, réparation)
+- [ ] Casser une épaulière (F8), **sauvegarder**, quitter, recharger : l'épaulière est toujours cassée (le journal dit « load: N piece(s) restored »).
+- [ ] Recharger une sauvegarde **d'avant** la casse : l'armure est entière.
+- [ ] Un compagnon dont l'épaulière a cassé en combat : toujours cassée après sauvegarde et rechargement.
+- [ ] Se faire frapper sur l'épaule nue : le journal dit « bare shoulder: ... x1.25 » (les dégâts sont un peu plus forts).
+- [ ] S'asseoir à l'**établi d'armurier** (celui pour améliorer) **sans** lingot de fer : message « ... Iron Ingot needed to repair (0 carried) ».
+- [ ] Avec 2 lingots de fer : « Iron Armor repaired (2 Iron Ingot) », l'épaulière revient, les lingots sont retirés.
+- [ ] Même chose à la **forge**.
+- [ ] Une épaulière seulement « damaged » (2 coups) coûte 1 lingot.
+
+## Essai 0.4 (toutes les pièces, menu)
+- [ ] Ouvrir SKSE Menu Framework : une section **Procedural Armor Destruction** avec « Status » et « Settings ».
+- [ ] Status : chaque pièce portée a sa barre (0 / 100) ; la cuirasse a en plus ses deux épaulières.
+- [ ] Bouton **Helmet** (coup puissant de test, sans dégâts pour toi) plusieurs fois : la barre monte ; vers 50 « Your ... is damaged » ; à 100 « ... is destroyed and falls off! » — le casque tombe au sol et n'est plus porté.
+- [ ] Remettre le casque depuis l'inventaire : il se retire tout de suite, message « ... is broken: repair it at an armour table or a forge ».
+- [ ] Le casque détruit apparaît dans Status en rouge « destroyed (carried) ».
+- [ ] Établi d'armurier avec 3 unités du matériau (lingots de fer pour un casque de fer) : réparé, on peut le remettre.
+- [ ] Même essai avec **Gauntlets**, **Boots**, **Chest** (la cuirasse résiste plus longtemps : environ 15 coups puissants).
+- [ ] Sauvegarder avec une pièce détruite, recharger : toujours détruite (et toujours dans l'inventaire).
+- [ ] En combat : un bandit dont le casque est détruit le perd (rien à piller) ; ton compagnon garde le sien, inutilisable, et un message te prévient.
+- [ ] Settings : changer « Helmet: damage per blow », l'effet est immédiat ; « Save to the INI » écrit le fichier.
+- [ ] La compétence compte : avec Armure lourde à 100, une pièce lourde prend moitié moins (journal : « piece N »).
+
+## Essai 0.5 (bouclier, protection)
+- [ ] Un bouclier en main, bouton **Shield (block)** du menu plusieurs fois : la barre du bouclier monte ; à 100 il tombe au sol (morceau rigide qui roule) et n'est plus porté ; le remettre : refusé tant qu'il n'est pas réparé.
+- [ ] En combat, parer au bouclier : le journal dit « block: ... shield N » ; la cuirasse ne s'use pas sur ces coups-là.
+- [ ] Une pièce très usée (barre vers 80-90) : les coups dessus font un peu plus mal ; journal « protection: ... takes x1.1x ».
+- [ ] Réparer le bouclier à l'établi d'armurier (matériau de sa recette).
+
+## Essai 0.6 (toutes les parties, bosses)
+- [ ] Bouton **Chest** plusieurs fois avec une armure qui a des bosses visibles : la cuirasse se cabosse là où tombent les coups (creux visibles à la lumière), sans trou.
+- [ ] Sauvegarder, recharger : les bosses sont toujours là. Réparer à l'établi : elles disparaissent.
+- [ ] Armure de cuir : bosses moitié moins profondes ; vêtement : aucune.
+- [ ] En combat, des coups sur les cuisses d'une armure à tassettes (fer CC, Dominion, AURIDON) : « Your left tasset has broken off! », la tassette tombe, la jambe dessous reste.
+- [ ] Des coups sur les avant-bras / mollets : si la pièce n'a pas de couche dessous, le menu Status dit « 100 (nothing that can come off) » et rien ne disparaît (pas de main ni de pied invisible).
+- [ ] Menu Settings, section « Dents » : régler profondeur et ombrage, l'effet vaut pour les coups suivants.
+- [ ] Performance : beaucoup d'ennemis en armure qui se battent ; noter si ça saccade au moment des coups (chaque coup refait une copie de la pièce touchée).
+
+## Essai 0.6.1 (compagnons, coût)
+- [ ] Un compagnon dont une pièce est détruite (ou abîmée) près de toi, s'asseoir à l'établi : « Lydia's Iron Helmet repaired (3 Iron Ingot) », les lingots sont pris chez toi, il remet la pièce.
+- [ ] Journal : les lignes « cut: ... shown in N ms » — me dire les plus grandes valeurs (en combat surtout). Au-delà de 5 ms par coup, c'est à alléger.
+
+## Essai 0.7
+- [ ] Les messages sont en français (« Épaulière gauche se détache ! », « Casque de fer : en mauvais état ») ; les **accents** s'affichent bien en haut à gauche (sinon : me le dire, c'est l'encodage). Menu Status en français.
+- [ ] Vue à la **première personne** : une plaque de bras cassée a disparu aussi de tes bras en vue subjective ; les bosses aussi.
+- [ ] Un **son** de métal (ou de cuir) quand une partie se détache ou qu'une pièce est détruite.
+- [ ] Ton casque détruit (bouton Helmet) **tombe au sol** comme objet ; le ramasser : il est dans l'inventaire, « détruit », refusé à l'équipement ; réparé à l'établi, il se remet. Pareil pour un compagnon.
+- [ ] `fPieceSeconds=0` : une épaulière détachée reste au sol tant que tu restes dans la zone.
+- [ ] Une **robe** ou une armure de cuir très usée : des **trous** apparaissent là où tu prends les coups, la peau se voit dessous, jamais de trou dans le vide.
+- [ ] Un casque avec bandes/cornes : des **éclats** partent au fil des coups (« : un morceau s'en détache ! »).
+- [ ] Usure : une pièce de haut niveau (ébène, daedrique) s'use moins vite qu'une pièce de fer, à compétence égale.
+- [ ] (Essai) `bUnderBody=1` : casser un côté d'un gantelet d'une seule couche (fer CC) : la vraie main apparaît (peut-être d'une teinte trop claire). Si la main n'apparaît pas ou que ça plante : le dire, je laisse l'option désactivée.
+- [ ] (Essai) `bGameDecals=1` : le journal dit « decal: ... played / refused » ; regarder si des marques apparaissent sur l'armure.
+
+## Essai 0.7.1
+- [ ] Menu, page Settings : titres, réglages et aides au survol en français.
+- [ ] Journal : la ligne « compat: Locational Damage AE found … Flesh and Steel found ».
+- [ ] Un casque à bandes/cornes, frappé jusqu'à 25, 50, 75 : un morceau saute, tombe, cliquette, et le message le dit ; si rien de petit n'est près du coup, aucun message.
+- [ ] **Flesh and Steel** : tuer un bandit dont l'épaulière est cassée ou l'armure cabossée, d'un coup qui le coupe : sa coupe reste (elle n'est pas remplacée une seconde après par la nôtre) ; pas de plantage.
+- [ ] **CCOR** : réparer une armure de bandit → plaque de fourrure ; armure des Lames → lingot de corindon (ce que dit `reparation_ccor.md`).
+- [ ] **Simple Degradation** : l'affûtage de tes pièces continue de baisser comme avant, indépendamment de notre usure.
+- [ ] (Essai `bUnderBody=1`) la main montrée a la couleur de ta peau.
+
+## Essai 0.7.2 (nuit du 09/12 : armures du jeu de base, taille minimale)
+- [ ] **Armure impériale** (garde, légionnaire), F8 sur les épaules jusqu'à 100 : plus aucun petit anneau ne tombe (avant : un anneau de la sangle partait comme « épaulière ») ; l'épaulière impériale, soudée, ne part pas, la cuirasse s'use et se détruit.
+- [ ] **Fer homme** (jeu de base) : l'épaulière gauche part avec la sangle en travers de la poitrine (même morceau du mesh) — dis-moi si ça te gêne.
+- [ ] **Sombrage** : les manches partent comme « épaulières », le bras nu apparaît.
+- [ ] **Acier, Guilde des voleurs** : épaulières, tassettes (et genouillères des voleurs) partent proprement.
+- [ ] Menu, Settings, section Break : « Partie : taille minimale » (8) et « Partie : part minimale de son mesh » (0,15).
+
+## Essai 0.7.3 (morphs du corps : RaceMenu, OBody)
+- [ ] Casser une épaulière (F8) et faire quelques bosses, puis **changer la forme du corps** du personnage (RaceMenu : un curseur de corps, ou le poids ; ou OBody : un autre preset). Le journal peut dire « remorph: … built from our copy / built from a clean base ». La pièce prend la nouvelle forme, l'épaulière reste partie, les bosses restent **à la même profondeur** (pas plus creuses).
+- [ ] Après ce changement de forme : **Maj + F8** (réparer) → l'épaulière revient, les bosses disparaissent. Avant la 0.7.3, la réparation pouvait ne rien remettre jusqu'au prochain rechargement.
+- [ ] Même essai sur un PNJ du corps 3BA/UBE : chargement d'une zone, pièce cassée en combat, la forme du corps reste la sienne (pas de retour à la forme de base).
+- [ ] Si quelque chose cloche : `bRemorphKeepOriginal=0` dans l'INI (ancien comportement) et envoie-moi le journal.
+
+## Essai 0.7.4 (armures à physique HDT-SMP / FSMP)
+- [ ] Une armure à physique (Lost Ark, BDOR Black Knight, Kitsune Hunter, Corsair…) : le journal dit « physics: … cut anyway ». Casser une épaulière (F8) : elle part, **pas de plantage**, le tissu/la cape continue de bouger.
+- [ ] Le tissu physique peut encore « buter » contre la plaque partie, invisible, jusqu'à ce que l'armure soit remise : dis-moi si ça se voit.
+- [ ] Réparer (Maj + F8), enlever et remettre l'armure, `smp reset` dans la console : pas de plantage.
+- [ ] Au moindre plantage avec une armure physique : `bCutPhysicsParts=0` et envoie-moi le journal (+ le rapport de plantage).
+
+## Essai 0.7.5 (coût)
+- [ ] Après une dizaine de coups sur la même pièce (bosses) : les lignes « cut: … shown in N ms » du journal restent sous 5 ms pour une armure (hors cheveux) ; sinon, envoie-moi les lignes et le nom de l'armure.
+
+## Essai 0.7.6 (première personne)
+- [ ] Casser une épaulière ou une plaque de bras (F8), passer en vue subjective : ce qui est parti en 3e personne est parti sur tes bras, et **rien d'autre** ne disparaît en 1re personne.
+- [ ] Une armure dont les plaques sont soudées en 1re personne : corrigé en 0.8.8 pour la plupart des épaulières (voir « Essai 0.8.8 ») ; certaines plaques de bras restent visibles en vue subjective (connu).
+
+## Essai 0.7.7 (déchirures et éclats plus mesurés)
+- [ ] Une robe ou une armure de cuir frappée jusqu'à 100 (menu : boutons de test) : elle est en lambeaux, mais **au plus un tiers** de chaque morceau part ; aucune sangle ni boucle ne disparaît entière par déchirure.
+- [ ] Un casque à ornements frappé jusqu'à 100 : les éclats sont de **petits** morceaux (garnitures, rivets, cornes fines), pas une grosse partie du casque.
+
+## Essai 0.7.8 (sauvegarde)
+- [ ] Un compagnon avec une pièce abîmée d'un mod A, toi avec une pièce cabossée d'un mod B ; sauvegarder ; **désactiver le mod A** ; recharger : le journal dit « 1 dropped (plugin gone) », et **ta** pièce a toujours ses bosses et son usure (avant la 0.7.8, elle pouvait revenir fausse).
+- [ ] Une sauvegarde faite avec une ancienne version (0.3 à 0.7.7) se recharge sans message d'erreur.
+
+## Essai 0.7.9 (cheveux et bijoux, lecture d'avance)
+- [ ] Une perruque ou des cheveux portés comme armure (BDOR, KS Hairdos…), une amulette, un diadème : les coups ne les usent pas, rien ne s'en détache, rien ne se déchire (menu Status : pas de barre qui monte pour eux).
+- [ ] Au chargement d'une partie et en changeant d'armure : le journal dit « preload: … part(s) read in N ms » pour toi et tes compagnons, une ou deux lignes par seconde au plus.
+- [ ] Premier coup en combat avec une armure lourde : la ligne « cut: … shown in N ms » est plus basse qu'avant (la lecture est déjà faite).
+
+## Essai 0.8.0 (exclusions, sécurité, diagnostic)
+- [ ] INI, section `[Exclusions]` : mettre `sPlugins=` le nom du .esp d'une de tes armures, recharger l'INI depuis le menu : cette armure ne s'use plus et rien ne s'en détache. Avec `bNoWear=0` : elle s'use et se détruit, mais rien ne s'en détache.
+- [ ] `sArmors=ArmorIronCuirass` (nom d'éditeur, il faut powerofthree's Tweaks — tu l'as) : même chose pour la cuirasse de fer seule.
+- [ ] Menu, page Status : bouton **Rapport de diagnostic** → message « diagnostic report written » ; le fichier `ProceduralArmorDestruction_diagnostic.txt` est à côté du journal (mods liés cochés, réglages changés, tes pièces, derniers avertissements).
+- [ ] Si un jour une armure fait échouer la copie deux fois : le journal dit « safety: … cutting switched off for this session », elle continue de s'user sans rien perdre ; le rapport de diagnostic la nomme.
+
+## Essai 0.8.1 (peaux, transformations, budget)
+- [ ] Frapper une créature (loup, draugr sans armure), un PNJ nu, te transformer en **loup-garou** ou en **seigneur vampire** et te faire frapper : rien ne s'use (le journal peut dire « ignored - not a piece worn from the inventory »), aucune peau ne disparaît. Après la transformation, ton armure remise a toujours son état.
+- [ ] Un combat contre beaucoup d'ennemis (plus de 12) : seuls les 12 premiers sont coupés ; les autres s'usent quand même. Un ennemi loin (archer à plus de 2 500 u) est coupé quand il s'approche.
+- [ ] Après un chargement avec beaucoup de pièces abîmées autour : pas d'à-coup, les coupes reviennent en une ou deux secondes.
+
+## Essai 0.8.2 (armes, pièces de légende)
+- [ ] Un bandit à la **masse** contre ton armure de métal use plus vite qu'un bandit à l'épée (journal : « piece N » plus haut) ; une **épée** use plus vite une armure de **cuir** ; des **flèches** usent moins et leurs déchirures sont plus petites.
+- [ ] Une pièce de légende (Armure d'ébène — Ebony Mail —, Peau du sauveur, ou une pièce d'une quête) : elle s'use environ 4 fois moins vite et s'arrête à 99 (jamais détruite) ; ses parties peuvent quand même se détacher.
+- [ ] Menu : sections **Armes** et **Pièces de légende** en français.
+
+## Essai 0.8.3 (bosses qui se creusent, ce qui peut casser, réparations)
+- [ ] Frapper une pièce de métal jusqu'à ~90 : ses bosses sont nettement plus creuses qu'à ~20.
+- [ ] Menu, page Status, **Ce qui peut casser** → « Regarder ce que je porte » : pour chaque pièce, les zones qui partent (« comes off »), celles qui restent faute de dessous, ou « no separate part ».
+- [ ] **Rafistoler sur le terrain** (menu) avec la moitié du matériau : une pièce détruite redevient portable (50), une abîmée passe à 25 ; une épaulière tombée **ne revient pas** (forge). Sans matériau : le message dit ce qu'il faut. (Touche possible : `iFieldKey` dans `[Repair]`.)
+- [ ] Près d'un **forgeron** (Adrianne, Eorlund, Balimund…, à moins de 400 u) : « Faire réparer par le forgeron » → il répare tout contre de l'or (le message donne le prix ; l'or va au forgeron). Loin de tout forgeron : « Aucun forgeron à proximité ». Pas assez d'or : le message donne le prix et ce que tu as.
+
+## Essai 0.8.4 (nom de la pièce, profils, NFF)
+- [ ] (Option `bStateInName=1`, désactivée par défaut) une pièce à 50 s'appelle « Cuirasse de fer (abîmée) » dans l'inventaire, « (détruite) » à 100 ; réparée, elle reprend son nom. Une pièce que tu as renommée ou enchantée garde son nom.
+- [ ] Menu, page Settings, en haut : **Profil : Léger / Équilibré / Brutal / PC modeste** ; un clic change les réglages d'usure (ou de coût pour PC modeste) ; « Enregistrer dans l'INI » les garde.
+- [ ] Un compagnon NFF avec une tenue définie, dont une pièce est détruite (essai avec `bDropRealItem=0` pour qu'elle reste dans son inventaire) : NFF la lui remet, on la lui retire ; au 3e essai en 30 s elle **t'est confiée** avec un message, et elle garde son état (à réparer).
+
+## Essai 0.8.5 (morceaux sur le vrai sol)
+- [ ] Casser une épaulière (F8) **en haut d'un escalier** ou **sur une pente** : le morceau tombe jusqu'au sol réel sous lui (plus bas que tes pieds s'il roule vers le bas), fait un petit rebond, puis reste posé — il ne flotte plus en l'air et ne traverse plus les marches.
+- [ ] Sur un sol plat : même chose qu'avant (un petit rebond en plus).
+
+## Essai 0.8.6 (coups lus sans Core Impact Framework)
+- [ ] Par défaut (`iHitSource=0`, CIF installé) : rien ne change, le journal dit « hits: from Core Impact Framework ».
+- [ ] `iHitSource=1` dans `[General]` : le journal dit « hits: read from the game » ; en combat, les pièces s'usent et cassent comme avant (lignes « blow (game) ») ; un coup paré au bouclier use le bouclier ; **chaque coup ne compte qu'une fois** (pas de ligne « blow (CIF) » en plus).
+- [ ] Avec `iHitSource=1` : pas de dégâts en plus sur une épaule nue (normal : il faut CIF pour ça).
+
+## Essai 0.8.7 (parade parfaite, masques, zone nue sans CIF, essai « terne »)
+- [ ] **Parade parfaite** : lever ta garde (arme ou bouclier) juste avant le coup (moins d'un quart de seconde) : le journal dit « perfect parry - no wear », rien ne s'use. Garde levée longtemps avant : le coup paré use comme avant (réduit). Fenêtre : `[Weapons] fParryWindow`.
+- [ ] Un **masque de prêtre dragon** (ou un masque de Miraak) : il s'use environ 4 fois moins vite et s'arrête à 99, comme les autres pièces de légende.
+- [ ] Avec `iHitSource=1` : frappé sur une épaule nue, le journal dit « protection (game hits): … takes N more » et tu perds un peu plus de santé.
+- [ ] (Essai, `[Dents] bDull=1`) une pièce de métal au-delà de 50 brille moins ; réparée, elle rebrille. **Vérifie qu'un bandit qui porte la même armure ne devient pas terne lui aussi** (sinon : remettre `bDull=0` et me le dire).
+
+## Essai 0.8.8 (plaques soudées en vue subjective)
+- [ ] En **vue subjective**, avec une cuirasse d'acier (ou de fer du Creation Club, de Fer nordique, d'os de dragon…) : fais partir une épaulière (F8 ou menu). Avant la 0.8.8, elle restait sur ton bras en vue subjective alors qu'elle était tombée en 3e personne ; maintenant elle disparaît aussi, avec un bord déchiqueté. Le journal dit « cut: '…' left shoulder: welded: N triangles ».
+- [ ] Le bord découpé ne laisse **pas de trou sur le vide** (on voit ton bras ou une autre couche dessous). Sinon : `[Break] bFirstPersonWelded=0` et me le dire, avec le nom de l'armure.
+- [ ] Réparer (Maj + F8 ou à l'établi) : la plaque revient aussi en vue subjective.
+
+## Essai 0.8.9 (relecture du code : 4 défauts corrigés)
+- [ ] Une pièce **enchantée ou améliorée par toi** (établi, enchanteur) détruite en combat : c'est bien **elle** qui tombe au sol, et ramassée elle a gardé son enchantement et son amélioration (avant, le jeu pouvait lâcher un autre exemplaire, sans eux).
+- [ ] Avec `iHitSource=1` : un mage qui te lance une boule de feu ou un éclair n'use plus ton armure (le journal n'écrit pas de ligne « blow (game) » pour un sort) ; un coup d'arme **enchantée** ne compte qu'une fois (une seule ligne « blow (game) » par coup).
+- [ ] Avec `iHitSource=1` : un ennemi presque mort, frappé sur une épaule nue, meurt par **ton** coup (tu as l'expérience, la prime s'il y en a une) ; nos dégâts en plus ne tuent jamais seuls.
+- [ ] Une plaque qui tombe se pose **au sol**, jamais en l'air à hauteur d'épaule.
+
+## Essai 0.9.0 (plaques sur les pentes)
+- [ ] Fais tomber une épaulière **sur une pente** (colline, rampe, escalier) : la plaque se pose **le long de la pente**, plus à plat comme sur une table. Sur un sol plat, rien ne change.
+- [ ] Contre un mur ou un rocher très raide (plus de 60°), la plaque reste à plat, au pied.
+
+## Si quelque chose ne va pas
+- Envoie-moi `ProceduralArmorDestruction.log` (les lignes « blow », « break », « cut », « piece »).
+- Couper la chute du morceau : `bDropPiece=0` dans `SKSE\Plugins\ProceduralArmorDestruction.ini`.
+- Trop rapide ou trop lent : menu Settings, ou `[Pieces]` dans l'INI. Plus de destruction : `bDestroyPieces=0`. Garder la cuirasse : `bDestroyBody=0`.
+- Plus ou moins de dégâts sur l'épaule nue : `fBareDamageMult` (1.0 = aucun effet). Coût de la réparation : `iMaterialPerBroken`, `iMaterialPerDamaged`.

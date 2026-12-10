@@ -1,0 +1,3 @@
+SKSEMenuFramework.h: the public API header of SKSE Menu Framework (Thiago099, Nexus 120352), unchanged.
+Copied on 2026-12-09 from the copy shipped in Broken Spoils' sources (_ref\broken_spoils\Source\extern), as given by the
+framework for plugins that add a menu. Only the API calls are used; the framework itself is installed by the player.

@@ -1,0 +1,120 @@
+// Procedural Armor Destruction - parts taken off a worn mesh by removing their triangles (no Community Shaders needed)
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <functional>
+
+namespace PAD::Damage
+{
+	struct Mesh;
+}
+namespace PAD::Local
+{
+	struct Source;
+}
+
+namespace PAD::Cut
+{
+	// zone i = bit (1 << i); even = left, odd = right. Same order in tools\pad_rule.py.
+	enum Zone : std::uint32_t
+	{
+		kNone = 0,
+		kLeftShoulder = 1 << 0,
+		kRightShoulder = 1 << 1,
+		kLeftArm = 1 << 2,
+		kRightArm = 1 << 3,
+		kLeftThigh = 1 << 4,
+		kRightThigh = 1 << 5,
+		kLeftLeg = 1 << 6,
+		kRightLeg = 1 << 7,
+	};
+	inline constexpr int kZoneCount = 8;
+	inline constexpr std::uint32_t Bit(int a_index) { return 1u << a_index; }
+	int Index(std::uint32_t a_zone);  // the bit's index, -1 for none
+
+	const char* ZoneName(std::uint32_t a_zone);  // "left pauldron", "right arm plates"...
+
+	// the zone a bone belongs to (its name), or kNone
+	std::uint32_t ZoneOfBone(std::string_view a_bone);
+
+	// a dent where a blow landed, kept in the frame of the bone nearest to it (independent of the pose)
+	struct Dent
+	{
+		RE::BSFixedString bone;
+		RE::NiPoint3      local;     // in the bone's space
+		RE::NiPoint3      dirLocal;  // the blow's direction, in the bone's space
+		float             strength = 1.0f;
+		float             radius = 6.0f;
+	};
+
+	// what a worn piece shows: the zones taken off, and the dents (no Community Shaders: the vertices move)
+	struct Look
+	{
+		std::uint32_t            zones = 0;
+		const std::vector<Dent>* dents = nullptr;
+		const std::vector<Dent>* tears = nullptr;  // cloth, leather: holes around these points (radius = Dent::radius)
+		const std::vector<Dent>* chips = nullptr;  // small separate pieces nearest these points come off
+		const std::vector<Dent>* blows = nullptr;  // 0.10.0, local damage: every blow (strength = its energy, radius = weapon kind + 1)
+		std::uint32_t            freshKey = 0;     // the dentKey of the last blow taken this session: what it takes off falls
+		std::uint32_t            dentKey = 0;   // changes whenever the dents, tears or chips do (0 = none)
+		float                    depth = 0.0f;  // how deep a full-strength dent is, in units (0 = no dents: cloth)
+		bool                     scorch = false;  // 0.15.0: vertex colours may be added for the marks of spells
+		std::uint32_t            hang = 0;      // 0.14.0: zones with a strap gone: the part hangs askew
+		std::uint32_t            hangMore = 0;  // ... and about to fall
+		std::uint32_t            uncovered = 0; // zones taken off even with nothing under them (the body is shown under them)
+		bool                     plates = false;  // metal or leather: a pauldron welded to the rest may be cut out (0.9.2)
+		bool*                    lastChipOff = nullptr;  // out: whether the newest chip took something off (its part goes to the pieces)
+	};
+
+	// Shows a_armor on a_actor as a_look says (zones taken off, dents; an empty look = whole again). a_newZone: the zone that just broke;
+	// its parts are handed out in o_pieces (one per 3D part) for the piece that falls. A part with nothing under it in the
+	// same armour (a gauntlet that is the hand itself, a sleeve with no arm under it) is never taken off. Main thread.
+	struct FallenPart
+	{
+		RE::NiPointer<RE::BSGeometry>      source;    // the worn 3D part the plates came from
+		RE::NiPointer<RE::NiSkinPartition> plates;    // a private partition holding only the plates
+	};
+	bool Apply(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look, std::uint32_t a_newZone, std::vector<FallenPart>* o_pieces);
+
+	// the whole piece as it shows now (parts already off stay off), one part per 3D part, for the piece that falls
+	// when a piece is destroyed. The body inside an armour is left out. Main thread, before the piece is unequipped.
+	std::vector<FallenPart> WholeParts(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
+
+	std::uint32_t Hanging(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);  // the zones really shown hanging
+	// 0.11.0, shared with Rigid.cpp
+	bool IsCollisionShape(RE::BSGeometry* a_geom);
+	void NameSource(RE::BSGeometry* a_geom, RE::TESObjectARMO* a_armor, Local::Source& o_s);  // its name, words and textures (o_s.skin already set)
+	std::vector<std::uint8_t> Compact(const Damage::Mesh& a_m, std::vector<std::array<std::uint32_t, 3>>& io_tris);  // only the vertices io_tris use
+
+	// 0.10.0: what the local damage shown on a worn piece means for the rest
+	struct LocalInfo
+	{
+		float             gone = 0.0f;   // share of the piece's surface that is off
+		int               struck = -1;   // the material the last blow met (Material::Kind), -1: none
+		bool              fell = false;  // a piece came off with the last blow
+		int               fellOf = 0;    // ... its material (Material::Kind)
+		std::uint32_t     freshKey = 0;  // the last blow already worked out
+		std::vector<Dent> holes;         // where it is open (bone, place, radius)
+	};
+	LocalInfo LocalOf(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_take);  // a_take: "fell" is said once
+	// a_call runs on the main thread when the damage of a worn piece has been worked out: it must show it (Apply)
+	void OnLocalReady(std::function<void(RE::FormID a_actor, RE::FormID a_armor)> a_call);
+	void ClearLocal();  // a save is loaded
+
+	// once a second: cuts lost with a 3D reload are put back by the caller (Apply again); here, old partitions are freed
+	// and parts gone from the scene forgotten
+	void Housekeeping();
+	// reads a_armor's worn meshes on a_actor into the cache if not there yet (step 16); returns how many it read
+	int Preload(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_plates);
+	// the pieces whose cutting was switched off this session after repeated failures (step 19), for the diagnostic
+	std::string DescribeSafety();
+	// false once checking this piece's tears has proved slow (0.9.3): no new tear on it
+	bool CanTear(RE::TESObjectARMO* a_armor);
+	// step 8 (trial, off by default): a_armor on a_actor less shiny by a_amount (0..1), on a material copy of each of its
+	// 3D parts alone (the material is shared by everyone wearing the same armour); 0 puts the shine back
+	void Dull(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, float a_amount);
+	// step 14: for the menu, what can come off a_armor as a_actor wears it: one line per zone with parts
+	std::vector<std::string> Analyze(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_plates);
+	// whether a_armor on a_actor shows a_look (false after a 3D reload)
+	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look);
+}

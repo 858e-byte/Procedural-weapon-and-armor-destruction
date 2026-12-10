@@ -1,0 +1,604 @@
+// Procedural Armor Destruction - ProceduralArmorDestruction.dll
+// Copyright (C) 2026 nozarashi001
+// Licensed under the GNU General Public License, version 3 or (at your option) any later version.
+//
+// 0.2: blows on a shoulder wear its pauldron down; at 100 its plates are taken off the worn mesh (triangles removed,
+// no Community Shaders needed) and fall to the ground. With Community Shaders, optional fine marks where blows land
+// (our code put into its Lighting.hlsl). Blows come from Core Impact Framework; F8 = test blow on a shoulder of the
+// player, Shift + F8 = repair.
+// 0.3: the state of the player's (and followers') pieces is kept in the SKSE co-save; blows on a bare shoulder do more
+// damage (CIF pre-hit); the armour table or the forge mends the pieces with their own material.
+// 0.4: every piece (cuirass, helmet, gauntlets, boots) is worn down by the blows it takes; at 100 it is destroyed: it
+// falls off and cannot be worn until repaired (an enemy's is gone). In-game menu with SKSE Menu Framework.
+// 0.5: shields wear down as they block; a worn-down piece protects less where it covers.
+// 0.6: every part can break off, left and right (pauldrons, arm plates, tassets, knee/leg plates) when something is
+// under it; dents pressed into the mesh where blows land (no Community Shaders).
+#include "Menu.h"
+#include "Exclusions.h"
+#include "Piece.h"
+#include "Armor3D.h"
+#include <fstream>
+#include "Element.h"
+#include "Rating.h"
+#include "Rigid.h"
+#include "Weapons.h"
+#include "Render.h"
+#include "Settings.h"
+#include "Text.h"
+#include "ShaderHook.h"
+#include "Wear.h"
+
+// 0.16.0: Core Impact Framework's interface header is GPL-3; the plugin is built without it (PAD_WITH_CIF undefined):
+// blows are read from the game itself (TESHitEvent, step 15). CIF can still be installed next to it.
+#ifdef PAD_WITH_CIF
+#	include "CoreImpactFramework/ModAPI.h"
+#endif
+
+namespace
+{
+#ifdef PAD_WITH_CIF
+	CIF_API::Interface_V1* g_cif = nullptr;
+#else
+	const void* g_cif = nullptr;  // never: blows come from the game
+#endif
+
+	// 0.12.0: what a blow does to the weapon that gave it, and to the one that parried it
+	enum class Parry
+	{
+		kNo,
+		kShield,
+		kWeapon
+	};
+	void StrikeTask(RE::FormID a_attacker, RE::FormID a_weapon, RE::FormID a_victim, RE::FormID a_armor, Parry a_parry, bool a_power)
+	{
+		if (!PAD::Settings::Get().weaponWear || !a_attacker || !a_weapon)
+			return;
+		SKSE::GetTaskInterface()->AddTask([=]() {
+			using M = PAD::Weapons::Met;
+			auto victim = RE::TESForm::LookupByID<RE::Actor>(a_victim);
+			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(a_armor);
+			M    met = M::kFlesh;
+			if (a_parry != Parry::kNo)
+				met = a_parry == Parry::kShield ? M::kShield : M::kWeapon;
+			else if (victim && victim->HasKeywordString("ActorTypeDwarven"))
+				met = M::kMachine;
+			else if (armor && victim && PAD::IsWornPiece(victim, armor))
+				met = armor->IsClothing() ? M::kCloth : armor->IsHeavyArmor() ? M::kPlate : M::kLeather;
+			PAD::Weapons::OnStrike(RE::TESForm::LookupByID<RE::Actor>(a_attacker), RE::TESForm::LookupByID<RE::TESObjectWEAP>(a_weapon), met, a_power);
+			if (a_parry == Parry::kWeapon)
+				PAD::Weapons::OnParry(victim, a_power);
+		});
+	}
+
+#ifdef PAD_WITH_CIF
+	void OnPostHit(const std::string, const CIF_API::Interface_V1::RuntimeHitContext a_ctx)
+	{
+		if (!a_ctx.victimFormID || PAD::Settings::Get().hitSource == 1)
+			return;  // iHitSource=1: the game's hit event counts the blows, not this (no blow counted twice)
+		using F = CIF_API::Interface_V1::Filter;
+		// 0.15.0: a spell is no blow (a fire bolt would have left a mace's dent): ElementSink sees to it
+		if (a_ctx.weaponType == F::WeaponType::kMagic || (a_ctx.magicItemFormID && !a_ctx.weaponFormID))
+			return;
+		PAD::Wear::Blow b;
+		b.position = a_ctx.hitPosition;
+		b.direction = a_ctx.hitDirection;
+		b.power = a_ctx.attack == F::AttackFilter::kPower;
+		b.blocked = a_ctx.blocked != F::BlockedFilter::kNo && a_ctx.blocked != F::BlockedFilter::kAny;
+		b.source = "CIF";
+		b.weapon = a_ctx.weaponFormID;
+		switch (a_ctx.weaponType) {  // step 12
+		case F::WeaponType::kOneHandMace:
+		case F::WeaponType::kTwoHandMace:
+		case F::WeaponType::kHandToHand:
+			b.weaponKind = 1;
+			break;
+		case F::WeaponType::kOneHandSword:
+		case F::WeaponType::kTwoHandSword:
+		case F::WeaponType::kOneHandAxe:
+		case F::WeaponType::kTwoHandAxe:
+		case F::WeaponType::kDagger:
+		case F::WeaponType::kBeast:
+			b.weaponKind = 2;
+			break;
+		case F::WeaponType::kRanged:
+			b.weaponKind = 3;
+			break;
+		default:
+			break;
+		}
+		const auto victim = a_ctx.victimFormID;
+		const auto armor = a_ctx.armorFormID;
+		if (a_ctx.attack != F::AttackFilter::kBash && a_ctx.weaponType != F::WeaponType::kRanged && a_ctx.weaponType != F::WeaponType::kMagic)
+			StrikeTask(a_ctx.attackerFormID, a_ctx.weaponFormID, victim, armor,
+				a_ctx.blocked == F::BlockedFilter::kShieldHeavy || a_ctx.blocked == F::BlockedFilter::kShieldLight ? Parry::kShield :
+				a_ctx.blocked == F::BlockedFilter::kWeapon                                                        ? Parry::kWeapon :
+																												   Parry::kNo,
+				b.power);
+		if (a_ctx.blocked == F::BlockedFilter::kShieldHeavy || a_ctx.blocked == F::BlockedFilter::kShieldLight) {
+			// the shield takes the blow, not the armour behind it
+			const bool         power = b.power;
+			const RE::NiPoint3 dir = b.direction, at = b.position;
+			const int          kind = b.weaponKind;
+			SKSE::GetTaskInterface()->AddTask([victim, power, dir, at, kind]() {
+				const bool known = at.x != 0.0f || at.y != 0.0f || at.z != 0.0f;
+				PAD::Wear::OnShieldBlock(RE::TESForm::LookupByID<RE::Actor>(victim), power, dir, known ? &at : nullptr, kind);
+			});
+			return;
+		}
+		if (!armor)
+			return;
+		if (b.position.x == 0.0f && b.position.y == 0.0f && b.position.z == 0.0f)
+			return;
+		SKSE::GetTaskInterface()->AddTask([b, victim, armor]() mutable {
+			b.victim = RE::TESForm::LookupByID<RE::Actor>(victim);
+			b.armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(armor);
+			PAD::Wear::OnBlow(b);
+		});
+	}
+
+	void OnPreHit(const std::string, RE::HitData& a_hit)
+	{
+		auto victim = a_hit.target.get();
+		if (!victim)
+			return;
+		float m = PAD::Wear::ProtectionMult(victim.get(), a_hit.hitPosition);
+		if (auto attacker = a_hit.aggressor.get(); attacker && a_hit.weapon)
+			m *= PAD::Weapons::DamageMult(attacker->GetFormID(), a_hit.weapon->GetFormID());  // 0.12.0: a worn or snapped weapon
+		if (m != 1.0f) {
+			a_hit.totalDamage *= m;
+			a_hit.physicalDamage *= m;
+			if (PAD::Settings::Get().debugLog)
+				logger::info("protection: {} takes x{:.2f} ({:.1f} damage)", victim->GetDisplayFullName(), m, a_hit.totalDamage);
+		}
+	}
+
+	void ConnectCIF()
+	{
+		g_cif = static_cast<CIF_API::Interface_V1*>(CIF_API::GetAPI(CIF_API::InterfaceVersion::V2));
+		if (!g_cif) {
+			logger::warn("Core Impact Framework not found - blows are read from the game itself (step 15; no extra damage on bare zones)");
+			return;
+		}
+		logger::info("Core Impact Framework API {}", g_cif->GetVersion().string("."));
+		g_cif->RegisterPostHitCallback("ProceduralArmorDestruction_Wear", 0, OnPostHit);
+		g_cif->RegisterPreHitCallback("ProceduralArmorDestruction_Bare", 0, OnPreHit);
+	}
+#else
+	void ConnectCIF()
+	{
+		logger::info("built without Core Impact Framework (no GPL code): blows are read from the game");
+	}
+#endif
+
+	// step 15: blows read from the game itself, without Core Impact Framework (its interface is what ties the plugin to
+	// the GPL). The game says who hit whom, with what, power attack or blocked; the target's last hit data gives the place
+	// and the direction; which piece was hit is ours to find (PieceAt). Without CIF there is no "before the blow"
+	// callback: the extra damage on bare or worn zones is not applied in that mode.
+	bool UseGameHits()
+	{
+#ifndef PAD_WITH_CIF
+		return true;  // built without CIF: the game is the only source, whatever iHitSource says
+#else
+		const int src = PAD::Settings::Get().hitSource;
+		return src == 1 || (src == 0 && !g_cif);
+#endif
+	}
+
+	class HitSink : public RE::BSTEventSink<RE::TESHitEvent>
+	{
+	public:
+		static HitSink* Get()
+		{
+			static HitSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESHitEvent* a_event, RE::BSTEventSource<RE::TESHitEvent>*) override
+		{
+			if (!a_event || !a_event->target || !UseGameHits())
+				return RE::BSEventNotifyControl::kContinue;
+			auto victim = a_event->target->As<RE::Actor>();
+			if (!victim)
+				return RE::BSEventNotifyControl::kContinue;
+			auto weapon = RE::TESForm::LookupByID<RE::TESObjectWEAP>(a_event->source);
+			// 0.8.9 (code review): only blows of weapons and arrows. A spell's bolt also has a projectile (a fire bolt would have
+			// counted as an arrow), and a staff's spell has the staff as its source (it would have counted as a mace).
+			auto proj = a_event->projectile ? RE::TESForm::LookupByID<RE::BGSProjectile>(a_event->projectile) : nullptr;
+			if (weapon && weapon->GetWeaponType() == RE::WEAPON_TYPE::kStaff)
+				return RE::BSEventNotifyControl::kContinue;
+			if (proj ? !proj->IsArrow() : !weapon)
+				return RE::BSEventNotifyControl::kContinue;  // a spell, a trap: not a blow on armour
+			{
+				// the game sends one hit event per thing a blow applies (the weapon, its enchantment, a poison): one blow
+				// counts once (same victim, same source, within 0.1 s)
+				static std::mutex                                                            lock;
+				static std::unordered_map<RE::FormID, std::pair<RE::FormID, std::int64_t>> last;
+				const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+				std::scoped_lock l(lock);
+				auto& prev = last[victim->GetFormID()];
+				if (prev.first == a_event->source && now - prev.second < 100)
+					return RE::BSEventNotifyControl::kContinue;
+				prev = { a_event->source, now };
+				if (last.size() > 512)
+					last.clear();
+			}
+			PAD::Wear::Blow b;
+			b.power = a_event->flags.any(RE::TESHitEvent::Flag::kPowerAttack);
+			b.blocked = a_event->flags.any(RE::TESHitEvent::Flag::kHitBlocked);
+			b.source = "game";
+			b.weapon = a_event->source;
+			if (weapon) {
+				switch (weapon->GetWeaponType()) {
+				case RE::WEAPON_TYPE::kHandToHandMelee:
+				case RE::WEAPON_TYPE::kOneHandMace:
+					b.weaponKind = 1;
+					break;
+				case RE::WEAPON_TYPE::kTwoHandAxe:
+					b.weaponKind = weapon->HasKeywordString("WeapTypeWarhammer") ? 1 : 2;
+					break;
+				case RE::WEAPON_TYPE::kBow:
+				case RE::WEAPON_TYPE::kCrossbow:
+					b.weaponKind = 3;
+					break;
+				case RE::WEAPON_TYPE::kStaff:
+					b.weaponKind = 1;
+					break;
+				default:
+					b.weaponKind = 2;
+					break;
+				}
+			} else {
+				b.weaponKind = 3;  // a projectile with no weapon form: an arrow or a bolt
+			}
+			const auto id = victim->GetFormID();
+			const auto attacker = a_event->cause ? a_event->cause->GetFormID() : RE::FormID{ 0 };
+			const bool arrow = proj != nullptr;
+			if (b.blocked && !arrow)
+				StrikeTask(attacker, b.weapon, id, 0, victim->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kShield) ? Parry::kShield : Parry::kWeapon, b.power);
+			if (b.blocked) {
+				// blocked with a shield: the shield takes it (as on the CIF side)
+				const bool power = b.power;
+				const int  kind = b.weaponKind;
+				SKSE::GetTaskInterface()->AddTask([id, power, kind]() {
+					auto v = RE::TESForm::LookupByID<RE::Actor>(id);
+					auto shield = v ? v->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kShield) : nullptr;
+					if (shield) {
+						auto process = v->GetActorRuntimeData().currentProcess;
+						auto hit = process && process->middleHigh ? process->middleHigh->lastHitData : nullptr;
+						PAD::Wear::OnShieldBlock(v, power, hit ? hit->hitDirection : RE::NiPoint3(), hit ? &hit->hitPosition : nullptr, kind);
+					}
+				});
+				if (victim->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kShield))
+					return RE::BSEventNotifyControl::kContinue;
+			}
+			SKSE::GetTaskInterface()->AddTask([b, id, attacker, arrow]() mutable {
+				auto v = RE::TESForm::LookupByID<RE::Actor>(id);
+				auto process = v ? v->GetActorRuntimeData().currentProcess : nullptr;
+				auto hit = process && process->middleHigh ? process->middleHigh->lastHitData : nullptr;
+				if (!hit || (hit->hitPosition.x == 0.0f && hit->hitPosition.y == 0.0f && hit->hitPosition.z == 0.0f))
+					return;
+				b.victim = v;
+				b.position = hit->hitPosition;
+				b.direction = hit->hitDirection;
+				// step 15: without CIF's "before the blow", the extra damage on bare or worn zones is taken right after it
+				if (PAD::Settings::Get().gameHitsExtraDamage && hit->totalDamage > 0.0f && !v->IsDead()) {
+					const float m = PAD::Wear::ProtectionMult(v, b.position);
+					// 0.8.9 (code review): our extra never kills. Health taken by a plugin has no killer: no kill credit, no
+					// bounty, an essential actor not sent to bleed out. The game's own blow does the killing.
+					const float health = v->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
+					if (m > 1.0f && health > 1.0f) {
+						const float extra = (std::min)(hit->totalDamage * (m - 1.0f), health - 1.0f);
+						v->AsActorValueOwner()->DamageActorValue(RE::ActorValue::kHealth, extra);
+						if (PAD::Settings::Get().debugLog)
+							logger::info("protection (game hits): {} takes {:.1f} more (x{:.2f})", v->GetDisplayFullName(), extra, m);
+					}
+				}
+				b.armor = PAD::Wear::PieceAt(v, b.position);
+				if (!b.blocked && !arrow)
+					StrikeTask(attacker, b.weapon, id, b.armor ? b.armor->GetFormID() : 0, Parry::kNo, b.power);
+				if (!b.armor)
+					return;  // nothing worn there
+				PAD::Wear::OnBlow(b);
+			});
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// 0.15.1: Element.h's answer for an effect, asked once; corrections in ProceduralArmorDestruction_Spells.ini. Any thread
+	int ElementOf(RE::EffectSetting* a_effect)
+	{
+		static std::mutex                          lock;
+		static std::unordered_map<RE::FormID, int> known;
+		static const auto                          fixes = []() {
+            std::ifstream     f("Data\\SKSE\\Plugins\\ProceduralArmorDestruction_Spells.ini", std::ios::binary);
+            const std::string text{ std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>() };
+            auto              out = PAD::Element::ReadFixes(text);
+            logger::info("spells: {} correction(s) by hand", out.size());
+            return out;
+		}();
+		std::scoped_lock l(lock);
+		auto [it, fresh] = known.try_emplace(a_effect->GetFormID(), 0);
+		if (fresh) {
+			std::string words;
+			a_effect->ForEachKeyword([&](RE::BGSKeyword* a_kw) {
+				const char* id = a_kw ? a_kw->GetFormEditorID() : nullptr;
+				words += std::string(id ? id : "") + " ";
+				return RE::BSContainer::ForEachResult::kContinue;
+			});
+			const auto* file = a_effect->GetFile(0);
+			const char* name = a_effect->GetFullName();
+			it->second = PAD::Element::Of(static_cast<int>(a_effect->data.resistVariable), name ? name : "", words, file ? file->GetFilename() : "", fixes);
+			if (PAD::Settings::Get().debugLog)
+				logger::info("spells: '{}' of {} [{}]: {}", name ? name : "", file ? file->GetFilename() : "?", words,
+					std::ranges::find(PAD::Element::kNames, it->second, [](auto& p) { return p.second; })->first);
+		}
+		return it->second;
+	}
+
+	// 0.15.0: fire, frost and lightning, from any spell, shout, breath or enchantment
+	class ElementSink : public RE::BSTEventSink<RE::TESMagicEffectApplyEvent>
+	{
+	public:
+		static ElementSink* Get()
+		{
+			static ElementSink s;
+			return &s;
+		}
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESMagicEffectApplyEvent* a_event, RE::BSTEventSource<RE::TESMagicEffectApplyEvent>*) override
+		{
+			if (!a_event || !a_event->target || !PAD::Settings::Get().spells)
+				return RE::BSEventNotifyControl::kContinue;
+			auto effect = RE::TESForm::LookupByID<RE::EffectSetting>(a_event->magicEffect);
+			auto victim = a_event->target->As<RE::Actor>();
+			if (!effect || !victim || !effect->IsHostile() ||
+				(effect->data.primaryAV != RE::ActorValue::kHealth && effect->data.secondaryAV != RE::ActorValue::kHealth))
+				return RE::BSEventNotifyControl::kContinue;  // only what wounds
+			const int element = ElementOf(effect);
+			if (!element)
+				return RE::BSEventNotifyControl::kContinue;
+			const auto id = victim->GetFormID(), by = a_event->caster ? a_event->caster->GetFormID() : RE::FormID{ 0 }, what = a_event->magicEffect;
+			SKSE::GetTaskInterface()->AddTask([id, by, what, element]() {
+				auto v = RE::TESForm::LookupByID<RE::Actor>(id);
+				if (!v)
+					return;
+				float force = 15.0f;  // when the effect is already over
+				if (auto list = v->AsMagicTarget()->GetActiveEffectList())
+					for (auto* e : *list)
+						if (e && e->GetBaseObject() && e->GetBaseObject()->GetFormID() == what)
+							// as it was cast: what is resisted is worked out for the piece, not for the body (0.15.2)
+							force = (std::max)(force, std::fabs(e->effect ? e->effect->effectItem.magnitude : e->magnitude));
+				PAD::Wear::OnElement(v, RE::TESForm::LookupByID<RE::Actor>(by), element, force);
+			});
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// step 12: the player's guard going up
+	class GuardSink : public RE::BSTEventSink<RE::BSAnimationGraphEvent>
+	{
+	public:
+		static GuardSink* Get()
+		{
+			static GuardSink s;
+			return &s;
+		}
+		RE::BSEventNotifyControl ProcessEvent(const RE::BSAnimationGraphEvent* a_event, RE::BSTEventSource<RE::BSAnimationGraphEvent>*) override
+		{
+			if (a_event && (a_event->tag == "blockStart" || a_event->tag == "blockStartOut"))
+				PAD::Wear::NoteBlockStart();
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+	void WatchGuard()
+	{
+		if (auto player = RE::PlayerCharacter::GetSingleton()) {
+			player->RemoveAnimationGraphEventSink(GuardSink::Get());
+			player->AddAnimationGraphEventSink(GuardSink::Get());
+		}
+	}
+
+	class InputSink : public RE::BSTEventSink<RE::InputEvent*>
+	{
+	public:
+		static InputSink* Get()
+		{
+			static InputSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
+		{
+			const int key = PAD::Settings::Get().testKey;
+			const int repair = PAD::Settings::Get().repairKey;
+			if (!a_events)
+				return RE::BSEventNotifyControl::kContinue;
+			for (auto e = *a_events; e; e = e->next) {
+				auto button = e->AsButtonEvent();
+				if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown())
+					continue;
+				const int code = static_cast<int>(button->GetIDCode());
+				const int field = PAD::Settings::Get().fieldRepairKey;
+				if ((key <= 0 || code != key) && (repair <= 0 || code != repair) && (field <= 0 || code != field))
+					continue;
+				auto ui = RE::UI::GetSingleton();
+				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME)))
+					continue;
+				if (field > 0 && code == field) {
+					SKSE::GetTaskInterface()->AddTask([]() { PAD::Wear::FieldRepair(); });
+					continue;
+				}
+				// 0.9.3: Shift + the test key repairs (F7, the old repair key, was taken by another mod)
+				const bool shift = (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+				if (code == key && !shift)
+					SKSE::GetTaskInterface()->AddTask([]() { PAD::Wear::TestBlowOnPlayer(); });
+				else
+					SKSE::GetTaskInterface()->AddTask([]() { PAD::Wear::RepairPlayer(); });
+			}
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// the player sits at the armour table or the forge
+	class MenuSink : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+	{
+	public:
+		static MenuSink* Get()
+		{
+			static MenuSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+		{
+			if (!a_event || !a_event->opening || a_event->menuName != RE::CraftingMenu::MENU_NAME)
+				return RE::BSEventNotifyControl::kContinue;
+			SKSE::GetTaskInterface()->AddTask([]() {
+				auto player = RE::PlayerCharacter::GetSingleton();
+				if (!player)
+					return;
+				auto ref = player->GetOccupiedFurniture().get();
+				auto base = ref ? ref->GetBaseObject() : nullptr;
+				auto furn = base ? base->As<RE::TESFurniture>() : nullptr;
+				if (!furn)
+					return;
+				using B = RE::TESFurniture::WorkBenchData::BenchType;
+				if (furn->workBenchData.benchType == B::kSmithingArmor) {
+					PAD::Wear::RepairAtBench(false);
+				} else if (furn->HasKeywordString("CraftingSmithingForge")) {
+					PAD::Wear::RepairAtBench(true);
+					PAD::Weapons::RepairAtBench(true);
+				} else if (furn->HasKeywordString("CraftingSmithingSharpeningWheel")) {
+					PAD::Weapons::RepairAtBench(false);
+				}
+			});
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// a destroyed piece put on again comes off at once
+	class EquipSink : public RE::BSTEventSink<RE::TESEquipEvent>
+	{
+	public:
+		static EquipSink* Get()
+		{
+			static EquipSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESEquipEvent* a_event, RE::BSTEventSource<RE::TESEquipEvent>*) override
+		{
+			if (!a_event || !a_event->equipped || !a_event->actor)
+				return RE::BSEventNotifyControl::kContinue;
+			const auto actor = a_event->actor->GetFormID();
+			const auto item = a_event->baseObject;
+			SKSE::GetTaskInterface()->AddTask([actor, item]() {
+				PAD::Wear::OnEquip(RE::TESForm::LookupByID<RE::Actor>(actor), RE::TESForm::LookupByID<RE::TESObjectARMO>(item));
+			});
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// a destroyed piece picked up from the ground
+	class ContainerSink : public RE::BSTEventSink<RE::TESContainerChangedEvent>
+	{
+	public:
+		static ContainerSink* Get()
+		{
+			static ContainerSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
+		{
+			if (!a_event || a_event->oldContainer != 0 || a_event->newContainer == 0)
+				return RE::BSEventNotifyControl::kContinue;
+			const auto from = a_event->oldContainer, to = a_event->newContainer, item = a_event->baseObj;
+			const auto count = a_event->itemCount;
+			SKSE::GetTaskInterface()->AddTask([from, to, item, count]() { PAD::Wear::OnContainerChanged(from, to, item, count); });
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
+	// every frame on the main thread: the falling plates
+	struct PlayerUpdateHook
+	{
+		static void thunk(RE::PlayerCharacter* a_this, float a_delta)
+		{
+			func(a_this, a_delta);
+			PAD::Piece::Tick(a_delta);
+		}
+		static inline REL::Relocation<decltype(thunk)> func;
+	};
+
+	void OnMessage(SKSE::MessagingInterface::Message* a_msg)
+	{
+		switch (a_msg->type) {
+		case SKSE::MessagingInterface::kPostLoad:
+			PAD::ShaderHook::Install(true);
+			break;
+		case SKSE::MessagingInterface::kDataLoaded:
+			PAD::Text::Load();
+			PAD::Render::InstallHooks();
+			{
+				REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };
+				PlayerUpdateHook::func = vtbl.write_vfunc(0xAD, PlayerUpdateHook::thunk);
+			}
+			PAD::Rating::Install();
+			PAD::Cut::OnLocalReady(PAD::Wear::OnLocalReady);
+			PAD::Rigid::OnFell(PAD::Wear::OnRigidFell);
+			PAD::Render::SetRefreshTask([]() { PAD::Wear::Rebuild(); });
+			ConnectCIF();
+			// other mods that work on the same blows or meshes
+			PAD::Settings::Get().locationalDamageFound = GetModuleHandleA("LocationalDamageAE.dll") != nullptr;
+			logger::info("compat: Locational Damage AE {} (our extra damage x{:.2f}); Flesh and Steel {} (the dead are left to it)",
+				PAD::Settings::Get().locationalDamageFound ? "found" : "not found", PAD::Settings::Get().withLocationalDamage,
+				GetModuleHandleA("Dismemberment.dll") ? "found" : "not found");
+			if (auto input = RE::BSInputDeviceManager::GetSingleton())
+				input->AddEventSink(InputSink::Get());
+			if (auto ui = RE::UI::GetSingleton())
+				ui->AddEventSink<RE::MenuOpenCloseEvent>(MenuSink::Get());
+			if (auto events = RE::ScriptEventSourceHolder::GetSingleton()) {
+				events->AddEventSink<RE::TESEquipEvent>(EquipSink::Get());
+				events->AddEventSink<RE::TESMagicEffectApplyEvent>(ElementSink::Get());
+				events->AddEventSink<RE::TESHitEvent>(HitSink::Get());  // step 15 (used per iHitSource)
+			}
+			logger::info("hits: {}", UseGameHits() ? "read from the game (TESHitEvent), not from Core Impact Framework" : "from Core Impact Framework");
+			if (auto events = RE::ScriptEventSourceHolder::GetSingleton())
+				events->AddEventSink<RE::TESContainerChangedEvent>(ContainerSink::Get());
+			PAD::Menu::Register();
+			PAD::ShaderHook::LogSummary();
+			break;
+		case SKSE::MessagingInterface::kNewGame:
+			PAD::Wear::Clear();
+			WatchGuard();
+			break;
+		case SKSE::MessagingInterface::kPreLoadGame:
+			PAD::Wear::Clear();
+			break;
+		case SKSE::MessagingInterface::kPostLoadGame:
+			WatchGuard();  // the player's animation graph is rebuilt on load
+			PAD::ShaderHook::LogSummary();
+			PAD::Render::LogStats();
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+{
+	SKSE::Init(a_skse);
+	PAD::Settings::Get().Load();
+	PAD::Exclusions::Load();
+	logger::info("Procedural Armor Destruction 0.16.0 loaded");
+	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
+	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
+	if (auto ser = SKSE::GetSerializationInterface()) {
+		ser->SetUniqueID('PADx');
+		ser->SetSaveCallback(PAD::Wear::Save);
+		ser->SetLoadCallback(PAD::Wear::Load);
+		ser->SetRevertCallback([](SKSE::SerializationInterface*) { PAD::Wear::Clear(); });
+	}
+	return true;
+}

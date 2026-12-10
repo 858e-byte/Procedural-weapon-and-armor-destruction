@@ -1,0 +1,17 @@
+Procedural Armor Destruction - other people's work it is built with, and credits
+
+Built with (not included in the DLL as source, linked or used as headers):
+- CommonLibSSE-NG (GPL-3.0-or-later with a Modding Exception and a Linking Exception; MIT before its licence change)
+  - the library the plugin is built on. Because of it, this plugin is under the GPL-3.0-or-later (LICENSE.txt).
+- SKSE / SKSE64 - the script extender the plugin runs in (installed by the player).
+- Address Library for SKSE Plugins - addresses of the game's code (installed by the player).
+- SKSE Menu Framework by Thiago099 (Nexus 120352) - its public API header (extern\SKSEMenuFramework) is used to add the
+  in-game menu; the framework itself is installed by the player.
+
+Credits and inspiration (no code of these is in this mod):
+- Dismemberment 0.1 (material-system-armory): the idea of drawing a private copy of a worn mesh's partition with some
+  triangles removed was learned from reading it. Our functions were written anew (0.16.0).
+- KSAB, Armour Zones, Material System Armory, Broken Spoils, Simple Degradation and others were read for ideas only.
+
+Works with (optional, installed by the player): Core Impact Framework (not needed since 0.16.0), Community Shaders
+(optional fine marks), FSMP, Flesh and Steel, NFF, CCOR.

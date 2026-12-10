@@ -1,0 +1,113 @@
+r"""Procedural Armor Destruction - whole pieces for damage_lab.exe: the raw bytes of every skinned (or rigid) 3D part, as the
+engine holds them, with its names and the real files of its textures. Files only read; textures that are only in the game's own
+archives are unpacked once under work\matiere.
+Usage: py mesh_export.py <out.padm> <kind>=<file.nif> [...]   (a kind ending in +m or +f: the naked body of the game goes with it)      kind: heavy, light, cloth, or a material word (iron, hide, wood...)"""
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import bsa_read  # noqa: E402
+import pad_rule as R  # noqa: E402
+from vertex_format_check import partitions  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+DATA = 'C:/Program Files (x86)/Steam/steamapps/common/Skyrim Special Edition/Data/'
+OUT = os.path.join(ROOT, 'work', 'matiere')
+_index = None
+
+
+def texture(path, nif):
+    """the file of a texture, or ''"""
+    global _index
+    p = (path or '').replace('\\', '/').lower().lstrip('/')
+    if not p:
+        return ''
+    if 'textures/' in p:
+        p = p[p.index('textures/'):]
+    else:
+        p = 'textures/' + p
+    n = nif.replace('\\', '/')
+    low = n.lower()
+    for root in ([n[:low.index('/meshes/') + 1]] if '/meshes/' in low else []) + [DATA, OUT + '/']:
+        if os.path.exists(root + p):
+            return os.path.abspath(root + p)
+    if _index is None:
+        _index = {}
+        for k in range(9):
+            b = DATA + f'Skyrim - Textures{k}.bsa'
+            if os.path.exists(b):
+                with open(b, 'rb') as f:
+                    for name, _, _ in bsa_read.listing(f)[2]:
+                        _index[name.lower().replace('\\', '/')] = b
+    if p in _index:
+        bsa_read.extract(_index[p], OUT, [p.replace('/', '\\')])
+        for c in (OUT + '/' + p, os.path.join(OUT, p.replace('/', '\\'))):
+            if os.path.exists(c):
+                return os.path.abspath(c)
+    return ''
+
+
+def s_bytes(t):
+    b = t.encode('utf-8', 'replace')
+    return struct.pack('<I', len(b)) + b
+
+
+def pack_rigid(s):
+    """a rigid shape's vertices in the engine's layout (position, bitangent x, uv, normal, bitangent y, tangent, bitangent z)"""
+    import numpy as np
+    n = len(s.verts)
+    v, uv, nr = np.array(s.verts, '<f4').reshape(-1, 3), np.array(s.uvs, '<f2').reshape(-1, 2), np.array(s.normals, float).reshape(-1, 3)
+    raw = np.zeros((n, 28), np.uint8)
+    raw[:, 0:12] = v.view(np.uint8).reshape(n, 12)
+    raw[:, 16:20] = uv.view(np.uint8).reshape(n, 4)
+    raw[:, 20:23] = np.clip(np.round((nr + 1) * 127.5), 0, 255).astype(np.uint8)
+    desc = 7 | (4 << 8) | (5 << 16) | (6 << 20) | (0x1B << 44)
+    return 28, desc, raw.tobytes()
+
+
+def export(out, items):
+    R.load()
+    with open(out, 'wb') as fo:
+        fo.write(b'PADM')
+        for kind, path in items:
+            path = os.path.normpath(path)
+            parts = [p for p in partitions(open(path, 'rb').read()) if p[2] and (p[1] >> 44) & 0x41 == 0x41]
+            shapes = []
+            for s in R.pn.NifFile(path).shapes:
+                if R.is_collision(s.name) or len(s.tris) < 8 or not (s.textures or {}).get('Diffuse'):  # no texture: never drawn
+                    continue
+                if s.bone_names:
+                    same = [p for p in parts if len(p[2]) // p[0] == len(s.verts)]
+                    if not same:
+                        print('no raw vertices:', path, s.name)
+                        continue
+                    gap = lambda p: max(abs(a - b) for i in range(0, len(s.verts), max(1, len(s.verts) // 50)) for a, b in zip(struct.unpack_from('<3f', p[2], i * p[0]), s.verts[i]))
+                    vsize, desc, raw = min(same, key=gap)
+                else:
+                    if any(k in s.name.lower() for k in ('blood', 'lighting', 'scb', 'scabbard', 'sheath')):
+                        continue
+                    vsize, desc, raw = pack_rigid(s)
+                t = s.textures or {}
+                try:
+                    st = int(s.shader.properties.Shader_Type)
+                except Exception:  # noqa: BLE001
+                    st = 0
+                b = s_bytes(s.name) + s_bytes(t.get('Diffuse') or '') + struct.pack('<BB', 1 if R.is_skin(s) else 0, st & 255)
+                b += b''.join(s_bytes(texture(t.get(k), path)) for k in ('Diffuse', 'Normal', 'EnvMask'))
+                b += struct.pack('<IQI', vsize, desc, len(s.verts)) + raw[:vsize * len(s.verts)]
+                b += struct.pack('<I', len(s.tris)) + struct.pack(f'<{3 * len(s.tris)}H', *[i for x in s.tris for i in x])
+                shapes.append(b)
+            body = {'+m': 'male', '+f': 'female'}.get(kind[-2:])
+            if body:
+                nif = DATA + f'meshes/actors/character/character assets/{body}body_1.nif'
+                s = max(R.pn.NifFile(nif).shapes, key=lambda x: len(x.verts))
+                vsize, desc, raw = max((p for p in partitions(open(nif, 'rb').read()) if p[2] and (p[1] >> 44) & 1), key=lambda p: len(p[2]))
+                shapes.append(s_bytes('NAKED BODY') + s_bytes('') + struct.pack('<BB', 1, 5) + s_bytes('') * 3 + struct.pack('<IQI', vsize, desc, len(s.verts)) + raw[:vsize * len(s.verts)] +
+                              struct.pack('<I', len(s.tris)) + struct.pack(f'<{3 * len(s.tris)}H', *[i for x in s.tris for i in x]))
+                kind = kind[:-2]
+            fo.write(s_bytes(kind) + s_bytes(path) + struct.pack('<I', len(shapes)) + b''.join(shapes))
+
+
+if __name__ == '__main__':
+    export(sys.argv[1], [a.split('=', 1) for a in sys.argv[2:]])

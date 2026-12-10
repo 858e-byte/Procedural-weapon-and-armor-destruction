@@ -1,0 +1,327 @@
+// Procedural Armor Destruction - a weapon worn by the blows it gives: nicks on its edge, then it snaps (0.12.0). No game code:
+// run on Local's thread by the plugin, and by tools\damage_lab\weapon.cpp on files
+// Copyright (C) 2026 nozarashi001
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What it looks like comes from its wear, a number of its own (its seed) and its kind alone: nothing else to save. The same
+// wear always gives the same nicks, and more wear only adds to them.
+#pragma once
+
+#include "Damage.h"
+
+#include <optional>
+
+namespace PAD::Weapon
+{
+	using Rule::D3;
+
+	enum Kind : int
+	{
+		kEdged = 0,  // swords, daggers: nicks along the blade, the blade snaps
+		kAxe,        // nicks on the axe's edge, the haft snaps
+		kBlunt       // maces, hammers: no nick, the haft snaps
+	};
+
+	struct Ask
+	{
+		float         wear = 0.0f;  // 0..100
+		bool          broken = false;
+		std::uint32_t seed = 1;
+		int           kind = kEdged;
+		D3            grip;  // where the hand holds it, in the frame of the meshes
+	};
+
+	struct Frame
+	{
+		D3     grip, length, width, thick;
+		double reach = 0.0;  // from the hand to the far end
+		double L(const D3& p) const { return (p - grip).Dot(length); }
+		double W(const D3& p) const { return (p - grip).Dot(width); }
+	};
+
+	// which way it points, and which way its edge is
+	inline std::optional<Frame> Measure(const std::vector<const std::vector<D3>*>& a_parts, const D3& a_grip)
+	{
+		Frame f;
+		f.grip = a_grip;
+		D3 tip;
+		for (auto* p : a_parts)
+			for (auto& v : *p)
+				if (const D3 d = v - a_grip; d.Len() > tip.Len())
+					tip = d;
+		if (tip.Len() < 8.0)
+			return std::nullopt;
+		// weapons are built along an axis: the far corner of an axe's head must not tilt it
+		const double ax = std::fabs(tip.x), ay = std::fabs(tip.y), az = std::fabs(tip.z);
+		f.length = ax > ay && ax > az ? D3(tip.x > 0 ? 1 : -1, 0, 0) : ay > az ? D3(0, tip.y > 0 ? 1 : -1, 0) : D3(0, 0, tip.z > 0 ? 1 : -1);
+		const D3 u = std::fabs(f.length.x) > 0.5 ? D3(0, 1, 0) : D3(1, 0, 0), v = f.length.Cross(u);
+		for (auto* p : a_parts)
+			for (auto& q : *p)
+				f.reach = (std::max)(f.reach, f.L(q));
+		if (f.reach < 8.0)
+			return std::nullopt;
+		double uu = 0, uv = 0, vv = 0, mu = 0, mv = 0, n = 0;
+		for (int round = 0; round < 2; ++round)
+			for (auto* p : a_parts)
+				for (auto& q : *p) {
+					if (f.L(q) < 0.45 * f.reach)
+						continue;
+					const double a = (q - a_grip).Dot(u), b = (q - a_grip).Dot(v);
+					if (round == 0) {
+						mu += a, mv += b, n += 1;
+					} else {
+						uu += (a - mu / n) * (a - mu / n), uv += (a - mu / n) * (b - mv / n), vv += (b - mv / n) * (b - mv / n);
+					}
+				}
+		if (n < 3)
+			return std::nullopt;
+		const double t = 0.5 * std::atan2(2 * uv, uu - vv);
+		f.width = u * std::cos(t) + v * std::sin(t);
+		f.thick = f.length.Cross(f.width);
+		return f;
+	}
+
+	// the outermost place of the weapon at a_l along it, on one side (a_side: +1 or -1)
+	struct Edge
+	{
+		int    part = -1;
+		D3     pos;
+		double out = -1e9;
+	};
+	inline Edge EdgeAt(const Frame& f, const std::vector<const Damage::Mesh*>& a_m, const std::vector<const std::vector<D3>*>& a_pos, double a_l, double a_side)
+	{
+		Edge e;
+		for (std::size_t i = 0; i < a_m.size(); ++i)
+			for (auto& t : a_m[i]->tris)
+				for (int k = 0; k < 3; ++k) {
+					const D3 &a = (*a_pos[i])[t[k]], &b = (*a_pos[i])[t[(k + 1) % 3]];
+					const double x = f.L(a) - a_l, y = f.L(b) - a_l;
+					if ((x < 0) == (y < 0))
+						continue;
+					const D3 p = a + (b - a) * (x / (x - y));
+					if (const double w = f.W(p) * a_side; w > e.out)
+						e = { static_cast<int>(i), p, w };
+				}
+		return e;
+	}
+
+	struct Out
+	{
+		bool                                      touched = false;
+		Damage::Mesh                              mesh;   // what stays in hand
+		std::vector<std::array<std::uint32_t, 3>> falls;  // the far end, when it snaps (indices into mesh.raw)
+	};
+	struct Result
+	{
+		std::vector<Out> parts;
+		D3               at;         // where it snapped
+		bool             snapped = false;
+		int              nicks = 0;
+	};
+
+	// cuts everything past a ragged line across the weapon; both sides of the break are closed
+	inline void Snap(Out& io, const Frame& f, double a_at, std::uint32_t a_seed)
+	{
+		using namespace Damage::Detail;
+		Work w{ std::move(io.mesh), {} };
+		w.pos = Damage::Positions(w.m);
+		const double slope = ((a_seed >> 8) % 100) / 100.0 - 0.5;
+		std::vector<double> F(w.pos.size());
+		for (std::size_t v = 0; v < F.size(); ++v) {
+			F[v] = f.L(w.pos[v]) - a_at - slope * f.W(w.pos[v]) + 0.5 * Noise(w.pos[v], 0.9, a_seed);
+			if (std::fabs(F[v]) < 1e-4)
+				F[v] = 1e-4;
+		}
+		std::unordered_map<std::uint64_t, std::uint32_t> cross;
+		auto at = [&](std::uint32_t a, std::uint32_t b) {
+			auto [it, fresh] = cross.try_emplace(Pair(a, b), 0u);
+			if (fresh) {
+				const std::uint32_t lo = (std::min)(a, b), hi = (std::max)(a, b);
+				it->second = w.Between(lo, hi, std::clamp(F[lo] / (F[lo] - F[hi]), 0.02, 0.98));
+			}
+			return it->second;
+		};
+		const auto                                           T = std::move(w.m.tris);
+		const auto                                           part = std::move(w.m.part);
+		std::vector<std::pair<std::uint32_t, std::uint32_t>> rim;  // the way round of what stays
+		std::vector<std::uint32_t>                           rimPart;
+		w.m.tris.clear();
+		w.m.part.clear();
+		auto keep = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t p) { w.m.tris.push_back({ a, b, c }), w.m.part.push_back(p); };
+		auto go = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c) { io.falls.push_back({ a, b, c }); };
+		for (std::size_t i = 0; i < T.size(); ++i) {
+			const auto& t = T[i];
+			const auto  p = i < part.size() ? part[i] : 0u;
+			const bool  off[3]{ F[t[0]] > 0, F[t[1]] > 0, F[t[2]] > 0 };
+			const int   n = off[0] + off[1] + off[2];
+			if (n == 0 || w.m.Count() > 60000) {
+				keep(t[0], t[1], t[2], p);
+			} else if (n == 3) {
+				go(t[0], t[1], t[2]);
+			} else {
+				const int           k = n == 1 ? (off[0] ? 0 : off[1] ? 1 : 2) : (!off[0] ? 0 : !off[1] ? 1 : 2);
+				const std::uint32_t a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], ab = at(a, b), ac = at(a, c);
+				if (n == 1) {
+					go(a, ab, ac);
+					keep(ab, b, c, p), keep(ab, c, ac, p);
+					rim.push_back({ ac, ab });
+				} else {
+					keep(a, ab, ac, p);
+					go(ab, b, c), go(ab, c, ac);
+					rim.push_back({ ab, ac });
+				}
+				rimPart.push_back(p);
+			}
+		}
+		io.touched = io.touched || !io.falls.empty();
+		if (!rim.empty()) {
+			// the two faces of the break: fans around their middle
+			D3 mid;
+			for (auto& [a, b] : rim)
+				mid = mid + w.pos[a] + w.pos[b];
+			mid = mid * (0.5 / static_cast<double>(rim.size()));
+			for (const double side : { 1.0, -1.0 }) {
+				std::unordered_map<std::uint32_t, std::uint32_t> own;
+				auto flat = [&](std::uint32_t v, const D3* a_place) {
+					auto [it, fresh] = own.try_emplace(a_place ? UINT32_MAX : v, 0u);
+					if (fresh) {
+						it->second = w.Between(v, v, 0.0);
+						auto* raw = &w.m.raw[it->second * w.m.stride];
+						if (a_place) {
+							Rule::WritePosition(raw, static_cast<float>(a_place->x), static_cast<float>(a_place->y), static_cast<float>(a_place->z));
+							w.pos[it->second] = *a_place;
+						}
+						if (w.m.Has(3)) {
+							const D3 n = f.length * side;
+							auto*    nb = raw + w.m.At(3);
+							nb[0] = Byte(n.x), nb[1] = Byte(n.y), nb[2] = Byte(n.z);
+						}
+					}
+					return it->second;
+				};
+				for (std::size_t i = 0; i < rim.size(); ++i) {
+					const auto a = flat(rim[i].first, nullptr), b = flat(rim[i].second, nullptr), m = flat(rim[0].first, &mid);
+					const D3   n = (w.pos[a] - w.pos[m]).Cross(w.pos[b] - w.pos[m]);
+					const bool turn = n.Dot(f.length) * side < 0;
+					if (side > 0)
+						keep(m, turn ? b : a, turn ? a : b, rimPart[i]);
+					else
+						go(m, turn ? b : a, turn ? a : b);
+				}
+			}
+		}
+		w.m.material.assign(w.m.tris.size(), Material::kMetal);
+		io.mesh = std::move(w.m);
+	}
+
+	// how far along a blade its deepest nick is (share of its length from the hand)
+	inline double FirstNick(std::uint32_t a_seed) { return 0.50 + 0.17 * ((Damage::Detail::Mix32(a_seed ^ 0x51CCu) & 0xFF) / 255.0); }
+
+	inline Result Make(const std::vector<const Damage::Mesh*>& a_m, const std::vector<std::uint8_t>& a_nickable, const Ask& a)
+	{
+		using namespace Damage::Detail;
+		Result                              r;
+		std::vector<std::vector<D3>>        store;
+		std::vector<const std::vector<D3>*> pos;
+		for (auto* m : a_m)
+			store.push_back(Damage::Positions(*m));
+		for (auto& s : store)
+			pos.push_back(&s);
+		r.parts.resize(a_m.size());
+		const auto f = Measure(pos, a.grip);
+		if (!f)
+			return r;
+		// 1. the nicks: one more every 6 of wear, at places that depend on the seed only; the first ones deepen
+		std::vector<std::vector<Damage::Site>> sites(a_m.size());
+		const int                              count = a.kind == kBlunt ? 0 : (std::min)(16, static_cast<int>(a.wear / 6.0f));
+		if (count > 0) {
+			std::vector<std::pair<double, double>> edge;  // axe: the slices where its edge is (place, side)
+			if (a.kind == kAxe) {
+				double                                     most = 0;
+				std::vector<std::array<double, 3>>         all;
+				for (int k = 0; k < 60; ++k)
+					for (const double side : { 1.0, -1.0 }) {
+						const double l = f->reach * (0.4 + 0.59 * k / 59.0);
+						const auto   e = EdgeAt(*f, a_m, pos, l, side);
+						if (e.part >= 0)
+							all.push_back({ l, side, e.out }), most = (std::max)(most, e.out);
+					}
+				for (auto& s : all)
+					if (s[2] > 0.82 * most)
+						edge.emplace_back(s[0], s[1]);
+			}
+			for (int k = 0; k < count; ++k) {
+				const std::uint32_t h = Mix32(a.seed * 2654435761u + static_cast<std::uint32_t>(k) * 40503u);
+				// towards the point, where one strikes; the first nick is the one the blade will break at
+				double              l = f->reach * (k == 0 ? FirstNick(a.seed) : 0.52 + 0.22 * ((h & 0xFF) / 255.0 + ((h >> 8) & 0xFF) / 255.0)), side = (h >> 16) & 1 ? 1.0 : -1.0;
+				if (a.kind == kAxe) {
+					if (edge.empty())
+						break;
+					l = edge[h % edge.size()].first + ((h >> 20) % 100) / 100.0 - 0.5;
+					side = edge[h % edge.size()].second;
+				}
+				const auto e = EdgeAt(*f, a_m, pos, l, side);
+				if (e.part < 0 || (e.part < static_cast<int>(a_nickable.size()) && !a_nickable[static_cast<std::size_t>(e.part)]))
+					continue;
+				Damage::Site s;
+				s.pos = e.pos + f->width * (side * (a.kind == kAxe ? -0.45 : 0.05));  // an axe's edge often ends in a see-through border
+				s.normal = f->thick;
+				s.along = Unit(f->length + f->width * (((h >> 24) % 100) / 100.0 - 0.5));
+				s.energy = s.blade = 1.2f + 0.035f * (a.wear - 6.0f * static_cast<float>(k + 1)) + 0.6f * static_cast<float>((h >> 12) % 100) / 100.0f;
+				if (k == 0 && a.kind == kEdged)
+					s.energy = s.blade = s.energy + 1.0f + 0.02f * a.wear;
+				s.material = Material::kMetal;
+				s.seed = h;
+				s.hits = 1;
+				s.nick = true;
+				sites[static_cast<std::size_t>(e.part)].push_back(s);
+				++r.nicks;
+			}
+		}
+		Damage::Params p;
+		p.dentDepth = 0.0f;
+		p.toughness = 0.25f;
+		p.chunkScale = a.kind == kAxe ? 0.42f : 0.24f;
+		p.maxNew = 9000;
+		for (std::size_t i = 0; i < a_m.size(); ++i) {
+			auto& o = r.parts[i];
+			o.mesh = *a_m[i];
+			o.mesh.material.assign(o.mesh.tris.size(), Material::kMetal);
+			o.mesh.part.resize(o.mesh.tris.size(), 0);
+			if (!sites[i].empty()) {
+				o.mesh = Damage::Build(o.mesh, sites[i], p).mesh;
+				o.touched = true;
+			}
+		}
+		// 3. 0.16.0 (point 29): a sword or dagger worn past 70 bends a little, flatwise, from the middle to its point (at most
+		// 4 % of its length at 100); the side comes from its seed. Nothing bends once it has snapped.
+		if (!a.broken && a.kind == kEdged && a.wear > 70.0f) {
+			const double most = f->reach * 0.04 * std::clamp((a.wear - 70.0) / 30.0, 0.0, 1.0);
+			const double from = f->reach * 0.45;
+			const double side = (Mix32(a.seed ^ 0xBE4Du) & 1) ? 1.0 : -1.0;
+			for (auto& o : r.parts) {
+				const auto P = Damage::Positions(o.mesh);
+				for (std::size_t v = 0; v < P.size(); ++v) {
+					const double l = f->L(P[v]);
+					if (l <= from)
+						continue;
+					const double t = (l - from) / (f->reach - from);
+					const D3     q = P[v] + f->thick * (side * most * t * t);
+					Rule::WritePosition(&o.mesh.raw[v * o.mesh.stride], static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z));
+				}
+				o.touched = true;
+			}
+		}
+		// 2. it snaps
+		if (a.broken) {
+			const std::uint32_t h = Mix32(a.seed ^ 0xB10C5u);
+			const double        at = f->reach * (a.kind == kEdged ? FirstNick(a.seed) : 0.36 + 0.14 * ((h & 0xFF) / 255.0));
+			r.at = f->grip + f->length * at;
+			for (auto& o : r.parts) {
+				Snap(o, *f, at, h);
+				r.snapped = r.snapped || !o.falls.empty();
+			}
+		}
+		return r;
+	}
+}
