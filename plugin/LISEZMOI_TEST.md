@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.15.3 — version de test
+# Procedural Armor Destruction 0.16.0 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
