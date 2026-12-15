@@ -1066,6 +1066,27 @@ namespace PAD::Rule
 				hi = { (std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z) };
 				mine.push_back(k);
 			}
+		// 0.25.0: the box of the part itself, corners and all: a ray that misses it meets none of its triangles (looked at first: the bodies of today
+		// have 36 000 triangles)
+		D3 plo(1e30, 1e30, 1e30), phi(-1e30, -1e30, -1e30);
+		for (auto k : mine)
+			for (const D3& p : { armour.tris[k].a, armour.tris[k].a + armour.tris[k].u, armour.tris[k].a + armour.tris[k].v }) {
+				plo = { (std::min)(plo.x, p.x - 1e-3), (std::min)(plo.y, p.y - 1e-3), (std::min)(plo.z, p.z - 1e-3) };
+				phi = { (std::max)(phi.x, p.x + 1e-3), (std::max)(phi.y, p.y + 1e-3), (std::max)(phi.z, p.z + 1e-3) };
+			}
+		const auto Meets = [&](const D3& o, const D3& d, double a_from, double a_to) {
+			const double oo[3]{ o.x, o.y, o.z }, dd[3]{ d.x, d.y, d.z }, l[3]{ plo.x, plo.y, plo.z }, h[3]{ phi.x, phi.y, phi.z };
+			for (int k = 0; k < 3; ++k) {
+				if (std::fabs(dd[k]) < 1e-12) {
+					if (oo[k] < l[k] || oo[k] > h[k])
+						return false;
+					continue;
+				}
+				const double p = (l[k] - oo[k]) / dd[k], q = (h[k] - oo[k]) / dd[k];
+				a_from = (std::max)(a_from, (std::min)(p, q)), a_to = (std::min)(a_to, (std::max)(p, q));
+			}
+			return a_from <= a_to;
+		};
 		lo = lo - D3(kFar, kFar, kFar);
 		hi = hi + D3(kFar, kFar, kFar);
 		const auto                 w = Weld(a_body.pos);
@@ -1085,7 +1106,7 @@ namespace PAD::Rule
 		std::size_t                shown = 0;
 		std::vector<std::uint32_t> front, next;
 		for (std::size_t k = 0; k < body.size(); ++k)
-			if (grid.Cast(body[k].mid, body[k].unit, true, -kOut, kFar)) {
+			if (Meets(body[k].mid, body[k].unit, -kOut, kFar) && grid.Cast(body[k].mid, body[k].unit, true, -kOut, kFar)) {
 				out.show[of[k]] = 1;
 				front.push_back(of[k]);
 				++shown;
@@ -1264,6 +1285,43 @@ namespace PAD::Rule
 		return out;
 	}
 
+	// 0.20.1 (his captures of the 0.20.0: patches of arm with the world seen between them): BodyUnder takes the skin straight under
+	// what went, and a little around. In a loose sleeve that is the front of the arm only: the skin whose own straight line leaves
+	// by the hole's rim, and the far side of the limb, were left out, and one saw through. Here, around the hole, all the body
+	// is shown that does not come out of what stays: hidden by it, or bare with no armour (nor skin of the armour) just under it.
+	// a_sel: what went. Only adds to io_show. The decisions (BodyUnder, DecideZone, LookBehind) do not change
+	inline std::size_t FillBody(const std::vector<Shape3D>& a_shapes, const std::vector<std::vector<std::uint8_t>>& a_sel, const Mesh& a_body, std::vector<std::uint8_t>& io_show)
+	{
+		constexpr double kReach = 9.0, kFar = 10.0, kOver = 0.8, kUnder = 2.5;
+		const Around    armour(a_shapes, a_sel, kReach + kFar + 2.0);
+		const RayGrid   grid(armour.tris, armour.lo, armour.hi);
+		std::vector<D3> went;
+		D3              lo(1e30, 1e30, 1e30), hi(-1e30, -1e30, -1e30);
+		for (auto& t : armour.tris)
+			if (t.mine)
+				for (const D3& p : { t.mid, t.a, t.a + t.u, t.a + t.v }) {
+					went.push_back(p);
+					lo = { (std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z) };
+					hi = { (std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z) };
+				}
+		std::size_t added = 0;
+		io_show.resize(a_body.tris.size(), 0);
+		for (std::size_t t = 0; t < a_body.tris.size(); ++t) {
+			if (io_show[t])
+				continue;
+			const RayTri r = MakeRayTri(a_body, t);
+			if (r.flat || r.mid.x < lo.x - kReach || r.mid.y < lo.y - kReach || r.mid.z < lo.z - kReach || r.mid.x > hi.x + kReach || r.mid.y > hi.y + kReach || r.mid.z > hi.z + kReach)
+				continue;
+			if (std::ranges::none_of(went, [&](auto& p) { const D3 d = p - r.mid; return d.Dot(d) < kReach * kReach; }))
+				continue;
+			if (grid.Cast(r.mid, r.unit, false, 0.0, kFar) || !grid.Cast(r.mid, r.unit * -1.0, false, -kOver, kUnder)) {
+				io_show[t] = 1;
+				++added;
+			}
+		}
+		return added;
+	}
+
 	// 0.10: may a hole be cut where a_sel is (local damage)? Yes when something is seen through it: another layer, the armour's
 	// own skin, or the wearer's own body, lent for the occasion (show). Else the spot is only dented.
 	struct Behind
@@ -1293,6 +1351,12 @@ namespace PAD::Rule
 		out.seen = seen / total;
 		if (out.seen >= 0.93) {
 			out.open = true;
+			// 0.27.2 (his wish: a longer study of the armours; tools\hole_test on 200 of his cuirasses): a hole opened on a layer seen behind it, and
+			// the body behind that was never shown: looked at a little aside, one saw the world or the dark inside in its place. The body there
+			// too, when it can be shown as under any hole (BodyUnder); the hole opens either way
+			if (a_body)
+				if (auto patch = BodyUnder(a_shapes, a_sel, *a_body, 1); patch.ok)
+					out.show = std::move(patch.show);
 			return out;
 		}
 		if (a_body) {

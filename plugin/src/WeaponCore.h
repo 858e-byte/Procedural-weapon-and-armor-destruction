@@ -9,6 +9,7 @@
 
 #include "Damage.h"
 
+#include <map>
 #include <optional>
 
 namespace PAD::Weapon
@@ -19,7 +20,8 @@ namespace PAD::Weapon
 	{
 		kEdged = 0,  // swords, daggers: nicks along the blade, the blade snaps
 		kAxe,        // nicks on the axe's edge, the haft snaps
-		kBlunt       // maces, hammers: no nick, the haft snaps
+		kBlunt,      // maces, hammers: chips at the ends of the head (0.20.1), the haft snaps
+		kShaft       // staves: no nick; the shaft snaps
 	};
 
 	struct Ask
@@ -28,6 +30,8 @@ namespace PAD::Weapon
 		bool          broken = false;
 		std::uint32_t seed = 1;
 		int           kind = kEdged;
+		// 0.21.0: what the spells it stopped left: fire (bent, its edge run), acid and poison (eaten), lightning (burnt notches)
+		float         heat = 0.0f, eaten = 0.0f, arc = 0.0f;
 		D3            grip;  // where the hand holds it, in the frame of the meshes
 	};
 
@@ -214,6 +218,57 @@ namespace PAD::Weapon
 		io.mesh = std::move(w.m);
 	}
 
+	// 0.20.1: a crumb the nicks cut off from the rest (the point of a spike) does not stay in the air. io_m.part: each triangle's place in
+	// the mesh it comes from (a_was), where pieces already apart are left alone
+	inline void DropCrumbs(Damage::Mesh& io_m, const Damage::Mesh& a_was)
+	{
+		auto pieces = [](const Damage::Mesh& m) {
+			const auto                                  p = Damage::Positions(m);
+			std::map<std::array<long, 3>, std::uint32_t> at;
+			std::vector<std::uint32_t>                  of(p.size());
+			for (std::uint32_t v = 0; v < p.size(); ++v)
+				of[v] = at.try_emplace({ std::lround(p[v].x * 100), std::lround(p[v].y * 100), std::lround(p[v].z * 100) }, v).first->second;
+			auto root = [&](std::uint32_t v) {
+				while (of[v] != v)
+					v = of[v] = of[of[v]];
+				return v;
+			};
+			for (auto& t : m.tris)
+				for (int k = 1; k < 3; ++k)
+					if (const auto a = root(t[0]), b = root(t[k]); a != b)
+						of[(std::max)(a, b)] = (std::min)(a, b);
+			std::vector<std::uint32_t> out;
+			for (auto& t : m.tris)
+				out.push_back(root(t[0]));
+			return out;
+		};
+		const auto was = pieces(a_was), now = pieces(io_m);
+		const auto p = Damage::Positions(io_m);
+		std::map<std::pair<std::uint32_t, std::uint32_t>, double> area;  // piece before, piece now
+		std::map<std::uint32_t, double>                           whole;
+		for (std::size_t t = 0; t < now.size(); ++t) {
+			const auto&  T = io_m.tris[t];
+			const double s = (p[T[1]] - p[T[0]]).Cross(p[T[2]] - p[T[0]]).Len();
+			area[{ was[io_m.part[t]], now[t] }] += s;
+			whole[was[io_m.part[t]]] += s;
+		}
+		std::size_t n = 0;
+		for (std::size_t t = 0; t < now.size(); ++t) {
+			const auto from = was[io_m.part[t]];
+			if (area[{ from, now[t] }] < 0.08 * whole[from])
+				continue;
+			io_m.tris[n] = io_m.tris[t];
+			io_m.part[n] = io_m.part[t];
+			if (io_m.material.size() > t)
+				io_m.material[n] = io_m.material[t];
+			++n;
+		}
+		io_m.tris.resize(n);
+		io_m.part.resize(n);
+		if (io_m.material.size() > n)
+			io_m.material.resize(n);
+	}
+
 	// how far along a blade its deepest nick is (share of its length from the hand)
 	inline double FirstNick(std::uint32_t a_seed) { return 0.50 + 0.17 * ((Damage::Detail::Mix32(a_seed ^ 0x51CCu) & 0xFF) / 255.0); }
 
@@ -231,17 +286,18 @@ namespace PAD::Weapon
 		const auto f = Measure(pos, a.grip);
 		if (!f)
 			return r;
-		// 1. the nicks: one more every 6 of wear, at places that depend on the seed only; the first ones deepen
+		// 0.20.1 (his wish: one hardly sees a weapon wear): one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
+		// 1. the nicks: one more every 4 of wear, at places that depend on the seed only; the first ones deepen
 		std::vector<std::vector<Damage::Site>> sites(a_m.size());
-		const int                              count = a.kind == kBlunt ? 0 : (std::min)(16, static_cast<int>(a.wear / 6.0f));
+		const int                              count = a.kind == kShaft ? 0 : a.kind == kBlunt ? (std::min)(14, static_cast<int>(a.wear / 7.0f)) : (std::min)(24, static_cast<int>(a.wear / 4.0f)) + (std::min)(5, static_cast<int>(a.eaten * 0.35f)) + (std::min)(4, static_cast<int>(a.arc * 0.35f));
 		if (count > 0) {
 			std::vector<std::pair<double, double>> edge;  // axe: the slices where its edge is (place, side)
-			if (a.kind == kAxe) {
+			if (a.kind != kEdged) {
 				double                                     most = 0;
 				std::vector<std::array<double, 3>>         all;
 				for (int k = 0; k < 60; ++k)
 					for (const double side : { 1.0, -1.0 }) {
-						const double l = f->reach * (0.4 + 0.59 * k / 59.0);
+						const double from = a.kind == kBlunt ? 0.75 : 0.4, l = f->reach * (from + (0.99 - from) * k / 59.0);
 						const auto   e = EdgeAt(*f, a_m, pos, l, side);
 						if (e.part >= 0)
 							all.push_back({ l, side, e.out }), most = (std::max)(most, e.out);
@@ -254,7 +310,7 @@ namespace PAD::Weapon
 				const std::uint32_t h = Mix32(a.seed * 2654435761u + static_cast<std::uint32_t>(k) * 40503u);
 				// towards the point, where one strikes; the first nick is the one the blade will break at
 				double              l = f->reach * (k == 0 ? FirstNick(a.seed) : 0.52 + 0.22 * ((h & 0xFF) / 255.0 + ((h >> 8) & 0xFF) / 255.0)), side = (h >> 16) & 1 ? 1.0 : -1.0;
-				if (a.kind == kAxe) {
+				if (a.kind != kEdged) {
 					if (edge.empty())
 						break;
 					l = edge[h % edge.size()].first + ((h >> 20) % 100) / 100.0 - 0.5;
@@ -264,10 +320,10 @@ namespace PAD::Weapon
 				if (e.part < 0 || (e.part < static_cast<int>(a_nickable.size()) && !a_nickable[static_cast<std::size_t>(e.part)]))
 					continue;
 				Damage::Site s;
-				s.pos = e.pos + f->width * (side * (a.kind == kAxe ? -0.45 : 0.05));  // an axe's edge often ends in a see-through border
+				s.pos = e.pos + f->width * (side * (a.kind == kAxe ? -0.45 : a.kind == kBlunt ? -0.1 : 0.05));  // an axe's edge often ends in a see-through border
 				s.normal = f->thick;
 				s.along = Unit(f->length + f->width * (((h >> 24) % 100) / 100.0 - 0.5));
-				s.energy = s.blade = 1.2f + 0.035f * (a.wear - 6.0f * static_cast<float>(k + 1)) + 0.6f * static_cast<float>((h >> 12) % 100) / 100.0f;
+				s.energy = s.blade = 1.2f + 0.035f * (std::max)(0.0f, a.wear - 4.0f * static_cast<float>(k + 1)) + 0.6f * static_cast<float>((h >> 12) % 100) / 100.0f;
 				if (k == 0 && a.kind == kEdged)
 					s.energy = s.blade = s.energy + 1.0f + 0.02f * a.wear;
 				s.material = Material::kMetal;
@@ -281,7 +337,8 @@ namespace PAD::Weapon
 		Damage::Params p;
 		p.dentDepth = 0.0f;
 		p.toughness = 0.25f;
-		p.chunkScale = a.kind == kAxe ? 0.42f : 0.24f;
+		p.chunkScale = a.kind == kAxe ? 0.50f : a.kind == kBlunt ? 0.24f : 0.24f + 0.10f * static_cast<float>(std::clamp((f->reach - 35.0) / 35.0, 0.0, 1.0));  // 0.42, 0.24 up to the 0.20.0; a dagger keeps its size
+		p.chunkScale *= 1.0f + 0.08f * (std::min)(1.0f, a.eaten / 12.0f);
 		p.maxNew = 9000;
 		for (std::size_t i = 0; i < a_m.size(); ++i) {
 			auto& o = r.parts[i];
@@ -289,14 +346,23 @@ namespace PAD::Weapon
 			o.mesh.material.assign(o.mesh.tris.size(), Material::kMetal);
 			o.mesh.part.resize(o.mesh.tris.size(), 0);
 			if (!sites[i].empty()) {
+				const auto tags = std::move(o.mesh.part);
+				o.mesh.part.resize(o.mesh.tris.size());
+				for (std::uint32_t t = 0; t < o.mesh.part.size(); ++t)
+					o.mesh.part[t] = t;
 				o.mesh = Damage::Build(o.mesh, sites[i], p).mesh;
+				DropCrumbs(o.mesh, *a_m[i]);
+				for (auto& t : o.mesh.part)
+					t = tags[t];
 				o.touched = true;
 			}
 		}
-		// 3. 0.16.0 (point 29): a sword or dagger worn past 70 bends a little, flatwise, from the middle to its point (at most
+		// 3. 0.16.0 (point 29): a sword or dagger worn past 55 (70 up to the 0.20.0) bends a little, flatwise, from the middle to its point (at most
 		// 4 % of its length at 100); the side comes from its seed. Nothing bends once it has snapped.
-		if (!a.broken && a.kind == kEdged && a.wear > 70.0f) {
-			const double most = f->reach * 0.04 * std::clamp((a.wear - 70.0) / 30.0, 0.0, 1.0);
+		// 0.21.0: and one that stopped flames bends more, its edge drawn in towards the point as if it had run
+		const double melt = std::clamp((a.heat - 2.0) / 16.0, 0.0, 1.0);
+		if (!a.broken && a.kind == kEdged && (a.wear > 55.0f || melt > 0.0)) {
+			const double most = f->reach * (0.04 * std::clamp((a.wear - 55.0) / 45.0, 0.0, 1.0) + 0.07 * melt);
 			const double from = f->reach * 0.45;
 			const double side = (Mix32(a.seed ^ 0xBE4Du) & 1) ? 1.0 : -1.0;
 			for (auto& o : r.parts) {
@@ -306,7 +372,9 @@ namespace PAD::Weapon
 					if (l <= from)
 						continue;
 					const double t = (l - from) / (f->reach - from);
-					const D3     q = P[v] + f->thick * (side * most * t * t);
+					D3           q = P[v] + f->thick * (side * most * t * t);
+					if (melt > 0.0)
+						q = q - f->width * (f->W(P[v]) * melt * t * (0.22 + 0.16 * Noise(P[v], 4.0, a.seed ^ 0x3E17u)));
 					Rule::WritePosition(&o.mesh.raw[v * o.mesh.stride], static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z));
 				}
 				o.touched = true;

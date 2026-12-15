@@ -4,12 +4,14 @@
 //
 // The plate is a clone of the worn part drawing only the plate's triangles (a private partition from Cut), on a skin of
 // its own whose bones are stand-in nodes frozen where the real bones were at the break. All of it hangs under one node
-// attached to the actor's 3D root; each frame that node is placed so the plate flies, spins and lands, whatever the actor
-// does. No physics engine: a simple throw, ground = the actor's feet at the break. It goes after a while, or with the
-// actor's 3D.
+// attached to the actor's 3D root; each frame that node is placed so the plate flies, tumbles and lands, whatever the actor
+// does. 0.18.0: its own small rigid body (Fall.h), the ground and the walls by the game's ray cast; nothing is added to the
+// game's physics world. It goes after a while, or with the actor's 3D.
 #include "Piece.h"
 
+#include "Fall.h"
 #include "Feel.h"
+#include "Rule.h"
 #include "Settings.h"
 
 namespace PAD::Piece
@@ -22,32 +24,103 @@ namespace PAD::Piece
 			RE::NiPointer<RE::NiNode>                  parent;
 			std::vector<RE::NiPointer<RE::NiAVObject>> keep;
 			RE::NiTransform                            rootWorld0;  // the root's world at the break
-			RE::NiPoint3                               centre0, pos, vel, axis;
-			float                                      angle = 0.0f, spin = 0.0f, groundZ = 0.0f, age = 0.0f;
-			RE::NiPointer<RE::Actor>                   actor;      // for the ground under it as it flies (step 9)
-			int                                        bounces = 0;
-			bool                                       recast = false;
-			bool                                       landed = false;
-			int                                        kind = -1;  // its material
-			RE::NiPoint3                               normal{ 0.0f, 0.0f, 1.0f };  // the ground's, where it lies (0.9.0)
-			float                                      tilt = 0.0f;                  // 0 -> 1 once landed: lies along the slope
+			Fall::Body                                 body;
+			Fall::Ground                               ground;
+			RE::NiPoint3                               castAt;       // where the ground was last looked for
+			float                                      feetZ = 0.0f, age = 0.0f;
+			RE::NiPointer<RE::Actor>                   actor;        // for the ground under it as it flies (step 9)
+			int                                        kind = -1;    // its material
+			bool                                       heard = false;
+			RE::FormID                                 of = 0;       // the piece or weapon it comes from
 		};
 		std::vector<Falling> g_falling;
 
-		RE::NiMatrix3 AxisAngle(const RE::NiPoint3& a, float t)
+		Fall::V      To(const RE::NiPoint3& a_p) { return { a_p.x, a_p.y, a_p.z }; }
+		RE::NiPoint3 From(const Fall::V& a_v) { return { static_cast<float>(a_v.x), static_cast<float>(a_v.y), static_cast<float>(a_v.z) }; }
+
+		// the corners a cut-off plate really has, in the world, where the body was at the break (its own skinning, by the
+		// strongest bone of each)
+		void PointsOf(const Cut::FallenPart& a_part, std::vector<Fall::V>& o_p)
 		{
-			const float c = std::cos(t), s = std::sin(t), k = 1.0f - c;
-			RE::NiMatrix3 m;
-			m.entry[0][0] = c + a.x * a.x * k;
-			m.entry[0][1] = a.x * a.y * k - a.z * s;
-			m.entry[0][2] = a.x * a.z * k + a.y * s;
-			m.entry[1][0] = a.y * a.x * k + a.z * s;
-			m.entry[1][1] = c + a.y * a.y * k;
-			m.entry[1][2] = a.y * a.z * k - a.x * s;
-			m.entry[2][0] = a.z * a.x * k - a.y * s;
-			m.entry[2][1] = a.z * a.y * k + a.x * s;
-			m.entry[2][2] = c + a.z * a.z * k;
-			return m;
+			auto* skin = a_part.source ? a_part.source->GetGeometryRuntimeData().skinInstance.get() : nullptr;
+			auto* parts = a_part.plates.get();
+			if (!skin || !skin->skinData || !skin->bones || !parts)
+				return;
+			const std::uint32_t nb = skin->skinData->GetBoneCount();
+			for (std::uint32_t j = 0; j < parts->numPartitions; ++j) {
+				const auto& part = parts->partitions[j];
+				auto*       list = part.buffData;
+				if (!list || !list->rawVertexData || !list->rawIndexData || part.triangles < 2)
+					continue;
+				RE::BSGraphics::VertexDesc desc = list->vertexDesc;
+				if (!desc.HasFlag(RE::BSGraphics::Vertex::VF_SKINNED))
+					continue;
+				const std::uint32_t stride = desc.GetSize(), posAt = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION), skinAt = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING);
+				const std::uint32_t n = part.triangles * 3u, every = (std::max)(1u, n / 1500u);
+				for (std::uint32_t i = 0; i < n; i += every) {
+					const std::uint32_t v = list->rawIndexData[i];
+					if (v >= parts->vertexCount)
+						return;
+					const std::uint8_t* vx = list->rawVertexData + static_cast<std::size_t>(v) * stride;
+					float               most = 0.0f;
+					int                 bone = -1;
+					for (int k = 0; k < 4; ++k) {
+						std::uint16_t w;
+						std::memcpy(&w, vx + skinAt + 2 * k, 2);
+						if (const float f = Rule::HalfToFloat(w); f > most && vx[skinAt + 8 + k] < nb && skin->bones[vx[skinAt + 8 + k]])
+							most = f, bone = vx[skinAt + 8 + k];
+					}
+					const auto at = Rule::ReadPosition(vx + posAt);
+					if (bone >= 0 && Rule::IsSanePosition(at))
+						o_p.push_back(To(skin->bones[bone]->world * (skin->skinData->GetBoneData()[bone].skinToBone * RE::NiPoint3(at.x, at.y, at.z))));
+				}
+			}
+		}
+
+		void PointsOf(RE::NiAVObject* a_root, std::vector<Fall::V>& o_p)
+		{
+			RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* g) {
+				auto*       s = netimmerse_cast<RE::BSTriShape*>(g);
+				const auto& rd = g->GetGeometryRuntimeData();
+				if (!s || rd.skinInstance || !rd.rendererData || !rd.rendererData->rawVertexData)
+					return RE::BSVisit::BSVisitControl::kContinue;
+				RE::BSGraphics::VertexDesc desc = rd.rendererData->vertexDesc;
+				const std::uint32_t        n = s->GetTrishapeRuntimeData().vertexCount, stride = desc.GetSize();
+				if (!desc.HasFlag(RE::BSGraphics::Vertex::VF_VERTEX) || desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0 || stride < 12 || stride > 128)
+					return RE::BSVisit::BSVisitControl::kContinue;
+				for (std::uint32_t v = 0, every = (std::max)(1u, n / 1500u); v < n; v += every) {
+					const auto at = Rule::ReadPosition(rd.rendererData->rawVertexData + static_cast<std::size_t>(v) * stride);
+					if (Rule::IsSanePosition(at))
+						o_p.push_back(To(g->world * RE::NiPoint3(at.x, at.y, at.z)));
+				}
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+		}
+
+		// a wall between two places (the same ray cast as the ground's)
+		bool WallBetween(RE::Actor* a_actor, const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, RE::NiPoint3& o_normal)
+		{
+			auto cell = Settings::Get().groundRayCast && a_actor ? a_actor->GetParentCell() : nullptr;
+			auto world = cell ? cell->GetbhkWorld() : nullptr;
+			if (!world)
+				return false;
+			const float     scale = RE::bhkWorld::GetWorldScale();
+			RE::bhkPickData pick;
+			pick.rayInput.from = RE::hkVector4(a_from.x * scale, a_from.y * scale, a_from.z * scale, 0.0f);
+			pick.rayInput.to = RE::hkVector4(a_to.x * scale, a_to.y * scale, a_to.z * scale, 0.0f);
+			pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+			{
+				RE::BSReadLockGuard lock(world->worldLock);
+				if (!world->PickObject(pick) || !pick.rayOutput.HasHit())
+					return false;
+			}
+			alignas(16) float n[4];
+			_mm_store_ps(n, pick.rayOutput.normal.quad);
+			o_normal = RE::NiPoint3(n[0], n[1], 0.0f);
+			if (std::fabs(n[2]) > 0.6f || o_normal.Length() < 0.3f)
+				return false;  // ground or ceiling
+			o_normal.Unitize();
+			return true;
 		}
 
 		// step 9: the ground under a point, by the game's own ray cast (line-of-sight layer: what stops a look stops a
@@ -92,26 +165,47 @@ namespace PAD::Piece
 			return hitZ;
 		}
 
-		// the turn that takes "up" to the ground's normal, a_t of the way (0.9.0)
-		RE::NiMatrix3 Tilt(const RE::NiPoint3& a_n, float a_t)
-		{
-			RE::NiPoint3 axis(-a_n.y, a_n.x, 0.0f);  // up x n
-			const float  len = axis.Length();
-			if (a_t <= 0.0f || len < 1e-3f)
-				return AxisAngle(RE::NiPoint3(1.0f, 0.0f, 0.0f), 0.0f);
-			axis = axis / len;
-			return AxisAngle(axis, std::acos(std::clamp(a_n.z, -1.0f, 1.0f)) * (std::min)(a_t, 1.0f));
-		}
-
 		void Place(Falling& f)
 		{
 			RE::NiTransform d;
-			d.rotate = Tilt(f.normal, f.tilt) * AxisAngle(f.axis, f.angle);
-			d.translate = f.pos - d.rotate * f.centre0;
+			const auto      m = Fall::TurnOf(f.body);
+			for (int i = 0; i < 3; ++i)
+				for (int j = 0; j < 3; ++j)
+					d.rotate.entry[i][j] = static_cast<float>(m[i][j]);
+			d.translate = From(f.body.pos) - d.rotate * From(f.body.box.centre);
 			d.scale = 1.0f;
 			f.root->local = f.parent->world.Invert() * (d * f.rootWorld0);
 			RE::NiUpdateData ud{};
 			f.root->Update(ud);
+		}
+
+		void LookForGround(Falling& f)
+		{
+			f.castAt = From(f.body.pos);
+			RE::NiPoint3 normal;
+			const float  z = GroundZ(f.actor.get(), f.castAt, f.feetZ, &normal);
+			f.ground = { { f.body.pos.x, f.body.pos.y, z }, To(normal) };
+		}
+
+		// the throw: out from the body, along the blow, a little up
+		void Throw(Falling& f, RE::Actor* a_actor, const std::vector<Fall::V>& a_points, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_push, float a_out, float a_along, float a_up,
+			float a_turn)
+		{
+			Fall::Box box = Fall::BoxOf(a_points);
+			if (a_points.size() < 3)
+				box.centre = To(a_centre);
+			const RE::NiPoint3 at = From(box.centre), body = a_actor->GetPosition();
+			RE::NiPoint3       out(at.x - body.x, at.y - body.y, 0.0f);
+			if (out.Length() > 0.01f)
+				out.Unitize();
+			RE::NiPoint3 push = a_push;
+			if (push.Length() > 0.01f)
+				push.Unitize();
+			Fall::V axis = Fall::Unit({ out.y, -out.x, 0.3 }, { 1, 0, 0 });
+			f.body.Start(box, To(out * a_out + push * a_along + RE::NiPoint3(0.0f, 0.0f, a_up)), axis * a_turn);
+			f.feetZ = body.z;
+			f.actor = RE::NiPointer<RE::Actor>(a_actor);
+			LookForGround(f);
 		}
 
 		constexpr std::size_t kMost = 40;  // 0.15.3: at once; beyond, the oldest goes
@@ -171,7 +265,7 @@ namespace PAD::Piece
 		}
 	}
 
-	void Drop(RE::Actor* a_actor, const std::vector<Cut::FallenPart>& a_parts, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_push, int a_kind)
+	void Drop(RE::Actor* a_actor, const std::vector<Cut::FallenPart>& a_parts, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_push, int a_kind, RE::FormID a_of)
 	{
 		if (!Settings::Get().dropPiece || !a_actor || a_parts.empty())
 			return;
@@ -197,25 +291,13 @@ namespace PAD::Piece
 			logger::warn("piece: no clone could be made - the plate just disappears");
 			return;
 		}
-		// the throw: out from the body, along the blow, a little up
-		const RE::NiPoint3 body = a_actor->GetPosition();
-		RE::NiPoint3       out(a_centre.x - body.x, a_centre.y - body.y, 0.0f);
-		if (out.Length() > 0.01f)
-			out.Unitize();
-		RE::NiPoint3 push = a_push;
-		if (push.Length() > 0.01f)
-			push.Unitize();
-		f.centre0 = a_centre;
-		f.pos = a_centre;
-		f.vel = out * 70.0f + push * 60.0f + RE::NiPoint3(0.0f, 0.0f, 110.0f);
-		f.axis = RE::NiPoint3(out.y, -out.x, 0.3f);
-		if (f.axis.Length() < 0.01f)
-			f.axis = RE::NiPoint3(1.0f, 0.0f, 0.0f);
-		f.axis.Unitize();
-		f.spin = 6.0f;
+		std::vector<Fall::V> points;
+		for (auto& part : a_parts)
+			PointsOf(part, points);
 		f.kind = a_kind;
-		f.groundZ = GroundZ(a_actor, a_centre, body.z, &f.normal);
-		f.actor = RE::NiPointer<RE::Actor>(a_actor);
+		f.of = a_of;
+		Throw(f, a_actor, points, a_centre, a_push, 70.0f, 60.0f, 110.0f, 6.0f);
+		const auto f0 = std::to_array(f.body.box.half);
 		Place(f);
 		g_falling.push_back(std::move(f));
 		if (g_falling.size() > kMost) {
@@ -223,10 +305,10 @@ namespace PAD::Piece
 			g_falling.erase(g_falling.begin());
 		}
 		if (Settings::Get().debugLog)
-			logger::info("piece: {} part(s) falling", made);
+			logger::info("piece: {} part(s) falling, {:.0f} x {:.0f} x {:.0f}", made, f0[0] * 2, f0[1] * 2, f0[2] * 2);
 	}
 
-	void DropRigid(RE::Actor* a_actor, RE::NiAVObject* a_source, const RE::NiPoint3& a_push, const RE::NiPoint3* a_centre, int a_kind)
+	void DropRigid(RE::Actor* a_actor, RE::NiAVObject* a_source, const RE::NiPoint3& a_push, const RE::NiPoint3* a_centre, int a_kind, RE::FormID a_of)
 	{
 		if (!Settings::Get().dropPiece || !a_actor || !a_source)
 			return;
@@ -249,25 +331,11 @@ namespace PAD::Piece
 		clone->GetFlags().set(RE::NiAVObject::Flag::kAlwaysDraw);
 		f.root->AttachChild(clone, true);
 		f.keep.emplace_back(clone);
-		const RE::NiPoint3 body = a_actor->GetPosition();
-		const RE::NiPoint3 centre = a_centre ? *a_centre : a_source->world.translate;
-		RE::NiPoint3       out(centre.x - body.x, centre.y - body.y, 0.0f);
-		if (out.Length() > 0.01f)
-			out.Unitize();
-		RE::NiPoint3 push = a_push;
-		if (push.Length() > 0.01f)
-			push.Unitize();
-		f.centre0 = centre;
-		f.pos = centre;
-		f.vel = out * 60.0f + push * 50.0f + RE::NiPoint3(0.0f, 0.0f, 90.0f);
-		f.axis = RE::NiPoint3(out.y, -out.x, 0.3f);
-		if (f.axis.Length() < 0.01f)
-			f.axis = RE::NiPoint3(1.0f, 0.0f, 0.0f);
-		f.axis.Unitize();
-		f.spin = 4.0f;
+		std::vector<Fall::V> points;
+		PointsOf(a_source, points);
 		f.kind = a_kind;
-		f.groundZ = GroundZ(a_actor, f.centre0, body.z, &f.normal);
-		f.actor = RE::NiPointer<RE::Actor>(a_actor);
+		f.of = a_of;
+		Throw(f, a_actor, points, a_centre ? *a_centre : a_source->world.translate, a_push, 60.0f, 50.0f, 90.0f, 4.0f);
 		Place(f);
 		g_falling.push_back(std::move(f));
 		if (g_falling.size() > kMost) {
@@ -290,34 +358,50 @@ namespace PAD::Piece
 				it = g_falling.erase(it);
 				continue;
 			}
-			if (!f.landed) {
-				f.vel.z -= 700.0f * dt;
-				f.pos += f.vel * dt;
-				f.angle += f.spin * dt;
-				// the ground under where it is now, once, when it comes down near the ground it started over (slopes, stairs)
-				if (!f.recast && f.vel.z < 0.0f && f.pos.z <= f.groundZ + 40.0f) {
-					f.recast = true;
-					f.groundZ = GroundZ(f.actor.get(), f.pos, f.groundZ, &f.normal);
+			if (!f.body.resting) {
+				const RE::NiPoint3 was = From(f.body.pos), way = From(f.body.vel);
+				// a wall on its way
+				if (const float fast = std::hypot(way.x, way.y); fast > 25.0f) {
+					const RE::NiPoint3 ahead = was + RE::NiPoint3(way.x, way.y, 0.0f) * (dt + 4.0f / fast);
+					if (RE::NiPoint3 n; WallBetween(f.actor.get(), was, ahead, n))
+						Fall::Wall(f.body, To(n));
 				}
-				if (f.pos.z <= f.groundZ + 4.0f) {
-					if (f.bounces == 0 && f.kind >= 0)
-						Feel::Play(Feel::Event::kLand, std::exchange(f.kind, -1), f.pos);
-					f.pos.z = f.groundZ + 4.0f;
-					if (f.bounces == 0 && f.vel.z < -150.0f) {  // one small bounce, then it lies
-						++f.bounces;
-						f.vel = RE::NiPoint3(f.vel.x * 0.4f, f.vel.y * 0.4f, -f.vel.z * 0.25f);
-						f.spin *= 0.5f;
-						f.recast = false;
-					} else {
-						f.landed = true;
-					}
+				Fall::Step(f.body, f.ground, dt);
+				// the ground under where it is now (slopes, stairs)
+				if (const RE::NiPoint3 now = From(f.body.pos); std::hypot(now.x - f.castAt.x, now.y - f.castAt.y) > 8.0f)
+					LookForGround(f);
+				if (!f.heard && f.body.hardest > 40.0) {
+					f.heard = true;
+					if (f.kind >= 0)
+						Feel::Play(Feel::Event::kLand, f.kind, From(f.body.pos));
 				}
 			}
-			if (f.landed && f.tilt < 1.0f)
-				f.tilt = (std::min)(1.0f, f.tilt + dt / 0.15f);  // settles along the slope in 0.15 s
 			Place(f);  // also while landed: the actor's root moves, the plate must not
 			++it;
 		}
+	}
+
+	bool PickUp(const RE::NiPoint3& a_at, const RE::NiPoint3& a_look, float a_far, RE::FormID& o_of, int& o_kind)
+	{
+		auto  best = g_falling.end();
+		float bestD = a_far;
+		for (auto it = g_falling.begin(); it != g_falling.end(); ++it) {
+			if (!it->body.resting || !it->of)
+				continue;
+			const RE::NiPoint3 to = From(it->body.pos) - a_at;
+			const float        d = std::hypot(to.x, to.y);
+			if (std::fabs(to.z) < 90.0f && d < bestD && (d < 25.0f || (to.x * a_look.x + to.y * a_look.y) / d > 0.35f)) {
+				bestD = d;
+				best = it;
+			}
+		}
+		if (best == g_falling.end())
+			return false;
+		o_of = best->of;
+		o_kind = best->kind;
+		Take(*best);
+		g_falling.erase(best);
+		return true;
 	}
 
 	void Clear()

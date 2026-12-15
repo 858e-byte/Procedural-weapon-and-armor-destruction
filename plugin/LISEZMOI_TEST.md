@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.16.0 — version de test
+# Procedural Armor Destruction 0.27.5 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,203 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.27.5 — tes retours de la 0.27.4
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.5 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Plus de plantage quand du sang du jeu est sur un personnage dont un gantelet est tombé.
+- Les armes ont « (damaged) » et « (brisée) » dans leur nom, comme les armures.
+- La peau continue un peu sous la plaque autour d'un trou : moins de vide vu de biais.
+
+## Essai 0.27.4 — la réparation relue
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.4 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Ce que le menu « Améliorer » ne montre pas (pièces de tes compagnons, pièces enchantées sans l'atout Forge arcanique, armures sans recette d'amélioration) est réparé dès que tu t'assois.
+- Après une réparation, la liste du menu est redessinée : « (damaged) » disparaît tout de suite.
+
+## Essai 0.27.3 — tes retours de la 0.27.2
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.3 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- « Améliorer » répare une pièce abîmée (la 0.27.2 lisait mal la ligne choisie).
+- Un casque très frappé n'est plus écrasé.
+- La peau vue dans un trou a la couleur du personnage.
+
+## Essai 0.27.2 — tes retours de la 0.27.1
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.2 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- « Améliorer » répare enfin une pièce abîmée, à l'établi comme à la meule (le sang compris).
+- La main et l'avant-bras d'une compagne sans gantelet ont sa peau.
+- La rouille prend aussi une pièce intacte de fer ou d'acier sous la pluie.
+- L'étude de 200 de tes armures : `ETUDE_ARMURES_0272.md`.
+
+## Essai 0.27.1 — tes retours de la 0.27.0
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.1 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- « Améliorer » répare enfin (la 0.27.0 écoutait le mauvais bouton) ; « (damaged) » dès 10 d'usure.
+- Le sang se voit tout de suite et reste ; l'usure des armes se voit plus tôt.
+- Le menu a six pages ; « Who wears armour down » est en haut de « Réglages : armures ».
+- Nos calculs gênent moins le jeu ; les compagnons rafistolent avec ton matériau s'ils n'en ont pas.
+
+## Essai 0.27.0 — réparer à la main
+Écraser l'INI (le cache de shaders n'a pas à être vidé : le shader n'a pas changé). Le journal dit « 0.27.0 loaded ». Cases : `LISTE_DE_TESTS.md`, section 5.
+- À l'établi d'armure ou à la meule, « Améliorer » sur une pièce abîmée la répare ; une fois réparée, « Améliorer » l'améliore. Rien n'est réparé en s'asseyant.
+- Moins de trous sombres : là où ta peau est derrière, on la voit au lieu d'un intérieur noir.
+
+## Essai 0.26.0 — idées 18 à 25
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.26.0 loaded ». Cases : `LISTE_DE_TESTS.md` (section 4 pour le nouveau).
+- Les marques arrivent plus vite sur une pièce très frappée ; elles sont les mêmes qu'avant.
+- Tes pièces passent avant celles des ennemis quand plusieurs attendent leur calcul.
+- Le journal note les réglages changés dans le menu et les images par seconde en combat : plus rien à noter à la main.
+- L'usure se voit sur l'arme (éraflures, fini terne qui s'écaille), et le sang y reste jusqu'à la meule. Community Shaders.
+
+## Essai 0.25.0 — tes retours de la 0.24.0
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.25.0 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- La peau dans les trous n'est plus étirée : torse, bras, jambes, hommes et femmes. L'armure abîmée garde la forme de ton corps.
+- Menu, **Who wears armour down** : 0 toi, 1 toi et tes compagnons, 2 tout le monde.
+- Moins de travail pour la carte graphique et le processeur.
+
+## Essai 0.24.0 — tes retours de la 0.23.0
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.24.0 loaded ». Cases : `LISTE_DE_TESTS.md`. Images de ce qui est attendu : `apercu_*.png`, à la racine du projet.
+- Les coups tombent sur toute l'armure ; bosses, entailles, flèches et rayures plus visibles et variées.
+- Le feu calcine le cuir et la fourrure, le poison les fait pourrir, l'acide rouille le métal.
+- Le casque se fend à 97 et tombe à 100.
+- La peau sous l'armure n'est plus étirée ; l'avant-bras se voit quand un gantelet tombe.
+- Le cache de shaders doit se refaire nettement plus vite (27 minutes avant).
+
+## Essai 0.23.0 — tes retours de la 0.22.0
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.23.0 loaded ». Cases : `LISTE_DE_TESTS.md`.
+
+## Essai 0.22.0 — toute la coiffure sous le casque fendu
+Contient la 0.21.0. Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.22.0 loaded ». Cases 1.14 à 1.18 de `LISTE_DE_TESTS.md`.
+
+## Essai 0.21.0 — tes retours de la 0.20.1, et les armes face aux sorts
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.21.0 loaded ». La liste complète : `LISTE_DE_TESTS.md`.
+
+## Essai 0.20.1 — tes retours de la 0.20.0
+Écraser l'INI, **vider le cache de shaders**. Le journal dit « 0.20.1 loaded ».
+- [ ] **Visage** sous le casque fendu : il se voit. Journal « hair: ».
+- [ ] **Corps** : plus de décor visible au coude, dans les manches, sous une robe trouée.
+- [ ] **OBody** : cuirasse abîmée, changer de preset : neuve un instant, puis ses dégâts reviennent. Journal « remorph: ».
+- [ ] **Bosses, rayures, sorts** : plus marqués. Trop, assez ?
+- [ ] **Draugr à l'arme brisée** : il attaque encore.
+- [ ] **Usure des armes** : brèches visibles, messages à 30, 60 et 85.
+
+## Essai 0.20.0 — chaque objet a sa propre usure (contient la 0.18.0 et la 0.19.0 : faire aussi leurs cases, juste en dessous)
+**Copier ta sauvegarde avant** (fichiers `.ess` et `.skse` ensemble) : cette version change ce que le mod y range. Écraser l'INI, vider le cache de shaders. Le journal dit « 0.20.0 loaded ».
+- [ ] **Deux armures identiques** : abîmer la première, l'ôter, mettre la seconde : elle est intacte. Remettre la première : ses dégâts reviennent. Journal « copy: … wears another … ».
+- [ ] **Deux armes identiques**, une dans chaque main : chacune sa barre dans Status.
+- [ ] **Coffre** : ranger une pièce abîmée, la reprendre : toujours abîmée. Journal « copy: number … is now … ».
+- [ ] **Au sol** : jeter une pièce abîmée, la ramasser : toujours abîmée.
+- [ ] **Butin** : tuer un bandit à l'armure abîmée, la prendre et la porter : elle garde ses dégâts. Pareil pour son arme.
+- [ ] **Prix** : deux pièces identiques, une usée : la valeur affichée est plus basse. Chez un marchand aussi. Journal, au lancement : « price: worn copies are worth less » ; sinon « prices stay whole », me donner cette ligne.
+- [ ] **Forge** : les pièces abîmées du sac sont réparées aussi, pas seulement celles portées.
+- [ ] **Sauvegarder, quitter, recharger** : chaque pièce garde la sienne.
+- [ ] **Simple Degradation** : Status dit s'il est actif. Actif : ton indice d'armure ne baisse plus avec l'usure (sauf en ruine). Case « Laisser les chiffres à Simple Degradation » pour choisir.
+- [ ] En cas de souci : décocher « Chaque objet a sa propre usure » (menu, Pièces) : comme avant.
+
+## Essai 0.19.0 — os et magie (contient la 0.18.0 et la 0.18.1 : faire aussi les cases de l'essai 0.18.0, juste en dessous)
+**Vider le cache de shaders de Community Shaders**, écraser l'INI. Le journal dit « 0.19.0 loaded ».
+Pour essayer vite : menu, Local, « La touche d'essai frappe avec » : 4 feu, 5 froid, 6 foudre, 7 acide, 9 poison, 10 ombre, 11 arcane, 12 vent, 13 eau, 14 soleil ; puis F8 plusieurs fois.
+- [ ] **Os** (os ou écailles de dragon, moule d'os, chitine) : des fissures en étoile là où tombe chaque coup, presque pas de bosse, puis un morceau part. Bruit d'os.
+- [ ] **Feu** sur du métal : il brunit, s'affaisse, coule, puis se perce ; lueur rouge pendant dix secondes. Tissu et cuir brûlent.
+- [ ] **Froid** : fines fissures dans le métal, givre blanc dix secondes ; frapper ensuite au même endroit : ça casse plus vite.
+- [ ] **Foudre** sur de l'acier, de l'argent ou du dwemer : points fondus, aussi ailleurs sur la pièce. Sur du verre ou du cuir : presque rien. Journal : « material x1.35 ».
+- [ ] **Poison et acide** : le métal se corrode, des trous s'ouvrent à la longue.
+- [ ] **Sorts de tes mods** (Venomancy, Arcanum, Abyss, Natura, Aero...) : ils abîment l'armure. Un sort mal compris : me donner sa ligne « spells: ».
+- [ ] **Bouclier levé** face au mage : c'est lui qui prend le sort. Journal « caught on ».
+- [ ] Trop fort ou trop faible : menu, Magie, un curseur par élément.
+
+## Essai 0.18.1 — os (dans la 0.19.0)
+Voir l'essai 0.19.0.
+
+## Essai 0.18.0 — rayures, visage, bosses, PNJ, chute des morceaux
+**Avant tout : vider le cache de shaders de Community Shaders** (son menu, ou supprimer `Data\ShaderCache`) puis relancer. Le format des marques a changé ; tant que l'ancien cache est là, le mod n'affiche aucune marque fine et le dit en jeu.
+- [ ] Le journal dit « 0.18.0 loaded ». INI écrasée.
+- [ ] **Rayures** : courtes, autour du point touché, dans le sens du coup. Le casque garde sa couleur. Journal : « swing (x y z) measured » ou « from the blade » à la fin des lignes « blow ».
+- [ ] **Bosses** : plus nombreuses et plus marquées. Trop ou pas assez : menu, Local, « Bosses : profondeur », « creux tout autour », « petites à côté ».
+- [ ] **PNJ** : frapper un bandit en armure de métal : bosses et rayures visibles avant sa mort.
+- [ ] **Casque à 100** : ton visage et tes cheveux du côté tombé. Journal : lignes « hair: … '<forme>': 130 off … ». Ôter le casque : visage normal.
+- [ ] **Deux armes** (masse à droite, dague à gauche) : dix coups de la main gauche ; barre de la dague dans Status. Journal : « strike: your left hand… counted: … ». Le bouton « User mon arme » use maintenant les deux.
+- [ ] **Bottes et OBody** : bottes abîmées, changer de preset OBody : elles suivent, sans les ôter.
+- [ ] **Bouclier à 100** : les deux moitiés tombent vraiment et se couchent au sol (avant : elles restaient en l'air).
+- [ ] **Gantelets à 100** : un seul part, ta main se voit (case maintenant cochée).
+- [ ] **Lambeaux** : des lames sur du cuir ou du tissu : des languettes pendent sous les grands trous.
+- [ ] **Ramasser** : hors combat, se tourner vers un morceau au sol, rien sous le viseur, touche Activer ; au 3e, un lingot.
+- [ ] **Rouille** : armure de fer ou d'acier usée, sous la pluie ou dans l'eau : taches brunes (Status : « Rouille : N % »). Pour aller vite : menu, « Rouille : vitesse » à 10.
+- [ ] **Arbalète à 100** : son arc disparaît. Sinon, me donner les lignes « bow: ».
+- [ ] Sauvegarder, recharger : usure et rouille gardées.
+Essais décochés, un à la fois :
+- [ ] « Les enchantements faiblissent avec l'usure » : le bonus d'une pièce baisse, puis revient entier à la forge. Journal « enchantment: … ».
+- [ ] « Aussi les automates et les morts-vivants » : bosses sur une araignée dwemer.
+
+## Essai 0.17.7 — après ton essai de la 0.17.6
+- [ ] **Vider le cache de shaders de Community Shaders** (son menu : Clear Shader Cache, ou supprimer `Data\ShaderCache`), puis relancer le jeu. Sinon aucune marque fine ne se voit (bosses fines, rayures, brûlures) ; le mod le dit maintenant par un message en chargeant la partie.
+- [ ] Le journal dit « 0.17.7 loaded ».
+- [ ] Casque à 100 : du côté de la moitié tombée, **ton visage et tes cheveux** se voient (journal « hair: … way A, N shape(s) were hidden »). Ôter le casque : visage normal. Forge : le casque entier les recouvre.
+- [ ] Une arme dans chaque main : les coups de la main gauche usent l'arme de gauche (barre dans Status).
+- [ ] Puis seulement : « Scorch marks » sous le feu des mages.
+
+## Essai 0.17.6 — cheveux sous le casque fendu (essai ; la liste à suivre reste `LISTE_DE_TESTS_PLAN_2.md`)
+- [ ] Le journal dit « 0.17.6 loaded ».
+- [ ] Après avoir lu ta ligne « hair: » : cocher « Casque fendu : les cheveux se voient » ; casque à 100 : du côté de la moitié tombée, tes cheveux se voient ; ils ne traversent pas la moitié restée (journal « hair: … way A » ou « way B »). Forge : le casque entier les recouvre de nouveau.
+
+## Essai 0.17.5 — bâtons (installer la 0.17.5 ; la liste à suivre reste `LISTE_DE_TESTS_PLAN_2.md`)
+- [ ] Le journal dit « 0.17.5 loaded ».
+- [ ] Un bâton en main (pas un artefact daedrique) : lancer des sorts avec ; sa barre monte dans Status. Menu → « Wear down my weapon » jusqu'à 100 : le manche casse, le bâton quitte ta main ; la forge le répare.
+
+## Essai 0.17.4 — bouclier fendu, lambeaux (installer la 0.17.4 ; la liste à suivre reste `LISTE_DE_TESTS_PLAN_2.md`)
+- [ ] Le journal dit « 0.17.4 loaded ».
+- [ ] Bouclier à 100 : il se fend, les deux moitiés tombent ; il reste dans ton sac, le reprendre est refusé jusqu'à la forge (journal « rigid: … split in two »).
+- [ ] Essai, décoché : « Lambeaux qui pendent » ; des lames sur une tunique ou un cuir : une bande pend du haut des grands trous. Me dire si ça vaut la peine.
+
+## Essai 0.17.3 — LA LISTE À SUIVRE : `LISTE_DE_TESTS_PLAN_2.md` (racine du projet)
+Elle reprend dans l'ordre tout ce qui est en dessous (0.16.2 à 0.17.3), plus les diagnostics à me donner.
+- [ ] Le journal dit « 0.17.3 loaded ».
+- [ ] Après quelques coups sur toi : les lignes « instance: » (affichées par `plugin\tools\log_read.py`) : me les donner.
+
+## Essai 0.17.2 — silhouette, coût, compagnons au repos (installer la 0.17.2, écraser l'INI ; contient 0.17.0 et 0.17.1)
+- [ ] Le journal dit « 0.17.2 loaded ».
+- [ ] Page Status : une silhouette en couleurs en haut (vert, jaune, rouge selon l'usure ; une épaulière tombée en gris bordé de rouge).
+- [ ] Sous une pièce abîmée : « À la forge : N x … » ; à la forge, c'est bien ce qui est pris.
+- [ ] Un compagnon à l'armure usée, avec le matériau dans son sac (lingot de fer pour du fer) : dormir à côté ; au réveil, message « … : rafistolée pendant ton sommeil », l'usure baisse de 25.
+- [ ] Plus tard, après « Scorch marks » : cocher « Salissure là où tombent les coups » (`bGrime`) : des taches sombres là où l'armure est frappée.
+
+## Essai 0.17.1 — armes brisées inutilisables, arc usé à chaque tir (installer la 0.17.1, écraser l'INI ; contient la 0.17.0)
+- [ ] Le journal dit « 0.17.1 loaded ».
+- [ ] Épée en main, menu → « Wear down my weapon » jusqu'à 100 : le bout tombe, puis **l'épée quitte ta main** ; message « … : brisée, elle ne peut plus servir avant d'être réparée à une forge ». La reprendre dans l'inventaire : refusé, même message. Forge : réparée, elle se reprend.
+- [ ] Arc : tirer 10 flèches dans le vide : l'usure monte dans Status (barre de l'arc) même sans toucher (journal « weapon: shot with … »).
+- [ ] Page Status : une barre par arme.
+- [ ] Un ennemi dont l'arme casse : il la range, prend une autre arme ou se bat à mains nues (pas de plantage).
+- [ ] Un bouclier de mod à os (si tu en as un) : les coups parés y laissent des marques.
+
+## Essai 0.17.0 — armure en ruine, casque fendu, gantelets un côté à la fois, coups partout (installer la 0.17.0, écraser l'INI)
+Faire d'abord les cases de la 0.16.2 et de la 0.16.3 (la 0.17.0 les contient). Avant de jouer : lire le journal de la partie d'avant avec `py plugin\tools\log_read.py` (le jeu l'efface au lancement).
+- [ ] Le journal dit « 0.17.0 loaded ».
+- [ ] **Cuirasse à 100** (menu → bouton Cuirasse, ou Maj + F8 pour revenir) : elle **reste sur toi**, message « … est en ruine ! », les épaulières et tassettes tombent, de grands trous s'ouvrent devant et derrière, ton corps se voit dedans, les sangles et bordures restent (journal « ruin: … stays on in ruins »).
+- [ ] La page Status dit « en ruine (une forge la répare) » ; le chiffre d'armure de la pièce tombe presque à zéro.
+- [ ] Sauvegarder, recharger : toujours en ruine. Forge : réparée, entière.
+- [ ] **Casque à 100** : il se fend en deux, la moitié du côté frappé tombe (message « … se fend en deux ! »). Note ce qu'on voit dessous. **Donne-moi la ligne « hair: » du journal** (elle dit comment remontrer les cheveux).
+- [ ] **Gantelets à 100** : sans rien cocher, ils restent sur toi, en ruine (rien ne disparaît). Puis cocher « Montrer la main / le pied sous un gantelet / une botte cassé » (`bUnderBody`) et refaire : un seul gant part, ta main se voit, l'autre reste (journal « pair: … came off alone ») ; à 100 de nouveau, l'autre.
+- [ ] **En combat sans CIF** (ou si le journal dit « hits: the game kept no place… ») : les coups abîment aussi les avant-bras, les mollets, les mains, les pieds et le casque, pas seulement le torse et les cuisses.
+- [ ] **Sorts** (feu sur toi) : les brûlures tombent aussi sur les bras et les jambes.
+- [ ] Ne te plaît pas : décocher « Les pièces détruites restent portées, en ruine » (`bRuin`) rend l'éjection.
+
+## Essai 0.16.3 — arcs qui s'usent, corde qui lâche (installer la 0.16.3, écraser l'INI)
+Faire d'abord les cases de la 0.16.2 juste dessous (la 0.16.3 les contient).
+- [ ] Le journal dit « 0.16.3 loaded ».
+- [ ] Un arc en main droite, menu → « Wear down my weapon » (usure de l'arme) jusqu'à 100 : message « … : la corde a lâché ! », la **corde n'est plus dessinée**, en 3e personne et en vue subjective (journal : « bow: the string of … hidden »).
+- [ ] Rengainer, dégainer, sauvegarder et recharger : l'arc reste sans corde. Maj + F8 (ou la forge) : la corde revient.
+- [ ] En combat avec un arc : la page Status montre son usure qui monte doucement (une flèche qui touche = 0,5).
+- [ ] S'il plante avec un arc brisé : décocher « Arc brisé : plus de corde » (`bBowString`) et me donner le journal.
+- [ ] Plus tard, seulement si les cases RaceMenu de la 0.16.1 sont bonnes : cocher « Le vrai corps suit OBody / RaceMenu » (`bOwnBodyMorphs`), faire tomber une épaulière sans rien dessous, changer de preset OBody : le bras montré prend la forme du corps.
+
+## 10/12 nuit — rien de neuf à installer (dépassé par la 0.16.3)
+Les restes de la liste ont été revus un par un (épaulières soudées sans peau, corde d'arc, mailles, casques…) : aucun n'a donné mieux sur les images, donc **pas de nouvelle version**. La 0.16.2 reste celle à essayer, avec les cases ci-dessous.
+- [ ] Avant d'installer (quand tu ne joues pas) : laisser tourner `plugin\tools\verify_release.ps1` (≈ 15 min, prend de la mémoire) ; il doit finir par « VERDICT: OK ».
+- [ ] Une cotte de mailles (Ragnar, par exemple) qui se déchire « en étoile » comme une plaque : me le dire ; en attendant, une ligne « ragnar = mail » dans `ProceduralArmorDestruction_Materials.ini` corrige.
+
+## Essai 0.16.2 — Core Impact Framework de nouveau utilisé
+- [ ] Voir la case juste dessous : « Core Impact Framework API … » dans le journal.
+
+## Essai 0.16.1 — combat et RaceMenu (à faire en premier)
+- [ ] Le journal dit « 0.16.2 loaded » et « Core Impact Framework API … » (CIF utilisé de nouveau).
+- [ ] Te battre contre des bandits : ton armure s'abîme sous **leurs** coups (journal : lignes « blow (game) », peut-être « hits: the game kept no place… »).
+- [ ] Armure abîmée (Wind Ruler), puis forge / établi, changer de preset OBody ou passer par RaceMenu : **pas de plantage**. S'il replante : ne relance pas le jeu, envoie le rapport.
 
 ## Essai 0.16.0 — sans Core Impact Framework, lame qui se courbe
 - [ ] Le journal dit « 0.16.0 loaded » et « built without Core Impact Framework (no GPL code): blows are read from the game ». CIF peut rester installé.

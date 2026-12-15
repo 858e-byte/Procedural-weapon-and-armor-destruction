@@ -21,6 +21,7 @@
 !/extern/
 /extern/*
 !/extern/SKSEMenuFramework/
+!/extern/CoreImpactFramework/
 
 # working scripts with paths of his own computer
 /plugin/tools/doc_check.py

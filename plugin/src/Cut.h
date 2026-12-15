@@ -59,11 +59,14 @@ namespace PAD::Cut
 		std::uint32_t            dentKey = 0;   // changes whenever the dents, tears or chips do (0 = none)
 		float                    depth = 0.0f;  // how deep a full-strength dent is, in units (0 = no dents: cloth)
 		bool                     scorch = false;  // 0.15.0: vertex colours may be added for the marks of spells
+		bool                     grime = false;   // 0.17.2: blows darken where they fell
 		std::uint32_t            hang = 0;      // 0.14.0: zones with a strap gone: the part hangs askew
 		std::uint32_t            hangMore = 0;  // ... and about to fall
 		std::uint32_t            uncovered = 0; // zones taken off even with nothing under them (the body is shown under them)
 		bool                     plates = false;  // metal or leather: a pauldron welded to the rest may be cut out (0.9.2)
 		bool*                    lastChipOff = nullptr;  // out: whether the newest chip took something off (its part goes to the pieces)
+		std::int8_t              split = 0;       // 0.17.0: a helmet split in two: -1 its left half is gone, +1 its right half
+		bool                     splitFresh = false;  // ... just now: the half goes to the pieces (it falls)
 	};
 
 	// Shows a_armor on a_actor as a_look says (zones taken off, dents; an empty look = whole again). a_newZone: the zone that just broke;
@@ -83,6 +86,7 @@ namespace PAD::Cut
 	std::uint32_t Hanging(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);  // the zones really shown hanging
 	// 0.11.0, shared with Rigid.cpp
 	bool IsCollisionShape(RE::BSGeometry* a_geom);
+	bool IsSkinShape(RE::BSGeometry* a_geom);  // 0.21.0
 	void NameSource(RE::BSGeometry* a_geom, RE::TESObjectARMO* a_armor, Local::Source& o_s);  // its name, words and textures (o_s.skin already set)
 	std::vector<std::uint8_t> Compact(const Damage::Mesh& a_m, std::vector<std::array<std::uint32_t, 3>>& io_tris);  // only the vertices io_tris use
 
@@ -96,14 +100,49 @@ namespace PAD::Cut
 		std::uint32_t     freshKey = 0;  // the last blow already worked out
 		std::vector<Dent> holes;         // where it is open (bone, place, radius)
 	};
+	// 0.18.0: the blows as they met one 3D part (its rest pose, on its surface), newest first: for the fine marks of the shader
+	struct Mark
+	{
+		RE::NiPoint3 pos, along, normal;
+		float        energy = 1.0f;
+		int          weapon = 0;     // 0 unknown, 1 blunt, 2 blade, 3 point; 0.23.0: 8 fire, 9 frost, 10 lightning, 11 acid, 12 decay
+		bool         soft = false;   // leather, cloth, fur
+	};
+	// 0.23.0: the wearer's body shape changed since the piece was shown (OBody, RaceMenu): what is lent must be made again
+	bool BodyChanged(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
+	const std::vector<Mark>* MarksOf(const RE::BSGeometry* a_geom);  // null: nothing known of this part (local damage off)
 	LocalInfo LocalOf(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_take);  // a_take: "fell" is said once
 	// a_call runs on the main thread when the damage of a worn piece has been worked out: it must show it (Apply)
 	void OnLocalReady(std::function<void(RE::FormID a_actor, RE::FormID a_armor)> a_call);
 	void ClearLocal();  // a save is loaded
 
+	// 0.16.3: a snapped bow's string, hidden (a_hide) or shown again, in both views. Main thread. False: the bow is not drawn
+	bool BowString(RE::Actor* a_actor, RE::TESObjectWEAP* a_bow, bool a_hide);
+	void ClearBows();  // a save is loaded: every string shown again
+	// 0.22.0: the hair under a split helmet (Hair.cpp, HairFit.h). Main thread.
+	// what a skinned shape draws now: its vertices in the space of the head's bone, its triangles (over all its partitions, in order). A head's
+	// shape keeps its vertices apart from its lists ("dynamic"). Null when read, else why not
+	struct HeadMesh
+	{
+		std::vector<RE::NiPoint3>                 pos;   // in the space of the head's bone
+		std::vector<std::array<std::uint16_t, 3>> tris;
+		RE::NiTransform                           toHead;
+		std::uint32_t                             head = 0;  // the head's bone, among the skin's
+		bool                                      dynamic = false, physics = false;  // physics: some bones are not the skeleton's
+	};
+	const char* ReadOnHead(RE::BSGeometry* a_geom, HeadMesh& o_mesh);
+	// a private copy of its partition drawn instead (as a pauldron taken off): without the triangles of a_hide; a_keep: the share of its own
+	// bones each vertex keeps, the rest goes to a_head (empty: untouched); a_pos: new vertices, in the shape's own space (empty: untouched; not
+	// for a dynamic shape, whose vertices are not in the lists). Null when shown, else why not. Unstyle puts its own back
+	const char* Restyle(RE::BSGeometry* a_geom, const std::vector<std::uint8_t>& a_hide, const std::vector<float>& a_keep, std::uint32_t a_head,
+		const std::vector<RE::NiPoint3>& a_pos);
+	void Unstyle(RE::BSGeometry* a_geom);
+
 	// once a second: cuts lost with a 3D reload are put back by the caller (Apply again); here, old partitions are freed
 	// and parts gone from the scene forgotten
 	void Housekeeping();
+	// 0.26.0 (idea 22): how many enemies show a cut or a dent now (main thread), for the log
+	std::size_t ActorsCut();
 	// reads a_armor's worn meshes on a_actor into the cache if not there yet (step 16); returns how many it read
 	int Preload(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_plates);
 	// the pieces whose cutting was switched off this session after repeated failures (step 19), for the diagnostic

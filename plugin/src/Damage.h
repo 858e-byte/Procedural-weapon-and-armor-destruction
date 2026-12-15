@@ -15,6 +15,8 @@
 // The idea of a dent map centred on the blow: Patkar et al., "Efficient Denting and Bending of Rigid Bodies", 2014.
 #pragma once
 
+#include <atomic>
+#include <thread>
 #include <unordered_set>
 #include "Material.h"
 #include "Rule.h"
@@ -27,7 +29,8 @@ namespace PAD::Damage
 	{
 		kUnknown, kBlunt, kBlade, kPierce,
 		kFire, kFrost, kShock,  // 0.15.0: spells; only fire opens anything, and only what burns
-		kAcid                   // 0.15.1: eats through everything, metal too
+		kAcid,                  // 0.15.1: eats through everything, metal too
+		kRot                    // 0.19.0: shadow, decay: leather, cloth and bone rot; metal only tarnishes
 	};
 
 	struct Hit
@@ -41,9 +44,15 @@ namespace PAD::Damage
 	{
 		float dentDepth = 2.0f;    // units, the deepest dent
 		float chunkScale = 1.0f;   // size of what comes off
+		float bulge = 1.0f;        // 0.18.0: x the wide shallow hollow around a blow on metal, mail, wood
 		float toughness = 1.0f;    // x the energy a site takes before a piece comes off
 		int   maxVertices = 60000; // of the result
 		int   maxNew = 16000;      // vertices added to one mesh
+		bool  flaps = true;        // 0.17.4: on cloth, leather and fur, the top of a big hole hangs down as a flap instead of falling
+		// 0.26.0 (idea 18; his helmet: 193 ms at 55 blows, 580 at 76): threads that help with the splitting and the pushing in (the
+		// result is the same with any number), and what each of them calls first (a low priority, in the game)
+		int   helpers = 0;
+		void (*quiet)() = nullptr;
 	};
 
 	struct Mesh
@@ -81,6 +90,11 @@ namespace PAD::Damage
 		double        edge = 99.0;      // metal, wood: how far the edge of the plate or board is, along "along" (Edges)
 		int           hits = 0, lastHit = -1;
 		float         burn = 0.0f;      // the fire (cloth, fur, leather) or the acid it took
+		float         heat = 0.0f;      // 0.19.0, metal: the fire it took: it sags, runs, then melts through
+		float         cold = 0.0f;      // ... metal, bone, wood: the frost: hairline cracks, and blows go further
+		float         arc = 0.0f;       // ... metal, wood: the lightning: melted pits
+		float         All() const { return energy + burn + heat + arc; }
+		float         arrow = 0.0f;     // 0.23.0: as pierce, but never made less (Less): what an arrow went through stays open
 		bool          burnt = false;    // its hole was burnt: nothing falls, it is ash
 		double        give = 1.0;       // x its force, for what is cut away only: the most that may open (0.13.0)
 		double        room = 99.0;      // how far in it can go before the armour's own skin
@@ -98,12 +112,91 @@ namespace PAD::Damage
 		std::vector<std::uint16_t>                goneSite; // the site each triangle of gone belongs to
 		std::vector<std::uint32_t>                gonePart;
 		std::size_t                               own = 0;  // the first vertices are the input's own
-		std::size_t                               rim = 0;  // mesh.tris from here on: the thin edge of the cuts
+		std::size_t                               rim = 0;  // mesh.tris from here on: the thin edge of the cuts (0.17.4: then the flaps)
+		std::vector<std::array<std::uint32_t, 3>> hung;     // 0.17.4: what was cut away and hangs as a flap (its copies are in mesh)
 		bool                                      full = false;  // the vertex budget ran out: some sites are coarser
 	};
 
 	namespace Detail
 	{
+		// 0.26.0: a_fn(begin, end) over [0, a_n), in slices, on this thread and up to a_helpers more. Each place is handled once,
+		// by one thread: a_fn may write what belongs to its own places only
+		template <class F>
+		void Many(std::size_t a_n, int a_helpers, void (*a_quiet)(), F&& a_fn)
+		{
+			constexpr std::size_t kSlice = 1024;
+			const int             more = a_n < 4 * kSlice ? 0 : (std::max)(0, a_helpers);
+			if (!more) {
+				a_fn(std::size_t{ 0 }, a_n);
+				return;
+			}
+			std::atomic<std::size_t> next{ 0 };
+			auto                     run = [&]() {
+                for (std::size_t b; (b = next.fetch_add(kSlice)) < a_n;)
+                    a_fn(b, (std::min)(a_n, b + kSlice));
+			};
+			std::vector<std::thread> t;
+			for (int k = 0; k < more; ++k)
+				t.emplace_back([&]() {
+					if (a_quiet)
+						a_quiet();
+					run();
+				});
+			run();
+			for (auto& x : t)
+				x.join();
+		}
+
+		// 0.26.0: which sites may reach a place. Each site is put in the cells of a grid its sphere (its reach and a_more) touches;
+		// a place asks its own cell only. The answer holds every site that may reach it (more at times), in the sites' order
+		struct Reach
+		{
+			static constexpr double kCell = 4.0;
+			std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> cells;
+			bool all = false;  // too big a grid: every site is asked
+			std::vector<std::uint32_t> every;
+
+			static std::int64_t   C(double v) { return static_cast<std::int64_t>(std::floor(v / kCell)); }
+			static std::uint64_t  Key(std::int64_t x, std::int64_t y, std::int64_t z)
+			{
+				return (static_cast<std::uint64_t>(x & 0x1FFFFF) << 42) | (static_cast<std::uint64_t>(y & 0x1FFFFF) << 21) | static_cast<std::uint64_t>(z & 0x1FFFFF);
+			}
+			// a_at(i): a site's place; a_r(i): how far it reaches
+			template <class At, class R>
+			void Build(std::size_t a_n, At&& a_at, R&& a_r)
+			{
+				cells.clear(), every.clear();
+				all = false;
+				std::size_t total = 0;
+				for (std::uint32_t i = 0; i < a_n; ++i) {
+					every.push_back(i);
+					const double r = a_r(i);
+					const auto   n = static_cast<std::size_t>(2 * r / kCell + 2);
+					total += n * n * n;
+				}
+				if (a_n <= 16 || total > 400000) {  // few sites: asking each costs less than the grid
+					all = true;
+					return;
+				}
+				for (std::uint32_t i = 0; i < a_n; ++i) {
+					const auto&  p = a_at(i);
+					const double r = a_r(i);
+					for (auto x = C(p.x - r); x <= C(p.x + r); ++x)
+						for (auto y = C(p.y - r); y <= C(p.y + r); ++y)
+							for (auto z = C(p.z - r); z <= C(p.z + r); ++z)
+								cells[Key(x, y, z)].push_back(i);  // in order: i grows
+				}
+			}
+			const std::vector<std::uint32_t>& At(const D3& p) const
+			{
+				static const std::vector<std::uint32_t> none;
+				if (all)
+					return every;
+				const auto it = cells.find(Key(C(p.x), C(p.y), C(p.z)));
+				return it == cells.end() ? none : it->second;
+			}
+		};
+
 		inline std::uint32_t Mix32(std::uint32_t x)
 		{
 			x ^= x >> 16;
@@ -235,6 +328,10 @@ namespace PAD::Damage
 			double hair = 0.0;                            // half the width of the crack
 			bool   burnt = false;
 			bool   short_ = false;                        // wood: it ends before the edge
+			double web = 0.0;                             // 0.18.1, bone: how far its cracks run (0: none)
+			int    arms = 0;                              // ... how many
+			double line = 0.22;                           // ... half their width at the start
+			double melt = 0.0, pits = 0.0;                // 0.19.0: 0..1, how much the metal has run; the depth of lightning's pits
 		};
 
 		inline double ChunkAt(int a_material)
@@ -245,6 +342,7 @@ namespace PAD::Damage
 			case Material::kFur: return 2.4;
 			case Material::kMail: return 4.0;
 			case Material::kWood: return 3.4;
+			case Material::kBone: return 3.0;  // brittle
 			default: return 4.2;
 			}
 		}
@@ -256,13 +354,46 @@ namespace PAD::Damage
 			const double bl = s.blunt / total, cu = s.blade / total, pi = s.pierce / total;
 			const double at = ChunkAt(s.material) * p.toughness, over = s.energy - at;
 			auto         grow = [](double a_from, double a_to, double a_e) { return a_from + (a_to - a_from) * (1.0 - std::exp(-a_e)); };
-			if (s.material == Material::kMetal || s.material == Material::kWood || s.material == Material::kMail) {
+			if (s.material == Material::kBone) {
+				// 0.18.1: bone does not bend. A small crushed pit (a nick under a blade), cracks that run from it, then a piece
+				// snaps off: a bite out of the edge when it is near, else a hole with broken sides. A mace does the most
+				const double force = 1.25 * s.blunt + 0.75 * s.blade + 0.65 * s.pierce, need = at * 0.85;
+				o.core = 1.5 * bl + 3.2 * cu + 0.8 * pi;
+				o.narrow = 1.5 * bl + 0.5 * cu + 0.8 * pi;
+				o.depth = p.dentDepth * (0.20 * bl + 0.16 * cu + 0.24 * pi);
+				o.size = 0.42;
+				o.thick = 0.6;
+				o.ragged = 0.42;
+				if (force > 0.6) {
+					o.web = (std::min)(9.5, grow(1.8, 9.5, (force - 0.6) * 0.38)) * (pi > 0.6 ? 0.55 : 1.0);
+					o.arms = (pi > 0.6 ? 3 : cu > 0.6 ? 4 : 5) + static_cast<int>(s.seed % 3) - 1;
+				}
+				const double left = force - need * (s.edge < 8.0 ? 0.75 + 0.03 * s.edge : 1.15);
+				if (left >= 0 && s.edge < 8.0) {
+					o.mode = 1;
+					o.far_ = (std::max)(0.4, s.edge);
+					o.half = ((std::clamp)(1.0 + 0.22 * o.far_, 1.2, 2.6) + grow(0.0, 2.4, left * 0.22)) * p.chunkScale;
+					o.back = 0.9 + grow(0.0, 1.8, left * 0.3);
+					o.crack = 2.0;
+					o.hair = 0.12;
+					o.cutLong = o.far_ + o.back;
+					o.cutWide = o.half;
+				} else if (left >= 0) {
+					o.cutLong = grow(1.7, 4.8, left * 0.25) * p.chunkScale;
+					o.cutWide = o.cutLong * 0.72;
+				} else if (pi > 0.6 && s.pierce > 1.2) {
+					o.cutLong = o.cutWide = 0.45 + 0.15 * (std::min)(3.0, static_cast<double>(s.energy));
+					o.ragged = 0.3;
+				}
+			} else if (s.material == Material::kMetal || s.material == Material::kWood || s.material == Material::kMail) {
 				// blunt: round and wide; a blade: a long narrow groove; an arrow: a small pit
 				o.core = 2.9 * bl + 3.8 * cu + 1.3 * pi;  // how far the prints reach
 				o.narrow = 2.9 * bl + 0.75 * cu + 1.1 * pi;
 				o.depth = p.dentDepth * (0.62 * bl + 0.42 * cu + 0.45 * pi) * (0.55 + 0.45 * (1.0 - std::exp(-s.energy * 0.5)));
 				o.wide = 8.5 * bl + 6.0 * cu + 4.0 * pi;
 				o.shallow = p.dentDepth * (0.55 * bl + 0.22 * cu + 0.12 * pi) * (1.0 - std::exp(-s.energy * 0.35));
+				o.shallow *= p.bulge;
+				o.wide *= 0.75 + 0.25 * p.bulge;
 				if (s.material == Material::kMail)
 					o.depth *= 0.6, o.shallow *= 1.5;
 				o.size = (std::clamp)(0.42 * bl + 0.34 * cu + 0.36 * pi, 0.3, 0.8);
@@ -275,7 +406,8 @@ namespace PAD::Damage
 				} else {
 				const bool   wood = s.material == Material::kWood, mail = s.material == Material::kMail;
 				// a blade hardly opens metal, and never mail; the nearer the edge, the sooner it gives
-				const double force = wood ? s.blade * 1.15 + s.blunt + s.pierce * 0.3 : mail ? s.pierce + 0.35 * s.blunt : s.blunt + 0.6 * s.blade + 0.5 * s.pierce;
+				const double brittle = 1.0 + (std::min)(0.8, 0.12 * s.cold);  // 0.19.0: frost-cracked
+				const double force = brittle * (wood ? s.blade * 1.15 + s.blunt + s.pierce * 0.3 : mail ? s.pierce + 0.35 * s.blunt : s.blunt + 0.6 * s.blade + 0.5 * s.pierce);
 				const double reach = wood ? 16.0 : 9.5;
 				const bool   star = !mail && !wood && s.edge > reach;
 				const double need = at * (star ? 1.75 : mail ? 1.0 : 0.78 + 0.045 * (std::min)(s.edge, 9.5));
@@ -283,13 +415,13 @@ namespace PAD::Damage
 				if (mail) {
 					if (left >= 0) {
 						o.cutLong = o.cutWide = grow(1.3, 3.8, left * 0.28) * p.chunkScale;
-					} else if (s.pierce > 0.8) {
+					} else if (s.arrow > 0.5f) {
 						o.cutLong = o.cutWide = 0.4 + 0.2 * (std::min)(3.0, static_cast<double>(s.pierce));
 						o.ragged = 0.25;
 					}
-				} else if (star && (pi <= 0.5 || left >= 0)) {
+				} else if (star && ((pi <= 0.5 && s.arrow <= 0.55f) || left >= 0)) {
 					// far from any edge: it tears open from the middle, the points bent in
-					if (left >= (pi > 0.5 ? 0.0 : -1.5)) {
+					if (left >= (pi > 0.5 || s.arrow > 0.55f ? 0.0 : -1.5)) {
 						o.mode = 2;
 						o.crack = left >= 0 ? 2.0 : 1.0;
 						o.cutLong = left >= 0 ? grow(2.6, 4.6, left * 0.22) * p.chunkScale : 0.8 + 1.1 * (left + 1.5);
@@ -297,7 +429,7 @@ namespace PAD::Damage
 						o.half = left >= 0 ? 0.9 + 0.12 * (std::min)(left, 6.0) : 0.05;
 						o.bend = o.depth * 0.8;
 					}
-				} else if (!star && left >= (pi > 0.5 ? 0.0 : -1.7)) {  // under arrows: their hole, until the piece goes
+				} else if (!star && left >= (pi > 0.5 || s.arrow > 0.55f ? 0.0 : -1.7)) {  // under arrows: their hole, until the piece goes
 					o.mode = 1;
 					o.far_ = (std::max)(0.4, s.edge);
 					if (wood && s.edge > reach)  // no end of the board near: a length of it breaks out, splintered at both ends
@@ -309,7 +441,7 @@ namespace PAD::Damage
 					o.hair = wood ? 0.10 : 0.10 + 0.12 * (std::min)(1.0, o.crack);
 					o.cutLong = o.far_ + o.back;
 					o.cutWide = left >= 0 ? o.half : 0.2;
-				} else if (pi > 0.5 && s.pierce > 1.4) {
+				} else if (s.arrow > 0.55f) {  // 0.23.0: 1.4: an arrow hardly ever went through; its hole stays when a mace strikes there next
 					o.cutLong = o.cutWide = 0.45 + 0.15 * (std::min)(3.0, static_cast<double>(s.energy));  // an arrow goes through
 					o.ragged = 0.2;
 				}
@@ -317,31 +449,67 @@ namespace PAD::Damage
 			} else {
 				const bool leather = s.material == Material::kLeather, fur = s.material == Material::kFur;
 				// soft: nothing to push in but a little give; a blade or a point opens it, a mace hardly does
-				o.depth = leather ? 0.45 * (1.0 - std::exp(-s.energy * 0.6)) : 0.0;
+				o.depth = leather ? 0.85 * (1.0 - std::exp(-s.energy * 0.7)) : 0.0;  // 0.45 up to the 0.20.1
 				o.core = leather ? 2.6 : 0.0;
 				o.narrow = leather ? (cu > 0.4 ? 1.0 : 2.6) : 0.0;
 				o.wide = 0.0;
 				o.thick = leather ? 0.16 : 0.0;
 				o.size = 0.55;
-				const double sharp = s.blade + (leather ? 1.5 : 1.35) * s.pierce + 0.22 * s.blunt;  // a point goes through sooner than an edge
+				const double sharp = s.blade + (leather ? 1.5 : 1.35) * s.pierce + 0.38 * s.blunt;  // 0.21.0: a mace tears cloth too (0.22); a point goes through sooner than an edge
 				if (over >= 0 && sharp > 0.65 * at) {
 					const double r = grow(2.0, 5.6, over * 0.30) * p.chunkScale;
 					o.cutLong = r * (fur ? 1.1 : 1.45);
 					o.cutWide = r * (fur ? 0.95 : 0.75);
 					o.ragged = fur ? 0.6 : 0.5;
-				} else if (sharp > (leather ? 1.1 : 0.7)) {
+				} else if (sharp > (leather ? 0.7 : 0.4)) {  // 1.1 and 0.7 up to the 0.20.1: one blow now shows
 					if (pi > 0.6) {
 						o.cutLong = o.cutWide = 0.45 + 0.12 * (std::min)(4.0, static_cast<double>(s.pierce));
 					} else {
-						o.cutLong = grow(1.6, 5.5, (sharp - 0.5) * 0.45);
-						o.cutWide = grow(0.22, fur ? 1.2 : 0.75, (sharp - 0.5) * 0.35);
+						o.cutLong = grow(1.6, 6.0, (std::max)(0.0, sharp - 0.4) * 0.50);
+						o.cutWide = grow(0.26, fur ? 1.2 : 0.85, (std::max)(0.0, sharp - 0.4) * 0.40);
 					}
 					o.ragged = 0.22;
 				}
 			}
+			// 0.19.0 (his wish: fire that melts armour, frost and lightning that damage it too)
+			if (s.heat > 0.4f) {
+				o.melt = 1.0 - std::exp(-(s.heat - 0.4) * 0.20);
+				o.shallow = (std::max)(o.shallow, p.dentDepth * 0.62 * o.melt);
+				o.wide = (std::max)(o.wide, 5.0 + 2.5 * o.melt);
+				o.size = o.size > 0 ? (std::min)(o.size, 0.55) : 0.55;
+				const double from = (s.material == Material::kMail ? 4.0 : 6.5) * p.toughness;
+				if (s.heat >= from) {
+					const double r = grow(1.0, 5.0, (s.heat - from) * 0.13) * p.chunkScale;
+					if (r * r > 0.8 * o.cutLong * o.cutWide) {
+						o.cutLong = o.mode ? r : (std::max)(r, (std::min)(o.cutLong, r * 1.4));
+						o.cutWide = r * 0.9;
+						o.ragged = 0.38;
+						o.thick = 0.55;  // a rounded lip
+						o.burnt = true;
+						o.mode = 0;
+					}
+				}
+			}
+			if (s.cold > 1.2f && s.material != Material::kBone) {
+				o.web = (std::max)(o.web, grow(1.8, 8.5, (s.cold - 1.2) * 0.26));
+				o.arms = 3 + static_cast<int>(s.seed % 3);
+				o.line = s.material == Material::kWood ? 0.18 : 0.14;
+			} else if (s.cold > 0.8f) {
+				o.web = (std::max)(o.web, grow(1.5, 8.0, (s.cold - 0.8) * 0.22));
+				o.arms = (std::max)(o.arms, 4);
+			}
+			if (s.arc > 0.2f) {
+				o.pits = p.dentDepth * 0.50 * (1.0 - std::exp(-s.arc * 0.50));
+				o.size = o.size > 0 ? (std::min)(o.size, 0.40) : 0.40;
+				if (s.arc > 4.0f * p.toughness && o.cutLong <= 0) {
+					o.cutLong = o.cutWide = 0.35 + 0.9 * (1.0 - std::exp(-(s.arc - 4.0 * p.toughness) * 0.12));  // a hole no wider than a finger
+					o.ragged = 0.35;
+					o.burnt = true;
+				}
+			}
 			if (s.burn > 0) {
 				// only acid gets here on metal, mail and wood
-				const double from = (s.material == Material::kMetal ? 3.4 : s.material == Material::kWood ? 3.0 : s.material == Material::kLeather ? 2.6 : s.material == Material::kMail ? 2.2 :
+				const double from = (s.material == Material::kMetal ? 3.4 : s.material == Material::kWood ? 3.0 : s.material == Material::kLeather ? 2.6 : s.material == Material::kMail || s.material == Material::kBone ? 2.2 :
 									 s.material == Material::kFur ? 0.9 : 1.2) * p.toughness;
 				const double r = s.burn >= from ? grow(0.9, 5.2, (s.burn - from) * 0.30) * p.chunkScale : 0.0;
 				if (r > 0 && r * r > 0.8 * o.cutLong * o.cutWide) {  // the bigger hole of the two: a crack never closes a burn
@@ -362,7 +530,7 @@ namespace PAD::Damage
 				o.size = (std::min)(o.size, 0.42);
 			else if (cut > 0)
 				o.size = (std::min)(o.size, (std::clamp)((std::min)(o.cutLong, o.cutWide) * 0.5, 0.35, 0.9));
-			o.reach = (std::max)({ o.depth > 0 ? 1.35 * (std::max)(o.core, o.narrow) + 1.6 : 0.0, o.shallow > 0 ? o.wide * 1.25 : 0.0, cut * (1.0 + o.ragged) + 0.8 });
+			o.reach = (std::max)({ o.melt > 0 ? 9.0 : 0.0, o.pits > 0 ? 4.2 : 0.0, o.web > 0 ? o.web + 0.8 : 0.0, o.depth > 0 ? 1.35 * (std::max)(o.core, o.narrow) + 1.6 : 0.0, o.shallow > 0 ? o.wide * 1.25 : 0.0, cut * (1.0 + o.ragged) + 0.8 });
 			return o;
 		}
 
@@ -372,7 +540,7 @@ namespace PAD::Damage
 			Site        less = s;
 			const float k = static_cast<float>(s.give);
 			// to the same thousandth however it was reached: a hole on the verge must not depend on the last digit
-			for (float* f : { &less.burn, &less.energy, &less.blunt, &less.blade, &less.pierce })
+			for (float* f : { &less.burn, &less.energy, &less.blunt, &less.blade, &less.pierce, &less.heat, &less.arc, &less.cold })
 				*f = std::round(*f * k * 1024.0f) / 1024.0f;
 			less.give = 1.0;
 			return less;
@@ -385,6 +553,7 @@ namespace PAD::Damage
 			if (a_mayOpen && s.give < 1.0) {
 				Shape c = ShapeAt(Less(s), p, true);
 				c.core = o.core, c.narrow = o.narrow, c.wide = o.wide, c.depth = o.depth, c.shallow = o.shallow;
+				c.web = o.web, c.arms = o.arms, c.line = o.line, c.melt = o.melt, c.pits = o.pits;
 				c.reach = (std::max)(o.reach, c.reach);
 				c.size = (std::min)(o.size, c.size);
 				o = c;
@@ -414,6 +583,55 @@ namespace PAD::Damage
 				if (s->material == Material::kWood)  // a strip of board: the same width all along, splintered at its end
 					return f.half * (std::min)(1.0, q * 3.5) * (1.0 + 0.10 * Noise(p, 2.2, s->seed));
 				return f.half * std::pow(q, 0.62) * (1.0 + 0.34 * Noise(p, 2.1, s->seed) + 0.14 * Noise(p, 0.7, s->seed ^ 91u));
+			}
+			// 0.18.1: the cracks of a bone, as straight bits on the surface. Each runs out from the blow, breaking its line every unit
+			// or so, and forks once. Worked out once for a site
+			struct Bit
+			{
+				double x, y, ex, ey, len2, w0, w1;  // from, way, its length squared, half its width at both ends
+			};
+			mutable std::vector<Bit> bits;
+
+			void Run(int& a_seed, double x, double y, double a_turn, double a_length, double a_wide, bool a_fork) const
+			{
+				auto   rnd = [&]() { return Mix32(s->seed ^ (0x9E37u * static_cast<std::uint32_t>(++a_seed))) / 4294967296.0; };
+				double done = 0;
+				for (int i = 0; i < 12 && done < a_length; ++i) {
+					const double step = (std::min)(a_length - done, 0.75 + 0.9 * rnd()), t = a_turn + (rnd() - 0.5) * 1.25;
+					const double ex = std::cos(t) * step, ey = std::sin(t) * step;
+					bits.push_back({ x, y, ex, ey, (std::max)(step * step, 1e-9), a_wide * (1.0 - 0.85 * done / a_length), a_wide * (1.0 - 0.85 * (done + step) / a_length) });
+					x += ex, y += ey, done += step;
+					if (i == 2 && a_fork && a_length > 3.5) {
+						const double ft = a_turn + (rnd() < 0.5 ? -0.75 : 0.75), fl = (a_length - done) * (0.45 + 0.4 * rnd());
+						int          other = a_seed + 100;
+						if (fl > 0.3)
+							Run(other, x, y, ft, fl, 0.65 * a_wide, false);
+					}
+				}
+			}
+			// how far a place is from the nearest crack, and how wide that crack is there
+			double Crack(const D3& a_p, double& o_wide) const
+			{
+				o_wide = 0.0;
+				if (f.web <= 0)
+					return 1e9;
+				const D3 l = Local(a_p);
+				if (std::fabs(l.z) > 2.6)
+					return 1e9;
+				if (bits.empty())
+					for (int k = 0; k < f.arms; ++k) {
+						int          seed_ = 300 * k;
+						const double r1 = Mix32(s->seed ^ (0x5A1u + static_cast<std::uint32_t>(k))) / 4294967296.0, r2 = Mix32(s->seed ^ (0xC3Fu + static_cast<std::uint32_t>(k))) / 4294967296.0;
+						Run(seed_, 0, 0, (k + 0.7 * (r1 - 0.5)) * 6.2831853 / f.arms, f.web * (0.5 + 0.5 * r2), f.line, true);
+					}
+				double best = 1e9;
+				for (auto& c : bits) {
+					const double dx = l.x - c.x, dy = l.y - c.y, q = std::clamp((dx * c.ex + dy * c.ey) / c.len2, 0.0, 1.0);
+					const double ox = dx - c.ex * q, oy = dy - c.ey * q, dist = std::sqrt(ox * ox + oy * oy), w = c.w0 + (c.w1 - c.w0) * q;
+					if (dist - w < best - o_wide)
+						best = dist, o_wide = w;
+				}
+				return best;
 			}
 			// how far inside the bite (below zero) or outside it a place is, in units, roughly
 			double Bite(const D3& l, const D3& p) const
@@ -460,6 +678,7 @@ namespace PAD::Damage
 				const double n = Noise(p, (std::max)(0.8, f.cutWide * 0.75), s->seed) * 0.65 + Noise(p, (std::max)(0.45, f.cutWide * 0.3), s->seed ^ 0x5bd1e995u) * 0.35;
 				return std::sqrt(l.x * l.x / (f.cutLong * f.cutLong) + l.y * l.y / (f.cutWide * f.cutWide)) - 1.0 + f.ragged * n;
 			}
+			D3     f_side() const { return s->along; }
 			double Push(const D3& p) const
 			{
 				const D3 l = Local(p);
@@ -507,6 +726,36 @@ namespace PAD::Damage
 					if (q < 1.5)
 						d += f.shallow * (std::max)(0.0, std::exp(-2.2 * q) - std::exp(-3.3));
 				}
+				if (f.melt > 0) {
+					// the metal has run down: a few beads and runnels under the place, standing out
+					for (int k = 0; k < 4; ++k) {
+						const double r1 = Mix32(s->seed ^ (0x77u + 31u * static_cast<std::uint32_t>(k))) / 4294967296.0, r2 = Mix32(s->seed ^ (0x1B3u + 17u * static_cast<std::uint32_t>(k))) / 4294967296.0;
+						const D3     side = Unit(D3(0, 0, 1).Cross(s->normal), f_side());
+						const D3     o = p - s->pos;
+						const double across = o.Dot(side) - (k - 1.5) * 1.5 - (r1 - 0.5) * 1.1 - 0.25 * std::sin(o.z * 0.9 + 6.28 * r2), down = -o.z;
+						const double length = (2.2 + 5.2 * r2) * f.melt, wide = 0.42 + 0.22 * r1;
+						if (down < -0.8 || down > length + 0.7)
+							continue;
+						const double bead = down > length - 0.6 ? 1.35 : 1.0, q = across / (wide * bead);
+						if (std::fabs(q) < 1.0)
+							d -= 0.75 * f.melt * bead * (1.0 - q * q) * std::clamp((length + 0.7 - down) / 0.7, 0.0, 1.0) * std::clamp((down + 0.8) / 0.8, 0.0, 1.0);
+					}
+				}
+				if (f.pits > 0)
+					for (int k = 0; k < 5; ++k) {
+						const double t = Mix32(s->seed ^ (0x2F1u + 13u * static_cast<std::uint32_t>(k))) / 4294967296.0 * 6.2831853, r = k == 0 ? 0.0 : 1.1 + 2.2 * Mix32(s->seed ^ (0x6D3u + 7u * static_cast<std::uint32_t>(k))) / 4294967296.0;
+						const double q = std::hypot(l.x - r * std::cos(t), l.y - r * std::sin(t)) / (k == 0 ? 0.85 : 0.55);
+						if (q < 1.0)
+							d += f.pits * (k == 0 ? 1.0 : 0.6) * (1.0 - q * q);
+						else if (q < 1.5)
+							d -= 0.18 * f.pits * (1.5 - q) * 2.0;  // a lip of melted metal
+					}
+				if (f.web > 0) {  // a crack: a narrow furrow
+					double       wide = 0;
+					const double c = Crack(p, wide);
+					if (c < wide + 0.28)
+						d += 0.24 * (std::min)(1.0, f.line / 0.18) * (std::min)(1.0, (wide + 0.28 - c) / 0.34);
+				}
 				return d * std::clamp((l.z + 3.0) / 1.2, 0.0, 1.0);
 			}
 		};
@@ -523,11 +772,24 @@ namespace PAD::Damage
 			int        material = 0;
 			if (!a_near(p, n, material))
 				continue;
-			if (h.weapon == kFrost || h.weapon == kShock || (h.weapon == kFire && (material == Material::kMetal || material == Material::kMail || material == Material::kWood)))
+			// 0.19.0: what each element does to each matter (before, frost and lightning left a mark at most, and fire on metal too)
+			const bool hard = material == Material::kMetal || material == Material::kMail, bone = material == Material::kBone, wood_ = material == Material::kWood;
+			float      heat = 0, cold = 0, arc = 0, burn = 0;
+			if (h.weapon == kFire)
+				(hard ? heat : burn) = h.energy * (hard ? 1.0f : bone ? 0.30f : wood_ ? 0.75f : 1.0f);
+			else if (h.weapon == kFrost)
+				cold = hard || bone ? h.energy : wood_ ? 0.6f * h.energy : 0.0f;
+			else if (h.weapon == kShock)
+				hard ? arc = h.energy : bone ? cold = 0.5f * h.energy : wood_ ? (cold = 0.7f * h.energy, arc = 0.4f * h.energy) : burn = 0.30f * h.energy;
+			else if (h.weapon == kAcid)
+				burn = h.energy;
+			else if (h.weapon == kRot)
+				burn = hard ? 0.0f : h.energy * (bone ? 0.35f : wood_ ? 0.40f : 0.55f);
+			if (h.weapon >= kFire && heat + cold + arc + burn <= 0.0f)
 				continue;  // a mark on the surface at most (Paint)
 			float energy = h.energy;
 			double straight = 1.0;
-			if (h.weapon != kAcid && (material == Material::kMetal || material == Material::kWood || material == Material::kMail)) {
+			if (h.weapon <= kPierce && (material == Material::kMetal || material == Material::kWood || material == Material::kMail || material == Material::kBone)) {
 				// slanting, it slides: less force, a longer mark (a blade always comes slanting a little)
 				straight = std::fabs(Detail::Unit(h.dir, n).Dot(n));
 				energy *= static_cast<float>(h.weapon == kBlade ? (std::min)(1.0, 0.55 + 0.75 * straight) : 0.30 + 0.70 * straight);
@@ -556,14 +818,15 @@ namespace PAD::Damage
 				}
 				best->along = Detail::Unit(a, { 1, 0, 0 });
 			}  // its middle stays where the first blow fell: what has opened keeps its place and its way (0.13.0)
-			if (h.weapon == kFire || h.weapon == kAcid) {
-				best->burn += energy;
+			if (h.weapon >= kFire) {
+				best->burn += burn, best->heat += heat, best->cold += cold, best->arc += arc;
 				++best->hits;
 				best->lastHit = i;
 				continue;
 			}
 			best->energy += energy;
 			(h.weapon == kBlade ? best->blade : h.weapon == kPierce ? best->pierce : best->blunt) += energy;
+			best->arrow = best->pierce;
 			++best->hits;
 			{
 				D3 a = h.dir - best->normal * h.dir.Dot(best->normal);
@@ -689,7 +952,18 @@ namespace PAD::Damage
 			for (auto& t : a_tints) {
 				const D3     o = p - t.pos;
 				const double z = o.Dot(t.normal), e = t.energy;
-				const bool   acid = t.element == kAcid, fire = t.element == kFire || acid;  // acid spreads as a burn does
+				// 0.17.2 (plan 2, point 11): a blow's grime (a mace, a blade or a point: never a spell's element): a soft darkening
+				if (t.element == kBlunt || t.element == kBlade || t.element == kPierce) {
+					const double rg = (std::min)(7.0, 3.0 + 1.4 * std::sqrt(e));
+					if (o.Len() > rg * 1.4 || std::fabs(z) > 4.0)
+						continue;
+					const double wg = std::clamp((1.0 - (o - t.normal * z).Len() / rg + 0.35 * Noise(p, 1.3, 0x6A1Eu)) * 1.4, 0.0, 1.0) * (std::min)(1.0, 0.45 + 0.3 * e);
+					const double dirt[3]{ 0.55, 0.50, 0.44 };
+					for (int k = 0; k < 3; ++k)
+						c[k] = (std::min)(c[k], 1.0 + (dirt[k] - 1.0) * wg);
+					continue;
+				}
+				const bool   acid = t.element == kAcid, rot = t.element == kRot, fire = t.element == kFire || acid || rot;  // acid spreads as a burn does
 				const double r = fire ? (std::min)(8.5, 2.6 + 2.0 * std::sqrt(e)) : (std::min)(5.0, 1.8 + 1.1 * std::sqrt(e));
 				if (z > 4.0 || z < -5.0 || o.Len() > r * 1.5)
 					continue;
@@ -704,14 +978,47 @@ namespace PAD::Damage
 					w = 1.0 - flat.Len() / (r * (0.30 + 0.9 * std::pow(std::fabs(std::cos(2.5 * a)), 5.0)));
 				}
 				w = std::clamp(w * 1.6, 0.0, 1.0) * (std::min)(1.0, 0.45 + 0.45 * e);
-				const double soft[3]{ 0.12, 0.09, 0.08 }, metal[3]{ 0.40, 0.30, 0.24 }, spark[3]{ 0.14, 0.14, 0.17 }, eaten[3]{ 0.40, 0.46, 0.20 };
-				const double* to = acid ? eaten : !fire ? spark : hard[v] ? metal : soft;
+				const double soft[3]{ 0.12, 0.09, 0.08 }, metal[3]{ 0.40, 0.30, 0.24 }, spark[3]{ 0.14, 0.14, 0.17 }, eaten[3]{ 0.40, 0.46, 0.20 }, rotten[3]{ 0.20, 0.16, 0.19 }, tarnish[3]{ 0.24, 0.18, 0.27 }, slag[3]{ 0.22, 0.19, 0.21 };
+				const double* to = rot ? (hard[v] ? tarnish : rotten) : acid ? eaten : !fire ? spark : hard[v] ? metal : soft;
 				for (int k = 0; k < 3; ++k)
-					c[k] = (std::min)(c[k], 1.0 + (to[k] - 1.0) * w);
+					c[k] = (std::min)(c[k], 1.0 + ((t.element == kFire && hard[v] && e > 2.0 ? slag[k] + (to[k] - slag[k]) * std::exp(-(e - 2.0) * 0.4) : to[k]) - 1.0) * w);
 			}
 			auto* q = &io_m.raw[v * io_m.stride + io_m.At(5)];
 			for (int k = 0; k < 3; ++k)
 				q[k] = static_cast<std::uint8_t>(std::lround(q[k] * c[k]));
+		}
+	}
+
+	// 0.18.1: the cracks of bone, darkened, and its crushed pit bleached a little
+	inline void PaintCracks(Mesh& io_m, const std::vector<Site>& a_sites, const Params& a_p)
+	{
+		using namespace Detail;
+		if (!io_m.Has(5))
+			return;
+		std::vector<std::uint8_t> bone(io_m.Count(), 0);
+		for (std::size_t t = 0; t < io_m.tris.size() && t < io_m.material.size(); ++t)
+			if (io_m.material[t] != Material::kCloth && io_m.material[t] != Material::kFur && io_m.material[t] != Material::kLeather)
+				for (auto v : io_m.tris[t])
+					bone[v] = 1;
+		for (auto& s : a_sites) {
+			if (s.material != Material::kBone && s.cold <= 0.0f)
+				continue;
+			const Frame f{ &s, ShapeOf(s, a_p, s.open), Unit(s.normal.Cross(s.along), { 0, 1, 0 }) };
+			if (f.f.web <= 0)
+				continue;
+			for (std::size_t v = 0; v < io_m.Count(); ++v) {
+				const D3 p(Rule::ReadPosition(&io_m.raw[v * io_m.stride]));
+				if (!bone[v] || (p - s.pos).Len() > f.f.reach)
+					continue;
+				double       wide = 0;
+				const double c = f.Crack(p, wide), k = std::clamp((wide + 0.16 - c) / 0.20, 0.0, 1.0) * (s.material == Material::kBone ? 1.0 : 0.85);
+				if (k <= 0)
+					continue;
+				const double to[3]{ 0.16, 0.13, 0.10 };
+				auto*        q = &io_m.raw[v * io_m.stride + io_m.At(5)];
+				for (int i = 0; i < 3; ++i)
+					q[i] = (std::min)(q[i], static_cast<std::uint8_t>(std::lround(255.0 * (1.0 + (to[i] - 1.0) * k))));
+			}
 		}
 	}
 
@@ -724,23 +1031,26 @@ namespace PAD::Damage
 			return {};
 		Shape bare = f.f;  // the dents alone: not the bent edges
 		bare.mode = 0;
+		bare.web = bare.melt = bare.pits = 0.0;  // the cracks, the runs and the pits stay on it
 		const D3     d = s.normal * -Frame{ &s, bare, f.v }.Push(a_at);
 		const double l = d.Len();
 		return l > a_p.dentDepth * 1.5 ? d * (a_p.dentDepth * 1.5 / l) : d;
 	}
 
 	// how far in a site pushes what lies under it at a place (0: nothing there)
-	inline D3 Under(const Site& s, const Params& a_p, bool a_mayOpen, const D3& a_at)
+	// a_shape (0.25.0): Detail::ShapeOf of it, worked out once for the thousands of places asked about
+	inline D3 Under(const Site& s, const Detail::Shape& a_shape, const D3& a_at)
 	{
 		using namespace Detail;
-		if ((a_at - s.pos).Len() > 16.0)
+		if (const D3 away = a_at - s.pos; away.Dot(away) > 256.0)
 			return {};
-		const Frame  f{ &s, ShapeOf(s, a_p, a_mayOpen), Unit(s.normal.Cross(s.along), { 0, 1, 0 }) };
+		const Frame  f{ &s, a_shape, Unit(s.normal.Cross(s.along), { 0, 1, 0 }) };
 		const double z = (a_at - s.pos).Dot(s.normal), d = (a_at - s.pos - s.normal * z).Len();
 		if (z > 1.5 || z < -9.0 || d > f.f.reach * 1.25 + 1.0)
 			return {};
 		Shape bare = f.f;  // the dents alone: not the bent edges
 		bare.mode = 0;
+		bare.web = bare.melt = bare.pits = 0.0;  // the cracks, the runs and the pits stay on it
 		const Frame  g{ &s, bare, f.v };
 		const double fade = std::clamp((f.f.reach * 1.25 + 1.0 - d) / 1.5, 0.0, 1.0);
 		// a body is made of big triangles: each corner goes in as far as the deepest place around it
@@ -758,7 +1068,7 @@ namespace PAD::Damage
 	inline void Edges(const Mesh& a_m, const std::vector<D3>& a_pos, std::vector<Site>& io_sites)
 	{
 		using namespace Detail;
-		if (std::ranges::none_of(io_sites, [](auto& s) { return s.material == Material::kMetal || s.material == Material::kWood; }))
+		if (std::ranges::none_of(io_sites, [](auto& s) { return s.material == Material::kMetal || s.material == Material::kWood || s.material == Material::kBone; }))
 			return;
 		std::vector<Rule::Vec3> places(a_pos.size());
 		for (std::size_t v = 0; v < a_pos.size(); ++v)
@@ -781,7 +1091,7 @@ namespace PAD::Damage
 			}
 		}
 		for (auto& s : io_sites) {
-			if (s.material != Material::kMetal && s.material != Material::kWood)
+			if (s.material != Material::kMetal && s.material != Material::kWood && s.material != Material::kBone)
 				continue;
 			const bool wood = s.material == Material::kWood;
 			// the boards under the blow: the one way most of the wood around it runs
@@ -886,14 +1196,30 @@ namespace PAD::Damage
 		const std::size_t limit = (std::min)(r.own + static_cast<std::size_t>((std::max)(0, a_p.maxNew)), static_cast<std::size_t>(a_p.maxVertices));
 
 		// 1. finer around the sites. An edge is split when it is too long for a site it passes near: a matter of places only
-		auto split = [&](const D3& a, const D3& b) {
+		// 0.26.0: the cracks of bone are drawn once, here: then the sites are only read, by several threads at once
+		for (auto& f : frames)
+			if (f.f.web > 0) {
+				double wide = 0;
+				f.Crack(f.s->pos, wide);
+			}
+		// a_near: the sites that may reach the edge (in their order); any other is farther than its reach from all of it
+		auto split = [&](const D3& a, const D3& b, const std::vector<std::uint32_t>& a_near) {
 			const D3     s = b - a;
 			const double len2 = s.Dot(s);
-			for (auto& f : frames) {
+			for (auto i : a_near) {
+				auto& f = frames[i];
 				const double t = std::clamp((f.s->pos - a).Dot(s) / (std::max)(len2, 1e-12), 0.0, 1.0);
 				const double d = (a + s * t - f.s->pos).Len();
 				if (d > f.f.reach)
 					continue;
+				if (f.f.web > 0) {  // fine along its cracks
+					double line = 1e9, wide = 0;
+					for (const D3& q : { a, (a + b) * 0.5, b })
+						line = (std::min)(line, f.Crack(q, wide));
+					const double want = 0.26 + (std::max)(0.0, line - 0.2) * 0.8;
+					if (len2 > want * want * 1.96)
+						return true;
+				}
 				if (f.f.mode == 1) {
 					// fine under the blows and along the line it breaks on; the piece itself need not be
 					double line = 1e9;
@@ -920,21 +1246,38 @@ namespace PAD::Damage
 			std::vector<std::uint32_t>                       part;
 			const auto&                                      T = w.m.tris;
 			// what this round would add, first: a round is made whole or not at all (half a round would leave cracks)
+			// 0.26.0: each triangle asks only the sites near it (a grid), on several threads; the same marks as before
 			std::vector<std::uint8_t> mark(T.size(), 0);
+			std::vector<double>       bigs(T.size());
+			double                    most = 0.0;
 			for (std::size_t t = 0; t < T.size(); ++t) {
 				const D3 &a = w.pos[T[t][0]], &b = w.pos[T[t][1]], &c = w.pos[T[t][2]];
 				const D3  mid = (a + b + c) * (1.0 / 3.0);
-				const double big = (std::max)({ (a - mid).Len(), (b - mid).Len(), (c - mid).Len() });
-				if (std::ranges::none_of(frames, [&](auto& f) { return (f.s->pos - mid).Len() < f.f.reach + big; }))
-					continue;
-				for (int k = 0; k < 3; ++k) {
-					const std::uint32_t i = T[t][k], j = T[t][(k + 1) % 3];
-					if (split(w.pos[i], w.pos[j])) {
-						mark[t] |= 1 << k;
-						middle.try_emplace(Pair(i, j), UINT32_MAX);
-					}
-				}
+				bigs[t] = (std::max)({ (a - mid).Len(), (b - mid).Len(), (c - mid).Len() });
+				most = (std::max)(most, bigs[t]);
 			}
+			Reach grid;
+			grid.Build(frames.size(), [&](std::uint32_t i) -> const D3& { return frames[i].s->pos; }, [&](std::uint32_t i) { return frames[i].f.reach + most; });
+			Many(T.size(), a_p.helpers, a_p.quiet, [&](std::size_t from, std::size_t to) {
+				std::vector<std::uint32_t> near_;
+				for (std::size_t t = from; t < to; ++t) {
+					const D3 &a = w.pos[T[t][0]], &b = w.pos[T[t][1]], &c = w.pos[T[t][2]];
+					const D3  mid = (a + b + c) * (1.0 / 3.0);
+					near_.clear();
+					for (auto i : grid.At(mid))
+						if ((frames[i].s->pos - mid).Len() < frames[i].f.reach + bigs[t])
+							near_.push_back(i);
+					if (near_.empty())
+						continue;
+					for (int k = 0; k < 3; ++k)
+						if (split(w.pos[T[t][k]], w.pos[T[t][(k + 1) % 3]], near_))
+							mark[t] |= static_cast<std::uint8_t>(1 << k);
+				}
+			});
+			for (std::size_t t = 0; t < T.size(); ++t)
+				for (int k = 0; k < 3; ++k)
+					if (mark[t] & (1 << k))
+						middle.try_emplace(Pair(T[t][k], T[t][(k + 1) % 3]), UINT32_MAX);
 			if (middle.empty())
 				break;
 			if (w.m.Count() + middle.size() > limit) {
@@ -1165,19 +1508,25 @@ namespace PAD::Damage
 				all[place[v]] |= hard[v];
 			for (std::size_t v = 0; v < nv; ++v)
 				hard[v] = all[place[v]];
-			for (std::size_t v = 0; v < nv; ++v) {
-				D3 d;
-				for (auto& f : frames) {
-					if ((w.pos[v] - f.s->pos).Len() > f.f.reach)
-						continue;
-					// every layer there goes in together, by the same amount: none comes out through another
-					d = d - f.s->normal * f.Push(w.pos[v]);
+			// 0.26.0: each vertex asks only the sites near it, on several threads; in the sites' order, as before
+			Reach grid;
+			grid.Build(frames.size(), [&](std::uint32_t i) -> const D3& { return frames[i].s->pos; }, [&](std::uint32_t i) { return frames[i].f.reach + 0.01; });
+			Many(nv, a_p.helpers, a_p.quiet, [&](std::size_t from, std::size_t to_) {
+				for (std::size_t v = from; v < to_; ++v) {
+					D3 d;
+					for (auto i : grid.At(w.pos[v])) {
+						const auto& f = frames[i];
+						if ((w.pos[v] - f.s->pos).Len() > f.f.reach)
+							continue;
+						// every layer there goes in together, by the same amount: none comes out through another
+						d = d - f.s->normal * f.Push(w.pos[v]);
+					}
+					if (const double l = d.Len(); l > 1e-5) {
+						to[v] = w.pos[v] + d * ((std::min)(l, a_p.dentDepth * 1.5) / l);
+						moved[v] = 1;
+					}
 				}
-				if (const double l = d.Len(); l > 1e-5) {
-					to[v] = w.pos[v] + d * ((std::min)(l, a_p.dentDepth * 1.5) / l);
-					moved[v] = 1;
-				}
-			}
+			});
 			// the light: each normal turns as the surface under it turned
 			std::vector<D3> before(nv), after(nv);
 			auto            add = [&](const std::array<std::uint32_t, 3>& t) {
@@ -1252,6 +1601,112 @@ namespace PAD::Damage
 				w.m.tris.push_back(t);
 				w.m.material.push_back(rimMat[i]);
 				w.m.part.push_back(rimPart[i]);
+			}
+		}
+		// 5. 0.17.4 (plan 2, point 42; his wish: flaps that hang, they need not move): on cloth, leather and fur, the upper half
+		// of what a big hole cut away stays, folded down around the hole's top edge, as a still flap. Its triangles are copies
+		// on vertices of their own (nothing of the piece moves), drawn from both sides; the rest falls as before.
+		if (a_p.flaps && !r.gone.empty()) {
+			const D3 up{ 0, 0, 1 };
+			for (std::size_t i = 0; i < frames.size(); ++i) {
+				const Frame& f = frames[i];
+				const Site&  s = *f.s;
+				if ((s.material != Material::kCloth && s.material != Material::kLeather && s.material != Material::kFur) || f.f.cutLong < 2.5 || s.burn > 0)
+					continue;
+				std::vector<std::size_t> mine;
+				double                   top = -1e30, low = 1e30;
+				for (std::size_t g = 0; g < r.gone.size(); ++g)
+					if (r.goneSite[g] == i)
+						for (auto v : r.gone[g]) {
+							mine.push_back(g);
+							top = (std::max)(top, w.pos[v].z), low = (std::min)(low, w.pos[v].z);
+						}
+				if (mine.empty())
+					continue;
+				std::ranges::sort(mine);
+				mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
+				D3 axis = s.normal.Cross(up);
+				if (axis.Len() < 0.3)
+					continue;  // a hole facing up or down: nothing hangs
+				axis = Unit(axis);
+				// 0.18.0: held by the hole's LOWER edge and fallen outward: held by the upper one it covered the hole again
+				const double at1 = -0.42 + 0.22 * ((s.seed % 97) / 97.0), at2 = at1 + 0.62 + 0.15 * ((s.seed % 89) / 89.0);
+				auto across = [&](const D3& a_c) { return (a_c - s.pos).Dot(axis) / f.f.cutLong; };
+				auto tongue = [&](const D3& a_c) { return std::fabs(across(a_c) - at1) <= std::fabs(across(a_c) - at2) ? 0 : 1; };
+				// each tongue turns around its own lowest corner: on a round or slanting edge it stays against the hole
+				D3 hinge[2]{ s.pos + up * (low - s.pos.z), s.pos + up * (low - s.pos.z) };
+				for (int k = 0; k < 2; ++k) {
+					double least = 1e30;
+					for (auto g : mine)
+						for (auto v : r.gone[g])
+							if (const D3& q = w.pos[v]; std::fabs(across(q) - (k ? at2 : at1)) < 0.24 && q.z < least)
+								least = q.z, hinge[k] = q;
+				}
+				// the turn that first takes the flap outward, then down
+				auto turnBy = [&](const D3& a_v, double a) { return a_v * std::cos(a) + axis.Cross(a_v) * std::sin(a) + axis * (axis.Dot(a_v) * (1.0 - std::cos(a))); };
+				const double sign = turnBy(up, 0.2).Dot(s.normal) > 0 ? 1.0 : -1.0;
+				const double ang = sign * 2.75;  // 158 degrees: it hangs down over what is under the hole
+				std::vector<std::size_t> flap;
+				for (auto g : mine) {
+					const auto& T = r.gone[g];
+					const D3    c = (w.pos[T[0]] + w.pos[T[1]] + w.pos[T[2]]) * (1.0 / 3.0);
+					// 0.18.0: one or two narrow tongues, not the whole strip along the top edge (it closed the hole again)
+					const double side = across(c), deep = (c.z - hinge[tongue(c)].z) / (std::max)(0.5, top - low);
+					const double wide = 0.26 * (1.0 - 0.75 * (std::min)(1.0, deep)) + 0.05 * Noise(c, 0.9, s.seed ^ 0x1F1u);
+					if ((std::fabs(side - at1) < wide && deep < 0.62) || (f.f.cutLong > 3.4 && std::fabs(side - at2) < wide * 0.85 && deep < 0.42))
+						flap.push_back(g);
+				}
+				if (flap.size() < 4 || w.m.Count() + flap.size() * 6 > static_cast<std::size_t>(a_p.maxVertices))
+					continue;
+				std::unordered_map<std::uint64_t, std::uint32_t> made;  // (vertex, side) -> its copy
+				auto copy = [&](std::uint32_t v, int side) {
+					auto [it, fresh] = made.try_emplace((static_cast<std::uint64_t>(v) << 1) | static_cast<std::uint64_t>(side), 0u);
+					if (!fresh)
+						return it->second;
+					const std::uint32_t n = w.Between(v, v, 0.0);
+					const D3            h = hinge[tongue(w.pos[v])];
+					const D3            p = h + turnBy(w.pos[v] - h, ang) + s.normal * 0.10;
+					w.pos[n] = p;
+					std::uint8_t* raw = &w.m.raw[n * w.m.stride];
+					Rule::WritePosition(raw, static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
+					const double flip = side ? -1.0 : 1.0;
+					if (w.m.Has(3)) {
+						auto* nb = raw + w.m.At(3);
+						const D3 nn = turnBy(Bytes(nb), ang) * flip;
+						nb[0] = Byte(nn.x), nb[1] = Byte(nn.y), nb[2] = Byte(nn.z);
+					}
+					if (w.m.Has(4)) {
+						auto* tb = raw + w.m.At(4);
+						const D3 tt = turnBy(Bytes(tb), ang);
+						tb[0] = Byte(tt.x), tb[1] = Byte(tt.y), tb[2] = Byte(tt.z);
+					}
+					it->second = n;
+					return n;
+				};
+				for (auto g : flap) {
+					const auto& T = r.gone[g];
+					const auto  a = copy(T[0], 0), b = copy(T[1], 0), c = copy(T[2], 0);
+					const auto  a2 = copy(T[0], 1), b2 = copy(T[1], 1), c2 = copy(T[2], 1);
+					for (const std::array<std::uint32_t, 3>& t : { std::array<std::uint32_t, 3>{ a, b, c }, { a2, c2, b2 } }) {
+						w.m.tris.push_back(t);
+						w.m.material.push_back(static_cast<std::uint8_t>(s.material));
+						w.m.part.push_back(r.gonePart[g]);
+					}
+				}
+				// what hangs no longer falls
+				std::vector<std::uint8_t> hang(r.gone.size(), 0);
+				for (auto g : flap) {
+					hang[g] = 1;
+					r.hung.push_back(r.gone[g]);
+				}
+				std::size_t k = 0;
+				for (std::size_t g = 0; g < r.gone.size(); ++g)
+					if (!hang[g]) {
+						r.gone[k] = r.gone[g];
+						r.goneSite[k] = r.goneSite[g];
+						r.gonePart[k++] = r.gonePart[g];
+					}
+				r.gone.resize(k), r.goneSite.resize(k), r.gonePart.resize(k);
 			}
 		}
 		r.mesh = std::move(w.m);

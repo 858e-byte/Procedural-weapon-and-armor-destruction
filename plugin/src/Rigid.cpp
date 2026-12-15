@@ -13,6 +13,7 @@
 #include "Local.h"
 #include "Piece.h"
 #include "Settings.h"
+#include "Split.h"
 
 namespace PAD::Rigid
 {
@@ -30,7 +31,7 @@ namespace PAD::Rigid
 			std::uint32_t                               askedFresh = 0;
 			bool                                        busy = false;
 		};
-		std::map<std::tuple<RE::FormID, RE::FormID, bool>, State> g_state;
+		std::map<std::tuple<RE::FormID, RE::FormID, int>, State> g_state;  // the last: 1 first person, 2 a weapon in the left hand (0.20.0)
 		std::uint32_t                                             g_number = 0;
 		// taken away, kept a few seconds: a frame under way may still draw it
 		std::deque<std::pair<std::chrono::steady_clock::time_point, RE::NiPointer<RE::BSTriShape>>> g_old;
@@ -236,30 +237,38 @@ namespace PAD::Rigid
 			a_st.shown.assign(a_st.originals.size(), nullptr);
 		}
 
-		RE::NiAVObject* WeaponRoot(RE::Actor* a_actor, RE::TESObjectWEAP* a_w, bool a_first)
+		RE::NiAVObject* WeaponRoot(RE::Actor* a_actor, RE::TESObjectWEAP* a_w, bool a_first, bool a_left)
 		{
 			const auto& biped = a_actor->GetBiped(a_first);
-			if (biped)
+			if (biped) {
+				// the left hand's weapon is in the shield's place
+				const auto& other = biped->objects[RE::BIPED_OBJECT::kShield];
+				const bool  there = other.item == a_w && other.partClone;
+				if (a_left && there)
+					return other.partClone.get();
 				for (auto& o : biped->objects)
-					if (o.item == a_w && o.partClone)
-						return o.partClone.get();
+					if (&o != &other && o.item == a_w && o.partClone)
+						return a_left ? nullptr : o.partClone.get();
+				if (there && !a_left)
+					return other.partClone.get();
+			}
 			return nullptr;
 		}
 
 		// a_armor with a_look's blows, or a_weapon as a_wear says. True: shown as asked
-		bool ShowOne(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Cut::Look& a_look, bool a_first, RE::TESObjectWEAP* a_weapon = nullptr, const Weapon::Ask* a_wear = nullptr)
+		bool ShowOne(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Cut::Look& a_look, bool a_first, RE::TESObjectWEAP* a_weapon = nullptr, const Weapon::Ask* a_wear = nullptr, bool a_left = false)
 		{
-			const auto  key = std::tuple(a_actor->GetFormID(), a_weapon ? a_weapon->GetFormID() : a_armor->GetFormID(), a_first);
+			const auto  key = std::tuple(a_actor->GetFormID(), a_weapon ? a_weapon->GetFormID() : a_armor->GetFormID(), (a_first ? 1 : 0) | (a_left ? 2 : 0));
 			const char* name = a_weapon ? a_weapon->GetName() : a_armor->GetName();
 			auto       it = g_state.find(key);
-			if (a_weapon ? !a_wear->broken && a_wear->wear < 6.0f : !a_look.blows || a_look.blows->empty()) {
+			if (a_weapon ? !a_wear->broken && a_wear->wear < 4.0f && a_wear->heat < 3.0f && a_wear->eaten < 2.0f && a_wear->arc < 2.0f : !a_look.blows || a_look.blows->empty()) {
 				if (it != g_state.end()) {
 					Take(it->second);
 					g_state.erase(it);
 				}
 				return true;
 			}
-			auto* root = a_weapon ? WeaponRoot(a_actor, a_weapon, a_first) : RootOf(a_actor, a_armor, a_first);
+			auto* root = a_weapon ? WeaponRoot(a_actor, a_weapon, a_first, a_left) : RootOf(a_actor, a_armor, a_first);
 			if (!root)
 				return false;
 			auto shapes = ShapesOf(root);
@@ -286,8 +295,9 @@ namespace PAD::Rigid
 				st.shown.assign(shapes.size(), nullptr);
 			}
 			const auto&   s = Settings::Get();
-			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / 6.0f) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 : a_look.dentKey;
-			for (float f : { s.localDepth, s.localChunk, s.localToughness })
+			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / 4.0f) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 +  // 6 up to the 0.20.1: the new nicks waited
+			                                          (static_cast<std::uint64_t>(a_wear->heat / 2.0f) + static_cast<std::uint64_t>(a_wear->eaten / 2.0f) * 64 + static_cast<std::uint64_t>(a_wear->arc / 2.0f) * 4096) * 1000003 : a_look.dentKey;
+			for (float f : { s.localDepth, s.localChunk, s.localToughness, s.localBulge })
 				print = (print ^ std::bit_cast<std::uint32_t>(f)) * 1099511628211ull;
 			print |= 1;
 			if (st.done == print)
@@ -306,8 +316,8 @@ namespace PAD::Rigid
 				for (std::size_t i = 0; !a_weapon && i < a_look.blows->size(); ++i)
 					if (auto& b = (*a_look.blows)[i]; b.bone == kFrame)
 						ask.hits.push_back({ Rule::D3(toShape * b.local), Rule::D3(toShape.rotate * b.dirLocal), b.strength,
-							static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 7)) });
-				ask.params.dentDepth = s.localDepth;
+							static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)) });
+				ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
 				ask.params.chunkScale = s.localChunk;
 				ask.params.toughness = s.localToughness;
 				ask.params.maxNew = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 16000 : 6000;
@@ -357,7 +367,7 @@ namespace PAD::Rigid
 							const auto         raw = Cut::Compact(out.r.mesh, tris);
 							const RE::NiPoint3 at = g->world * RE::NiPoint3(static_cast<float>(a_answer->fallAt.x), static_cast<float>(a_answer->fallAt.y), static_cast<float>(a_answer->fallAt.z));
 							if (auto bit = Make(g, raw, out.r.mesh.stride, tris))
-								Piece::DropRigid(actor, bit.get(), RE::NiPoint3(0, 0, 0), &at, isWeapon ? Material::kMetal : a_answer->fellOf);
+								Piece::DropRigid(actor, bit.get(), RE::NiPoint3(0, 0, 0), &at, isWeapon ? Material::kMetal : a_answer->fellOf, std::get<1>(key));
 							if (g_fell && !isWeapon)
 								g_fell(std::get<0>(key), std::get<1>(key), at, a_answer->fellOf);
 							if (isWeapon)
@@ -366,7 +376,7 @@ namespace PAD::Rigid
 					}
 					if (Settings::Get().debugLog)
 						logger::info("rigid: {} of {}{}: worked out in {:.1f} ms, {} shape(s) changed, {} hole(s){}", item->GetName(), actor->GetDisplayFullName(),
-							std::get<2>(key) ? " (first person)" : "", a_ms, made, a_answer ? a_answer->holes.size() : 0, !a_answer ? " - FAILED" : a_answer->fell ? ", a piece falls" : "");
+							(std::get<2>(key) & 1) ? " (first person)" : (std::get<2>(key) & 2) ? " (left hand)" : "", a_ms, made, a_answer ? a_answer->holes.size() : 0, !a_answer ? " - FAILED" : a_answer->fell ? ", a piece falls" : "");
 				});
 				return true;
 			}
@@ -415,7 +425,7 @@ namespace PAD::Rigid
 			ShowOne(a_actor, a_armor, a_look, true);
 	}
 
-	bool ShowWeapon(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, Weapon::Ask a_ask, bool a_snapped)
+	bool ShowWeapon(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, Weapon::Ask a_ask, bool a_snapped, bool a_left)
 	{
 		if (!a_actor || !a_weapon)
 			return false;
@@ -424,13 +434,109 @@ namespace PAD::Rigid
 			static std::uint32_t serial = 0;
 			look.freshKey = ++serial;
 		}
-		const bool shown = ShowOne(a_actor, nullptr, look, false, a_weapon, &a_ask);
+		const bool shown = ShowOne(a_actor, nullptr, look, false, a_weapon, &a_ask, a_left);
 		if (a_actor->IsPlayerRef())
-			ShowOne(a_actor, nullptr, Cut::Look{}, true, a_weapon, &a_ask);
+			ShowOne(a_actor, nullptr, Cut::Look{}, true, a_weapon, &a_ask, a_left);
 		return shown;
 	}
 
+	void EachShown(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, bool a_left, const std::function<void(RE::BSGeometry*)>& a_do)
+	{
+		for (const bool first : { false, true }) {
+			if (first && !a_actor->IsPlayerRef())
+				break;
+			auto* root = WeaponRoot(a_actor, a_weapon, first, a_left);
+			if (!root)
+				continue;
+			const auto it = g_state.find(std::tuple(a_actor->GetFormID(), a_weapon->GetFormID(), (first ? 1 : 0) | (a_left ? 2 : 0)));
+			for (auto* s : ShapesOf(root)) {
+				RE::BSTriShape* use = s;
+				if (it != g_state.end())
+					for (std::size_t i = 0; i < it->second.originals.size() && i < it->second.shown.size(); ++i)
+						if (it->second.originals[i].get() == s && it->second.shown[i])
+							use = it->second.shown[i].get();
+				a_do(use);
+			}
+		}
+	}
+
 	void OnFell(std::function<void(RE::FormID, RE::FormID, const RE::NiPoint3&, int)> a_call) { g_fell = std::move(a_call); }
+
+	namespace
+	{
+		std::deque<RE::NiPointer<RE::BSTriShape>> g_halves;  // the halves' own lists, kept while their falling clones may draw them
+	}
+
+	bool DropHalves(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const RE::NiPoint3& a_push, const RE::NiPoint3& a_centre, int a_kind)
+	{
+		auto* root = a_actor && a_armor ? RootOf(a_actor, a_armor, false) : nullptr;
+		if (!root)
+			return false;
+		const auto shapes = ShapesOf(root);
+		if (shapes.empty())
+			return false;
+		// as it looks now: the damaged copy where there is one
+		const auto                                  it = g_state.find(std::tuple(a_actor->GetFormID(), a_armor->GetFormID(), 0));
+		std::vector<RE::BSTriShape*>                from;
+		std::vector<std::shared_ptr<Local::Source>> src;
+		for (auto* s : shapes) {
+			RE::BSTriShape* use = s;
+			if (it != g_state.end())
+				for (std::size_t i = 0; i < it->second.originals.size() && i < it->second.shown.size(); ++i)
+					if (it->second.originals[i].get() == s && it->second.shown[i])
+						use = it->second.shown[i].get();
+			auto r = Read(use, a_armor);
+			if (!r)
+				return false;
+			from.push_back(use);
+			src.push_back(r);
+		}
+		std::vector<std::vector<Split::P>>                       pos(src.size());
+		std::vector<std::vector<std::array<std::uint32_t, 3>>> tris(src.size());
+		for (std::size_t i = 0; i < src.size(); ++i) {
+			for (auto& p : src[i]->pos)
+				pos[i].push_back({ static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z) });
+			tris[i] = src[i]->mesh.tris;
+		}
+		const auto halves = Split::Halves(pos, tris, static_cast<float>(a_armor->GetFormID() % 31) * 0.21f);
+		int        dropped = 0;
+		for (int half = 0; half < 2; ++half) {
+			auto node = RE::NiPointer<RE::NiNode>(RE::NiNode::Create());
+			node->local = from.front()->world;
+			node->world = from.front()->world;
+			bool any = false;
+			for (std::size_t i = 0; i < src.size(); ++i) {
+				std::vector<std::array<std::uint32_t, 3>> mine;
+				for (std::size_t t = 0; t < tris[i].size(); ++t)
+					if (halves[i][t] == half)
+						mine.push_back(tris[i][t]);
+				if (mine.empty())
+					continue;
+				auto made = Make(from[i], src[i]->mesh.raw, src[i]->mesh.stride, mine);
+				if (!made) {
+					logger::info("rigid: half of {} could not be made: {}", a_armor->GetName(), g_why);
+					continue;
+				}
+				made->local = RE::NiTransform();
+				node->AttachChild(made.get(), true);
+				g_halves.push_back(made);
+				any = true;
+			}
+			if (!any)
+				continue;
+			RE::NiUpdateData ud{};
+			node->Update(ud);
+			// the two halves go apart
+			RE::NiPoint3 push = a_push;
+			push.z += half ? 0.4f : -0.1f;
+			Piece::DropRigid(a_actor, node.get(), push * (half ? 1.0f : -1.0f), &a_centre, a_kind, a_armor->GetFormID());
+			++dropped;
+		}
+		while (g_halves.size() > 160)
+			g_halves.pop_front();
+		logger::info("rigid: {} of {} split in two, {} half(s) falling", a_armor->GetName(), a_actor->GetDisplayFullName(), dropped);
+		return dropped > 0;
+	}
 
 	void Housekeeping()
 	{

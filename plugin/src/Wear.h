@@ -10,6 +10,11 @@ namespace PAD::Wear
 		RE::TESObjectARMO*  armor = nullptr;
 		RE::NiPoint3        position;   // world
 		RE::NiPoint3        direction;  // world
+		RE::NiPoint3        swing;      // 0.18.0: the way the weapon moved (world, unit); zero: not known
+		const char*         swingHow = "";  // how it was found, for the log
+		float               force = 1.0f;  // 0.19.0: x its strength (a spell that strikes as a blow)
+		float look = 1.0f;  // 0.20.1: x what is seen of it, not the wear (spells that strike as blows)
+		bool                placed = false;  // 0.23.0: its place was found again (it was given far from the piece)
 		bool                power = false;
 		bool                blocked = false;
 		const char*         source = "";
@@ -19,6 +24,8 @@ namespace PAD::Wear
 		int                 weaponKind = 0;  // step 12: 0 unknown, 1 blunt (maces, hammers, fists), 2 blade (swords, axes, daggers, claws), 3 piercing (arrows, bolts)
 	};
 
+	// 0.25.0: whether a_actor's armour and weapons wear down at all (iWho)
+	bool Counts(RE::Actor* a_actor);
 	// main thread only
 	void OnBlow(const Blow& a_blow);
 	// step 12: the player raised the guard now (animation events blockStart / blockStartOut, read in the game's
@@ -27,6 +34,10 @@ namespace PAD::Wear
 	bool IsPerfectParry(RE::Actor* a_victim);
 	// step 15: the worn piece with a bone nearest a_at (hair and jewellery left out), or null - what CIF tells otherwise
 	RE::TESObjectARMO* PieceAt(RE::Actor* a_actor, const RE::NiPoint3& a_at);
+	// 0.17.0 (plan 2, points 1-2): a place on a_actor's body where the game did not say (a hit with no place, a spell), drawn
+	// by the surface of each part (Spots.h), on the side turned to a_toward (unit, toward the attacker or caster), 3 units
+	// out of the skin. a_noHead: never the head. False: the 3D or the bones are not there
+	bool SpotOnBody(RE::Actor* a_actor, const RE::NiPoint3& a_toward, bool a_noHead, RE::NiPoint3& o_at, const char** o_part = nullptr);
 	void TestBlowOnPlayer();
 	void TestBlowOnPiece(int a_kind);  // menu: a power blow on the player's chest (0), helmet (1), gauntlets (2), boots (3), shield block (4)
 	void RepairPlayer();  // test key: everything the player wears made whole
@@ -36,7 +47,10 @@ namespace PAD::Wear
 	int CountOfItem(RE::Actor* a_actor, RE::TESBoundObject* a_item);
 	std::pair<RE::TESBoundObject*, int> MaterialOfItem(RE::TESForm* a_item);  // 0.12.0: what tempering (else forging) it takes
 	void Rebuild();  // the render snapshot, from the state and the loaded 3D
+	void OnCopyRenamed(RE::FormID a_oldBase, std::uint16_t a_old, RE::FormID a_newBase, std::uint16_t a_new);  // 0.20.0: the game gave a copy another number. Main thread
 	void Clear();
+	bool Salvage();  // 0.18.0: the player picks up a broken piece lying in front of them. False: none there
+	std::vector<std::pair<RE::TESObjectARMO*, float>> WornWear(RE::Actor* a_actor);  // 0.18.0: the pieces a_actor wears that have wear (0..100)
 	bool HasPlates(RE::TESObjectARMO* a_armor);  // metal or leather: a welded pauldron may be cut out of it (0.9.2)
 	void FieldRepair();  // step 11: half the material, destroyed -> damaged, damaged -> 25; no part put back
 	void SmithRepair();  // step 10: a blacksmith nearby mends everything the player carries, for gold
@@ -57,10 +71,17 @@ namespace PAD::Wear
 
 	// 0.3: the player sits at a smithing bench: mend what is damaged or broken, paying with the armour's own material.
 	// a_forge: the forge (else the armour table). Main thread.
-	void RepairAtBench(bool a_forge);
+	// a_only (0.27.0, his wish: no bench that mends by magic): only that piece of the player's, the first worn down. Returns how many were
+	// mended, -1 when the material was missing
+	// 0.27.4: a_skip, the player's pieces the improve menu shows (Improve mends those); the others, and the followers', are mended at once
+	int RepairAtBench(bool a_forge, RE::TESObjectARMO* a_only = nullptr, const std::set<RE::FormID>* a_skip = nullptr);
+	// 0.27.2: the player's pieces RepairAtBench would mend (main thread), for the improve menu (Smith.cpp)
+	std::set<RE::FormID> Mendable();
 
 	// 0.4: a destroyed piece cannot be worn until repaired: put on again, it comes off at once. Main thread.
 	void OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
+	// 0.17.2 (plan 2, point 27): the player woke up: followers nearby patch up their worn pieces a little, with their own material
+	void OnWake();
 
 	// 0.4: what the menu shows: the player's worn pieces and the destroyed ones carried. Any thread (a copy).
 	struct PieceView
@@ -70,7 +91,12 @@ namespace PAD::Wear
 		float       zone[8]{};              // each part, Cut::Zone order (pauldrons, arm plates, tassets, leg plates)
 		std::uint32_t broken = 0;           // taken off
 		std::uint32_t solid = 0;            // at 100 but nothing that can come off
+		float       rust = 0.0f;  // 0.18.0, 0..1
 		bool        destroyed = false;
+		bool        ruined = false;  // 0.17.0: worn, in ruins
+		int         kind = 0;        // 0.17.2: PieceKind (body, head, hands, feet, other, shield), for the silhouette
+		int         cost = 0;        // 0.17.2: units of material a forge will take to mend it (0: nothing to mend, or free)
+		std::string material;        // ... of what
 		bool        worn = false;
 		bool        hasPauldrons = false;  // body armour
 	};

@@ -35,8 +35,8 @@ namespace PAD
 		float plateMaxShare = 0.35f;     // never take more than this share of a mesh's triangles
 		float minPartSize = 8.0f;        // a zone's parts dropped when smaller than this across (units)...
 		float minPartShare = 0.15f;      // ...and than this share of their mesh's size (buckles, rings, studs)
-		float cutDistance = 2500.0f;     // enemies farther than this are cut when they come closer (0 = always)
-		int   maxCutActors = 12;         // at most this many enemies cut at once (player and followers always; 0 = no limit)
+		float cutDistance = 1800.0f;     // enemies farther than this are cut when they come closer (0 = always)
+		int   maxCutActors = 8;          // at most this many enemies cut at once (player and followers always; 0 = no limit)
 		float frameBudgetMs = 4.0f;      // cuts shown again each second: at most this much work, the rest waits a second
 		bool  excludeHairJewellery = true;  // hair, amulets, rings, circlets, ears never wear down or break
 		bool  preloadWorn = true;           // the worn meshes of the player and followers are read in advance
@@ -47,11 +47,39 @@ namespace PAD
 		float coverRadius = 6.0f;        // a part comes off only with something under it: within this distance (units)
 		float coverMin = 0.5f;           // ... for this share of its vertices
 		bool  weldedPlates = true;       // 0.9.2: a pauldron welded to the rest is cut out where skin is right under it
+		bool  ownBodyMorphs = true;      // 0.16.3: RaceMenu / OBody may morph the lent body (off until 0.16.1's RaceMenu fix is seen in the game)
 		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part
-		bool  underBody = false;         // option: a one-layer gauntlet/boot side comes off and the actor's own hand/foot shows
+		bool  underBody = true;          // 0.18.0 on (group 3: his gauntlets one side at a time): option: a one-layer gauntlet/boot side comes off and the actor's own hand/foot shows
 		// [Pieces] the whole piece: damaged at 50, destroyed at 100
+		bool  perCopy = true;            // 0.20.0: each copy of an item has its own wear
+		bool  lootKeepsWear = true;      // 0.20.0: what is taken from the dead is as worn as it was on them
+		bool  priceByWear = true;        // 0.20.0
+		float priceLoss = 0.5f;          // share of its price a piece has lost just before it is destroyed
+		float priceBroken = 0.8f;        // ... in ruins, destroyed or snapped
+		bool  leaveToSimple = true;      // 0.20.0: with Simple Degradation on, the player's numbers are its own
 		bool  destroyPieces = true;
+		bool  weaponSpells = true;       // 0.21.0: a spell stopped with a weapon harms it
+		bool  weaponLook = true;         // 0.26.0 (idea 24): the wear shows on the weapon: scuffs, a dull and flaking finish (Community Shaders)
+		bool  weaponBlood = true;        // 0.26.0 (idea 25): blood stays on what struck flesh, until a grindstone or a forge cleans it
+		float weaponSpellWear = 1.5f;
+		float weaponBrittle = 2.5f;
+		float enemyMult = 2.5f;          // 0.18.0: pieces of enemies (not the player, not followers) suffer this much more: they fight for a few blows only
+		bool  creatures = false;         // 0.18.0, trial: automatons and the undead whose armour is part of their skin are marked too
 		bool  destroyBody = true;        // the cuirass too (else it stops at "damaged")
+		bool  ruin = true;               // 0.17.0: at 100 the piece stays on, in ruins, instead of falling off
+		bool  pairSides = true;          // 0.17.0: gauntlets and boots lose one side at a time
+		int   who = 2;                   // 0.25.0 (his wish): 0 the player only, 1 followers too, 2 everyone
+		float helmetSplitAt = 97.0f;     // 0.24.0: ... from this wear; at 100 what is left of it falls
+		bool  helmetSplit = true;        // 0.17.0: a helmet in ruins splits in two, the struck half falls
+		bool  helmetHair = true;         // 0.17.6; 0.17.7 on: under a split helmet, the face and hair shown again (the game hid them)
+		bool  hairFit = true;            // 0.22.0: the whole hair shows, tucked under what is left of the helmet
+		bool  hairHold = true;           // ... and hair with physics follows the head where the metal covers it
+		float hairMargin = 0.45f;        // ... this far under the metal
+		bool  shieldSplit = true;        // 0.17.4: a rigid shield at 100 splits in two, both halves fall; it stays in the bag, unusable
+		float pairSideLeft = 60.0f;      // the pair's wear once one side is gone
+		int   ruinSites = 20;            // places where the ruin opens holes (pictures RUINE_*.png, 11/12: 12 places at 6 left a third
+		float ruinEnergy = 9.0f;         // of the surface open; more places open more than stronger blows) - each blow's strength
+		float ruinRatingLoss = 0.95f;    // what a piece in ruins no longer gives to the armour rating
 		float perHit[kKindCount]{ 4.0f, 10.0f, 7.0f, 7.0f, 6.0f, 6.0f };  // shield: per blow blocked
 		float metalMult = 1.0f;
 		float leatherMult = 1.2f;
@@ -68,10 +96,18 @@ namespace PAD
 		float ratingLoss = 0.5f;         // 0.15.0: share of its armour rating a piece has lost just before it is destroyed
 		// [Magic] 0.15.0
 		bool  spells = true;
-		float elementWear = 1.0f;        // x the wear fire, frost and lightning do to pieces
+		float elementWear = 2.2f;        // x the wear spells do to pieces (1.0 up to the 0.18.1, 1.6 up to the 0.20.0)
+		float elementMarks = 3.0f;       // 0.20.1: x what a spell does to the look of a piece (melting, burns, cracks, holes)
+		bool  elementByMaterial = true;  // 0.19.0: steel carries lightning, glass cracks in the cold, Daedric metal hardly minds fire...
+		bool  spellsDestroy = true;      // 0.19.0: a spell may be what finishes a piece (before: never past 99)
+		float fireForce = 1.0f, frostForce = 1.0f, shockForce = 1.0f, corrosionForce = 1.0f, otherForce = 1.0f;
 		float hotColdMult = 1.35f;       // x the force of blows on metal heated, or metal and leather frozen, in the last 8 s
-		bool  scorchMarks = false;       // darkened marks: needs vertex colours added to most models (off until seen in game)
+		bool  scorchMarks = true;        // darkened marks: vertex colours are added to most models (seen in his game, 11/12: on since the 0.18.0)
+		bool  blowGrime = true;          // 0.17.2: blows darken where they fell (the same vertex colours; on since the 0.18.0)
+		bool  localFlaps = true;         // 0.17.4: on cloth, leather and fur a big hole keeps one or two still flaps; 0.18.0: held by its lower edge, the hole stays open
 		// [Enchanted] 0.15.2
+		bool  enchantFades = false;      // 0.18.0, trial: what a worn piece's enchantment gives goes down with its wear
+		float enchantFade = 0.5f;        // ... by this share of it just before it is destroyed
 		bool  enchantWard = true;        // a piece's resistances protect the piece itself from spells
 		float enchantFloor = 0.5f;       // share of them it keeps for itself just before it is destroyed
 		float enchantCap = 0.85f;        // never more than this is stopped
@@ -82,19 +118,26 @@ namespace PAD
 		// [Repair]
 		bool  repairAtArmorTable = true;
 		bool  repairAtForge = true;
+		bool  repairByImprove = true;  // 0.27.0 (his wish): Improve on a worn-down piece mends it first; nothing is mended just by sitting at a bench
 		int   materialPerBroken = 2;     // a broken-off pauldron
 		int   materialPerDamaged = 1;    // a damaged pauldron (50 and more)
 		int   materialPerDestroyed = 3;  // a destroyed piece
 		int   materialPerDamagedPiece = 1;  // a damaged piece (50 and more)
 		bool  repairFollowers = true;    // followers near the bench too (the player pays)
 		float repairFollowerRange = 1500.0f;
+		bool  salvage = true;           // 0.18.0: pieces lying on the ground can be picked up; enough of them give a unit of the material
+		int   salvagePieces = 3;
+		bool  restMend = true;          // 0.17.2: followers nearby patch up their pieces when the player wakes up
+		float restMendAmount = 25.0f;   // ... this much wear off, for one unit of the piece's material from their own pack
 		// [Wear] / [Marks]: the fine marks, Community Shaders only
 		float powerMult = 1.8f;
 		float blockedMult = 0.3f;
 		float wearPerHit = 0.06f;
-		float hitRadius = 7.0f;
-		float dentDepth = 0.6f;
-		float scratch = 1.0f;
+		bool  rust = true;            // 0.18.0: worn iron and steel rust in the rain and in water
+		float rustRate = 1.0f;
+		float hitRadius = 7.0f;    // 5.5 up to the 0.23.0
+		float dentDepth = 1.1f;    // 0.6
+		float scratch = 2.4f;      // 1.7
 		float grime = 0.6f;
 		float noiseScale = 0.35f;
 		// [Dents]: dents pressed into the mesh where blows land (no Community Shaders needed)
@@ -106,13 +149,17 @@ namespace PAD
 		bool  gameDecals = false;     // experiment: also play the weapon's own impact effect on the bone hit (the game's marks)
 		// [Local] 0.10.0: damage where each blow lands, by the material there (replaces [Dents] and [Tears] when on)
 		bool  localDamage = true;
-		float localDepth = 2.0f;       // units, the deepest dent
-		float localToughness = 1.0f;   // x the blows a place takes before a piece comes off
+		float localDepth = 4.5f;       // units, the deepest dent (2.0 up to the 0.17.7; his wish: more dents)
+		float localBulge = 2.3f;       // 0.18.0: x the wide shallow hollow around each blow
+		float spreadBlows = 0.75f;     // 0.24.0: share of the melee blows given to the hands and feet that land anywhere on the side they came from
+		float leastSeen = 1.0f;        // 0.23.0 (0.6 then): the least that shows of a plain blow, whatever the skill, the level and the rating
+		int   extraDents = 3;          // 0.18.0: small dents beside each plain blow on metal
+		float localToughness = 0.85f;  // x the blows a place takes before a piece comes off
 		float localChunk = 1.0f;       // x the size of what comes off
 		float localWholeMult = 0.4f;   // the whole piece wears down this much as fast as without local damage
 		float localZoneMult = 0.5f;    // ... and whole parts (pauldrons, tassets)
 		float localMaxGone = 0.45f;    // destroyed when this share of its surface is off
-		int   localMaxBlows = 48;      // remembered per piece; beyond, the nearest two become one
+		int   localMaxBlows = 96;      // remembered per piece; beyond, the nearest two become one
 		int   testWeapon = 0;          // the test key strikes with: 0 in turn, 1 a mace, 2 a blade, 3 an arrow
 		// [WeaponWear] 0.12.0: weapons wear down with the blows they give, get nicked, then snap
 		bool  weaponWear = true;
@@ -124,6 +171,13 @@ namespace PAD
 		float weaponBrokenDamage = 0.35f; // what a snapped weapon still does
 		int   weaponMaterialWorn = 1;
 		int   weaponMaterialBroken = 2;
+		bool  bowWear = true;             // 0.16.3: bows wear down with the arrows that hit
+		float bowPerHit = 0.5f;           // per arrow that hits (about 200 for a steel bow; Smithing and better woods last longer)
+		float bowPerShot = 0.3f;          // 0.17.1: the player's bow, per shot (instead of per hit; 0 = per hit as the others)
+		bool  bowString = true;           // a snapped bow's string is hidden
+		bool  snappedUnusable = true;     // 0.17.1: a snapped weapon (or bow) leaves the hand and cannot be used until a forge mends it
+		bool  staffWear = true;           // 0.17.5: staves wear with every spell they cast; at 100 the shaft snaps
+		float staffPerCast = 0.8f;        // ... per spell (about 125 for an iron-less staff; Enchanting lasts longer)
 		// [Feel] 0.14.0
 		bool  hangingParts = true;     // pauldrons and tassets hang askew before they fall
 		float hangFrom = 60.0f;        // their wear from which they do
@@ -190,7 +244,28 @@ namespace PAD
 				{ "General", "bShaderInject", T::kBool, &shaderInject, 0, 1, "Fine marks (Community Shaders)", "Read at start-up only. Ignored without Community Shaders." },
 
 				{ "Pieces", "bDestroyPieces", T::kBool, &destroyPieces, 0, 1, "Pieces can be destroyed", "At 100 a piece falls off and cannot be worn until repaired" },
+				{ "Pieces", "bPerCopy", T::kBool, &perCopy, 0, 1, "Each item has its own wear", "Two identical cuirasses or swords wear down apart. Off: they share it, as before" },
+				{ "Pieces", "bLootKeepsWear", T::kBool, &lootKeepsWear, 0, 1, "Loot stays damaged", "What you take from the dead is as worn as it was on them. Needs the setting above. Off: it is whole" },
+				{ "Pieces", "bPriceByWear", T::kBool, &priceByWear, 0, 1, "Worn things are worth less", "The value shown and the merchants' offers. Needs each item to have its own wear" },
+				{ "Pieces", "fPriceLoss", T::kFloat, &priceLoss, 0, 1, "Price lost, worn out", "Share, just before it is destroyed" },
+				{ "Pieces", "fPriceBroken", T::kFloat, &priceBroken, 0, 1, "Price lost, broken", "In ruins, destroyed, snapped" },
+				{ "Pieces", "fEnemyMult", T::kFloat, &enemyMult, 0, 10, "Enemies' armour: wear", "x. Enemies take a few blows only before they die: more, so that it shows on them. Not for followers" },
+				{ "Pieces", "bCreatures", T::kBool, &creatures, 0, 1, "Automatons and the undead too", "Trial: creatures whose armour is part of their skin get dents and marks; nothing comes off them" },
 				{ "Pieces", "bDestroyBody", T::kBool, &destroyBody, 0, 1, "The cuirass can be destroyed too", "Off: the cuirass stops at 'damaged'" },
+				{ "Pieces", "bPairSides", T::kBool, &pairSides, 0, 1, "Gauntlets and boots: one side at a time", "At 100 only the more worn side comes off (with the hand or foot under it: the piece's own, or 'Show the hand / foot'); the pair goes once both sides are gone" },
+				{ "Pieces", "fPairSideLeft", T::kFloat, &pairSideLeft, 0, 99, "Pair: wear left with one side", "The pair's wear once a side is gone; at 100 again, the other side goes" },
+				{ "Pieces", "bHelmetHair", T::kBool, &helmetHair, 0, 1, "Split helmet: face and hair show", "Where a split helmet's half is gone, the face and the hair show again (the game's own, or its model loaded)" },
+				{ "Pieces", "bHairFit", T::kBool, &hairFit, 0, 1, "Split helmet: hair tucked under it", "The whole hair shows; what the rest of the helmet covers is tucked under the metal, and what would still come through is hidden. Off: the hair is left as it is" },
+				{ "Pieces", "bHairHold", T::kBool, &hairHold, 0, 1, "Split helmet: covered hair does not swing", "Hair with physics (SMP): what the metal covers follows the head, the rest moves freely" },
+				{ "Pieces", "fHairMargin", T::kFloat, &hairMargin, 0.1f, 2, "Split helmet: hair under the metal by", "In game units. More: if strands still come through" },
+				{ "Pieces", "bShieldSplit", T::kBool, &shieldSplit, 0, 1, "Shields split in two", "At 100 a shield splits along its length and both halves fall; it stays in your bag, unusable until a forge mends it. Off: it falls whole" },
+				{ "Pieces", "iWho", T::kInt, &who, 0, 2, "Who wears armour down", "0 = you only, 1 = you and your followers, 2 = everyone. Fewer people, more frames a second in big fights. Takes effect at once" },
+				{ "Pieces", "fHelmetSplitAt", T::kFloat, &helmetSplitAt, 50, 100, "Helmets split at", "From this wear, a half falls; at 100 the other half falls too and the helmet is taken off, kept in the bag until a forge mends it" },
+				{ "Pieces", "bHelmetSplit", T::kBool, &helmetSplit, 0, 1, "Helmets split in two", "In ruins, a helmet splits; the half on the struck side falls, the other stays on (under it, the head: the game hides the hair under a helmet)" },
+				{ "Pieces", "bRuin", T::kBool, &ruin, 0, 1, "Destroyed pieces stay on, in ruins", "The parts fall, big holes open all over, straps and rims stay; it protects almost nothing until a forge mends it. Off: it falls off as before. Shields still break and fall" },
+				{ "Pieces", "iRuinSites", T::kInt, &ruinSites, 2, 30, "Ruin: places torn open", "How many places of the piece get a big hole" },
+				{ "Pieces", "fRuinEnergy", T::kFloat, &ruinEnergy, 1, 20, "Ruin: strength of its blows", "More: bigger holes" },
+				{ "Pieces", "fRuinRatingLoss", T::kFloat, &ruinRatingLoss, 0, 1, "Ruin: armour lost", "Share of the piece's armour rating it no longer gives" },
 				{ "Pieces", "fBodyPerHit", T::kFloat, &perHit[kKindBody], 0, 50, "Cuirass: damage per blow", "100 = destroyed" },
 				{ "Pieces", "fHeadPerHit", T::kFloat, &perHit[kKindHead], 0, 50, "Helmet: damage per blow", "" },
 				{ "Pieces", "fHandsPerHit", T::kFloat, &perHit[kKindHands], 0, 50, "Gauntlets: damage per blow", "" },
@@ -227,24 +302,38 @@ namespace PAD
 				{ "Break", "bRemorphKeepOriginal", T::kBool, &remorphKeepOriginal, 0, 1, "Body morphs: keep our complete original", "When RaceMenu/OBody gives a cut piece a new shape: take its shape, keep our triangles and take our dents out (else the repair could not bring the part back)" },
 				{ "Break", "fCoverRadius", T::kFloat, &coverRadius, 1, 20, "Part: something under it within", "Advanced, game units. A part with nothing under it never comes off (the hand would vanish)" },
 				{ "Break", "fCoverMin", T::kFloat, &coverMin, 0, 1, "Part: share of it covered", "Advanced" },
+				{ "Break", "bOwnBodyMorphs", T::kBool, &ownBodyMorphs, 0, 1, "Real body follows OBody / RaceMenu", "The body shown in a hole or in place of a part has the wearer's own shape (RaceMenu or OBody sliders)" },
 				{ "Break", "bOwnBody", T::kBool, &ownBody, 0, 1, "Show the real body where the armour has none", "Sleeves, greaves and pauldrons with nothing under them can come off: the arm or leg of the wearer is added" },
 				{ "Break", "bUnderBody", T::kBool, &underBody, 0, 1, "Show the hand / foot under a broken gauntlet / boot", "Experimental: the actor's own hands or feet (its skin) are shown, so one side of a one-layer gauntlet or boot can break off" },
 				{ "Break", "bWeldedPlates", T::kBool, &weldedPlates, 0, 1, "Also break welded pauldrons", "Metal and leather: a pauldron that is one with the rest of the mesh is cut out, only where the skin is right under it" },
 
+				{ "Protection", "bLeaveToSimple", T::kBool, &leaveToSimple, 0, 1, "Leave the numbers to Simple Degradation", "When that mod is there and switched on: it lowers the tempering of your gear, so ours no longer lowers your armour rating and weapon damage little by little (ruins and snapped weapons still count). Off: both" },
 				{ "Protection", "fBareDamageMult", T::kFloat, &bareDamageMult, 1, 3, "Bare shoulder: damage taken", "x damage on a shoulder whose pauldron broke off. Stacks with locational damage mods" },
 				{ "Protection", "fWithLocationalDamage", T::kFloat, &withLocationalDamage, 0, 1, "With Locational Damage AE: our extra damage x", "Its head x2 / limbs x0.75 stack with ours. 1 = keep ours whole, 0 = leave the extra damage to it" },
 				{ "Protection", "fRatingLoss", T::kFloat, &ratingLoss, 0, 1, "Worn pieces lose armour rating", "The number shown in the inventory goes down with their wear: this share of it just before they are destroyed. Nothing is kept in the save. 0 = off" },
+				{ "Enchanted", "bFades", T::kBool, &enchantFades, 0, 1, "Enchantments fade with wear", "Trial, you and your followers: the bonus a worn piece gives goes down as it wears, and comes back when it is mended" },
+				{ "Enchanted", "fFade", T::kFloat, &enchantFade, 0, 1, "Enchantment: share lost", "Just before the piece is destroyed" },
 				{ "Enchanted", "bWard", T::kBool, &enchantWard, 0, 1, "Resistances protect the piece", "A piece enchanted against fire burns less, and so on (frost, lightning, poison for acid, magic for all)" },
 				{ "Enchanted", "fWardFloor", T::kFloat, &enchantFloor, 0, 1, "Resistance kept when worn out", "The more worn the piece, the less it protects itself; never under this share. What it gives you stays whole" },
 				{ "Enchanted", "fWardCap", T::kFloat, &enchantCap, 0, 1, "Stopped at most", "0.85 = 15 % of a spell always gets to the piece" },
 				{ "Enchanted", "fPersonal", T::kFloat, &enchantPersonal, 0, 1, "Your own resistance counts", "Race, potions, other pieces: this share of it" },
 				{ "Enchanted", "fSturdier", T::kFloat, &enchantSturdier, 0, 0.9f, "Enchanted pieces are sturdier", "This much less from every blow and spell" },
 				{ "Magic", "bSpells", T::kBool, &spells, 0, 1, "Spells damage armour", "Fire burns holes in cloth, fur and leather; acid eats everything, metal too; stone strikes as a mace; hot metal dents more easily, frozen metal and leather break sooner, for 8 seconds" },
-				{ "Magic", "fElementWear", T::kFloat, &elementWear, 0, 5, "Spells: wear", "x. A spell alone never destroys a piece" },
+				{ "Magic", "fElementWear", T::kFloat, &elementWear, 0, 5, "Spells: wear", "x" },
+				{ "Magic", "fElementMarks", T::kFloat, &elementMarks, 0, 5, "Spells: visible damage", "x. Melting, burns, cracks and holes, whatever the wear" },
+				{ "Magic", "bByMaterial", T::kBool, &elementByMaterial, 0, 1, "Each metal has its weakness", "Lightning runs through steel, silver and Dwarven metal, hardly through glass, bone or leather; glass and bone crack in the cold; ebony and Daedric metal stand fire; iron corrodes" },
+				{ "Magic", "bSpellsDestroy", T::kBool, &spellsDestroy, 0, 1, "Spells can finish a piece", "Off: a spell alone stops at 99" },
+				{ "Magic", "fFire", T::kFloat, &fireForce, 0, 5, "Fire", "x. Metal sags, runs and melts through; cloth and leather burn. Sun and holy spells count as a weaker fire" },
+				{ "Magic", "fFrost", T::kFloat, &frostForce, 0, 5, "Frost", "x. Hairline cracks in metal, bone and wood; blows go further there" },
+				{ "Magic", "fShock", T::kFloat, &shockForce, 0, 5, "Lightning", "x. Melted pits; on a metal that carries it, it strikes other places of the armour too" },
+				{ "Magic", "fCorrosion", T::kFloat, &corrosionForce, 0, 5, "Acid, poison and decay", "x. Acid and poison eat everything; shadow and decay rot leather and cloth" },
+				{ "Magic", "fOther", T::kFloat, &otherForce, 0, 5, "Arcane, wind, water, stone", "x. They strike as blows; water also rusts" },
 				{ "Magic", "fHotColdMult", T::kFloat, &hotColdMult, 1, 3, "Hot or frozen armour: blows", "x the force of blows" },
+				{ "Magic", "bGrime", T::kBool, &blowGrime, 0, 1, "Grime where blows fall", "Trial: metal and leather darken a little where they are struck (the same added colours as the scorch marks)" },
 				{ "Magic", "bScorchMarks", T::kBool, &scorchMarks, 0, 1, "Scorch marks", "Trial: blackened cloth, browned metal, marks of lightning. Colours are added to the models" },
 				{ "Protection", "fWornProtectionLoss", T::kFloat, &wornProtectionLoss, 0, 1, "Worn-down piece: extra damage", "Only if the armour rating above is off or not followed by the game. Blows on a piece do up to this much more as it wears down (0.2 = +20% just before it breaks). 0 = off" },
 
+				{ "Repair", "bByImprove", T::kBool, &repairByImprove, 0, 1, "Mend with Improve", "At the armour table or the grindstone, Improve on a worn-down piece mends it (the armour's own material); once whole, Improve improves it. What the menu does not list (followers' pieces, enchanted ones without Arcane Blacksmith, pieces with no improving recipe) is mended as soon as you sit down. Off: everything is mended as soon as you sit at the bench" },
 				{ "Repair", "bAtArmorTable", T::kBool, &repairAtArmorTable, 0, 1, "Repair at the armour table", "Pays with the armour's own material" },
 				{ "Repair", "bAtForge", T::kBool, &repairAtForge, 0, 1, "Repair at the forge", "" },
 				{ "Repair", "iMaterialPerBroken", T::kInt, &materialPerBroken, 0, 10, "Broken pauldron costs", "units of material" },
@@ -252,30 +341,53 @@ namespace PAD
 				{ "Repair", "iMaterialPerDestroyed", T::kInt, &materialPerDestroyed, 0, 10, "Destroyed piece costs", "" },
 				{ "Repair", "iMaterialPerDamagedPiece", T::kInt, &materialPerDamagedPiece, 0, 10, "Damaged piece costs", "" },
 				{ "Repair", "bFollowers", T::kBool, &repairFollowers, 0, 1, "Repair followers' pieces too", "Followers near the bench; you pay. A destroyed piece is put back on" },
+				{ "Repair", "bSalvage", T::kBool, &salvage, 0, 1, "Pick up broken pieces", "Look toward a piece lying on the ground, nothing else under the crosshair, and press Activate: enough of them give a unit of its material" },
+				{ "Repair", "iSalvagePieces", T::kInt, &salvagePieces, 1, 20, "Pieces for one unit", "" },
+				{ "Repair", "bRestMend", T::kBool, &restMend, 0, 1, "Followers mend at rest", "When you wake up, followers nearby patch up their worn pieces a little, with a unit of the material from their own pack (parts that came off still need a forge)" },
+				{ "Repair", "fRestMend", T::kFloat, &restMendAmount, 0, 100, "Rest: wear mended", "Per piece and per sleep" },
 				{ "Repair", "fFollowerRange", T::kFloat, &repairFollowerRange, 200, 5000, "Followers within", "Game units from you" },
 
 				{ "Wear", "fPowerAttackMult", T::kFloat, &powerMult, 1, 5, "Power attacks do", "x damage to armour" },
 				{ "Wear", "fBlockedMult", T::kFloat, &blockedMult, 0, 1, "Blocked blows do", "x damage to armour" },
+				{ "Wear", "bRust", T::kBool, &rust, 0, 1, "Iron and steel rust", "Worn metal pieces, in the rain and in water; a repair takes it off. Seen with Community Shaders only. Never ebony, Dwarven, glass, Daedric..." },
+				{ "Wear", "fRustRate", T::kFloat, &rustRate, 0, 10, "Rust: speed", "x. 1 = about 40 minutes of rain, or 10 in water, for a badly worn piece" },
 				{ "Wear", "fWearPerHit", T::kFloat, &wearPerHit, 0, 0.5f, "Fine marks: wear per blow", "Community Shaders only" },
 
 				{ "Local", "bEnabled", T::kBool, &localDamage, 0, 1, "Damage where the blow lands", "Only the place struck suffers: metal is dented, split, then a piece comes off; cloth and leather are cut and torn. Off: the dents and tears of 0.9" },
-				{ "Local", "fDepth", T::kFloat, &localDepth, 0, 4, "Dents: depth", "Game units, metal" },
+				{ "Local", "fDepth", T::kFloat, &localDepth, 0, 8, "Dents: depth", "Game units, metal" },
+				{ "Local", "fBulge", T::kFloat, &localBulge, 0, 4, "Dents: hollow around", "x the wide shallow hollow around each blow on metal" },
+				{ "Local", "fSpreadBlows", T::kFloat, &spreadBlows, 0, 1, "Blows: spread over the body", "Share of the melee blows given to the hands and feet that land elsewhere on the armour, on the side they came from (0 = none)" },
+				{ "Local", "fLeastSeen", T::kFloat, &leastSeen, 0, 2, "Blows: the least that shows", "1 = a plain blow in full. Skill, level and rating slow the wear down, they no longer hide the dents and slashes" },
+				{ "Local", "iExtraDents", T::kInt, &extraDents, 0, 4, "Dents: small ones beside", "Beside each plain blow on metal" },
 				{ "Local", "fToughness", T::kFloat, &localToughness, 0.2f, 5, "Blows before a piece comes off", "x; 1 = about 5 plain blows on the same place of a metal plate, 3 on cloth" },
 				{ "Local", "fPieceSize", T::kFloat, &localChunk, 0.3f, 2, "Size of what comes off", "x" },
 				{ "Local", "fWholeMult", T::kFloat, &localWholeMult, 0, 1, "Whole piece: wear", "x; the piece as a whole wears down slower, since it breaks place by place" },
 				{ "Local", "fPartMult", T::kFloat, &localZoneMult, 0, 1, "Whole parts (pauldrons...): wear", "x" },
 				{ "Local", "fMaxGone", T::kFloat, &localMaxGone, 0.05f, 1, "Destroyed when this share is gone", "Of the piece's surface" },
 				{ "Local", "iMaxBlows", T::kInt, &localMaxBlows, 8, 128, "Blows remembered per piece", "Beyond, the two nearest become one" },
-				{ "Local", "iTestWeapon", T::kInt, &testWeapon, 0, 8, "Test key strikes with", "0 = six blows of each in turn, 1 = mace, 2 = blade, 3 = arrow, 4 = fire, 5 = frost, 6 = lightning, 7 = acid, 8 = stone" },
+				{ "Local", "bFlaps", T::kBool, &localFlaps, 0, 1, "Flaps that hang", "Cloth, leather and fur: one or two tongues stay, hanging from the lower edge of a big hole; the rest falls" },
+				{ "Local", "iTestWeapon", T::kInt, &testWeapon, 0, 14, "Test key strikes with", "0 = six blows of each in turn, 1 = mace, 2 = blade, 3 = arrow, 4 = fire, 5 = frost, 6 = lightning, 7 = acid, 8 = stone, 9 = poison, 10 = shadow, 11 = arcane, 12 = wind, 13 = water, 14 = sun" },
 				{ "WeaponWear", "bWeapons", T::kBool, &weaponWear, 0, 1, "Weapons wear down", "Melee weapons: nicks on the edge, by what they strike. Never artifacts, unique, quest or bound weapons" },
 				{ "WeaponWear", "bSnap", T::kBool, &weaponBreak, 0, 1, "Weapons can snap", "At 100: the far end falls, the rest stays in hand, weaker, until a forge mends it. The item is never lost" },
-				{ "WeaponWear", "bEnemyWeapons", T::kBool, &weaponEnemies, 0, 1, "Enemies' weapons too", "Looted, they are whole" },
+				{ "WeaponWear", "bEnemyWeapons", T::kBool, &weaponEnemies, 0, 1, "Enemies' weapons too", "Looted, they stay as worn as they were (see Loot stays damaged)" },
 				{ "WeaponWear", "fWeaponPerHit", T::kFloat, &weaponPerHit, 0, 5, "Wear per blow given", "x1.5 on plate, x1.8 on a shield or a weapon, x0.5 on leather, x0.2 or less on cloth and skin. Better metals and Smithing last longer" },
 				{ "WeaponWear", "fEnemyMult", T::kFloat, &weaponEnemyMult, 0, 10, "Enemies' weapons: wear", "x" },
 				{ "WeaponWear", "fWornLoss", T::kFloat, &weaponWornLoss, 0, 0.9f, "Worn weapon: damage lost", "Just before it snaps. Not applied with Simple Degradation, which already does it" },
 				{ "WeaponWear", "fSnappedDamage", T::kFloat, &weaponBrokenDamage, 0.05f, 1, "Snapped weapon: damage left", "x. Needs Core Impact Framework" },
 				{ "WeaponWear", "iMaterialWorn", T::kInt, &weaponMaterialWorn, 0, 10, "Worn weapon costs", "units of material, at the grindstone or the forge; free under 50" },
 				{ "WeaponWear", "iMaterialSnapped", T::kInt, &weaponMaterialBroken, 0, 10, "Snapped weapon costs", "units of material, at the forge" },
+				{ "WeaponWear", "bSnappedUnusable", T::kBool, &snappedUnusable, 0, 1, "Snapped weapons cannot be used", "Yours only: NPCs go on with what is left, weaker. As Wuuthrad's fragments: the snapped weapon or bow leaves the hand and cannot be taken up until a forge mends it (the same item: enchantment and tempering kept). Off: it goes on striking, weaker" },
+				{ "WeaponWear", "bStaves", T::kBool, &staffWear, 0, 1, "Staves wear down", "With every spell they cast; at 100 the shaft snaps and the staff cannot be used until a forge mends it. Never Daedric artifacts" },
+				{ "WeaponWear", "fStaffPerCast", T::kFloat, &staffPerCast, 0, 5, "Staff: wear per spell", "About 125 spells; Enchanting makes it last up to 40 % longer" },
+				{ "WeaponWear", "bLook", T::kBool, &weaponLook, 0, 1, "Wear shows on the weapon", "Community Shaders: from 20 of wear, scuffs on the bare metal; past 30, a duller finish that flakes off in places" },
+				{ "WeaponWear", "bBlood", T::kBool, &weaponBlood, 0, 1, "Blood stays on the weapon", "Community Shaders: what struck flesh keeps dark stains of dried blood until the grindstone or the forge cleans it (free)" },
+				{ "WeaponWear", "bSpells", T::kBool, &weaponSpells, 0, 1, "Spells stopped with a weapon", "Guard raised towards the caster, no shield: fire bends and blackens the weapon, acid and poison eat it, lightning burns notches in it, frost makes it brittle for 8 seconds. By its metal" },
+				{ "WeaponWear", "fSpellWear", T::kFloat, &weaponSpellWear, 0, 5, "Spells stopped: wear", "x" },
+				{ "WeaponWear", "fBrittle", T::kFloat, &weaponBrittle, 1, 6, "Frozen weapon: wear of blows", "x. Given or stopped, for 8 seconds" },
+				{ "WeaponWear", "bBows", T::kBool, &bowWear, 0, 1, "Bows wear down", "With every arrow that hits. At 100 the string snaps: the bow does little damage until a forge mends it" },
+				{ "WeaponWear", "fBowPerHit", T::kFloat, &bowPerHit, 0, 5, "Bow: wear per arrow that hits", "Better woods and Smithing last longer; enemies x the enemies' multiplier" },
+				{ "WeaponWear", "fBowPerShot", T::kFloat, &bowPerShot, 0, 5, "Your bow: wear per shot", "Every arrow or bolt you let go, hit or miss (about 330 shots for a steel bow). 0 = per arrow that hits, as for the others" },
+				{ "WeaponWear", "bBowString", T::kBool, &bowString, 0, 1, "Snapped bow: no string", "The string is no longer drawn. Untick it if the game crashes with a snapped bow" },
 				{ "Feel", "bHangingParts", T::kBool, &hangingParts, 0, 1, "Pauldrons hang before they fall", "A strap gives first: the pauldron or tasset hangs askew. Only parts that are separate in the model" },
 				{ "Feel", "fHangFrom", T::kFloat, &hangFrom, 10, 99, "They hang from wear", "The part falls at 100" },
 				{ "Feel", "bMaterialSounds", T::kBool, &materialSounds, 0, 1, "Sounds by material", "What breaks off and lands: metal, wood, leather, cloth. The sound of the blow itself is left to the game and your other mods" },

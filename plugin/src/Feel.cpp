@@ -18,7 +18,7 @@ namespace PAD::Feel
 			const char* bits;           // the effect of the game's own impacts
 			float       scale;
 		};
-		// Material::Kind: metal, leather, cloth, fur, mail, wood
+		// Material::Kind: metal, leather, cloth, fur, mail, wood, bone
 		constexpr Row kRows[]{
 			{ 0x03F2D3, 0x05CEF5, "Effects\\ImpactEffects\\FXMetalSparkImpactBlunt.nif", 0.8f },  // PHYArmorHeavyH, PHYGenericMetalMediumH
 			{ 0x03F2D9, 0x03F2DC, "Effects\\ImpactEffects\\FootImpactDust01.nif", 0.4f },         // PHYArmorLightH, PHYArmorLightL
@@ -26,6 +26,7 @@ namespace PAD::Feel
 			{ 0x0624AA, 0x0624AB, "Effects\\ImpactEffects\\FootImpactDust01.nif", 0.4f },
 			{ 0x03CE5A, 0x03CEC2, "Effects\\ImpactEffects\\FXMetalSparkImpact01.nif", 0.7f },     // PHYGenericMetalLightH, PHYGenericMetalLightL
 			{ 0x03F3E5, 0x03F3EA, "Effects\\ImpactEffects\\ImpactArrowWood.nif", 1.0f },          // PHYGenericWoodMediumH, PHYGenericWoodMediumL
+			{ 0x0F75AB, 0x0F75AA, "Effects\\ImpactEffects\\FootImpactDust01.nif", 0.6f },         // PHYBonesH, PHYBonesL
 		};
 		const Row* RowOf(int a_kind) { return a_kind >= 0 && a_kind < static_cast<int>(std::size(kRows)) ? &kRows[a_kind] : nullptr; }
 	}

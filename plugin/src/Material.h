@@ -25,9 +25,9 @@ namespace PAD::Material
 {
 	enum Kind : std::uint8_t
 	{
-		kMetal, kLeather, kCloth, kFur, kMail, kWood, kKinds
+		kMetal, kLeather, kCloth, kFur, kMail, kWood, kBone, kKinds  // kBone: 0.18.1 (bone, bonemold, chitin, dragon bone and scales)
 	};
-	inline constexpr const char* kNames[kKinds]{ "metal", "leather", "cloth", "fur", "mail", "wood" };
+	inline constexpr const char* kNames[kKinds]{ "metal", "leather", "cloth", "fur", "mail", "wood", "bone" };
 
 	using Scores = std::array<float, kKinds>;
 
@@ -204,6 +204,18 @@ namespace PAD::Material
 		return out;
 	}
 
+	// 0.18.1 (his question: "for armours made of bone, did you plan breaks and cracks?"): the pieces whose hard parts are bone,
+	// horn, scales or shell, by their words only: bone has no look of its own in a texture. Not "dragon" alone: the dragon
+	// priests' and many other armours are metal and cloth
+	inline bool IsBone(std::string_view a_piece, std::string_view a_shape, std::string_view a_texture)
+	{
+		for (auto w : { "dragonbone", "dragonplate", "dragonscale", "dragon bone", "dragon scale", "dragon plate", "bonemold", "bone mold", "chitin", "skull", "antler", "ivory", "carapace",
+				 "bones", "bone armor", "bone helm", "bone cuirass", "bone shield", "bone gaunt", "bone boot", "netch skull", "falmer" })
+			if (a_piece.find(w) != std::string_view::npos || a_shape.find(w) != std::string_view::npos || a_texture.find(w) != std::string_view::npos)
+				return true;
+		return false;
+	}
+
 	// bone, scales and chitin are hard: they dent, crack and chip as metal does, without reflecting
 	inline bool IsHard(std::string_view a_piece, std::string_view a_shape)
 	{
@@ -311,7 +323,7 @@ namespace PAD::Material
 	// what the piece itself says: a_piece = its words in lower case ("heavy", "light", "cloth", its material keywords)
 	inline Scores Prior(std::string_view a_piece, std::string_view a_shape, std::string_view a_texture)
 	{
-		Scores s{ 0.0f, 0.0f, 0.0f, -0.4f, -3.0f, -3.0f };  // mail and wood only when something names them
+		Scores s{ 0.0f, 0.0f, 0.0f, -0.4f, -3.0f, -3.0f, -99.0f };  // bone: never by its looks (Source::Ready); mail and wood only when something names them
 		if (a_piece.find("heavy") != std::string_view::npos)
 			s[kMetal] += 0.9f;
 		if (a_piece.find("light") != std::string_view::npos)

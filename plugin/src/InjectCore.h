@@ -113,7 +113,7 @@ namespace PAD::Inject
 			"\n#\tinclude \"PAD/Wear.hlsli\"  // Procedural Armor Destruction\n";
 
 		inline const std::string kApply =
-			"#\tif !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP)\n"
+			"#\tif !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP) && !defined(FACEGEN) && !defined(FACEGEN_RGB_TINT) && !defined(HAIR) && !defined(EYE) && !defined(TREE_ANIM)\n"
 			"\t[branch] if (PADWear[0].x > 0.0)  // Procedural Armor Destruction: wear marks on worn armour\n"
 			"\t{\n"
 			"\t\tPAD_Apply(input.ModelPosition.xyz, uv, baseColor, normalColor);\n"

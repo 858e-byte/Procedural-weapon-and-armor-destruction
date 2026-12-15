@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - reading the co-save record 'PADS' (versions 1 to 4), with no game code: the plugin
+// Procedural Armor Destruction - reading the co-save record 'PADS' (versions 1 to 7), with no game code: the plugin
 // (Wear.cpp Load) and the desk test tools\save_test compile the same reader.
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -56,6 +56,8 @@ namespace PAD::SaveFormat
 	{
 		SavedV3           fields{};
 		bool              resolved = false;  // both forms found in this game
+		float             rust = 0.0f;       // v6 (0.18.0), after the lists
+		std::uint32_t     copyBase = 0, copyNumber = 0;  // v7 (0.20.0): the copy's number in the game (CopyBook.h); 0: none
 		std::vector<Mark> lists[4];          // dents, tears, chips; v5: every blow (strength = energy, radius = weapon kind + 1)
 	};
 
@@ -86,7 +88,7 @@ namespace PAD::SaveFormat
 	Result ReadRecord(R& a_r, std::uint32_t a_version)
 	{
 		Result res;
-		if (a_version < 1 || a_version > 5) {
+		if (a_version < 1 || a_version > 7) {
 			res.reason = "unknown version";
 			return res;
 		}
@@ -168,6 +170,21 @@ namespace PAD::SaveFormat
 				res.reason = "mark list cut short";
 				break;
 			}
+			if (a_version >= 6 && !get(e.rust)) {
+				res.truncated = true;
+				res.reason = "entry cut short";
+				break;
+			}
+			e.rust = Finite(e.rust, 0.0f, 1.0f, res.clamped);
+			if (a_version >= 7 && (!get(e.copyBase) || !get(e.copyNumber))) {
+				res.truncated = true;
+				res.reason = "entry cut short";
+				break;
+			}
+			if (std::uint32_t base = 0; e.copyNumber == 0 || e.copyNumber > 0xFFFF || !a_r.Resolve(e.copyBase, base))
+				e.copyBase = e.copyNumber = 0;
+			else
+				e.copyBase = base;
 			// bounds
 			f.wear = Finite(f.wear, 0.0f, 1.0f, res.clamped);
 			f.material = Finite(f.material, 0.0f, 2.0f, res.clamped);
@@ -175,12 +192,12 @@ namespace PAD::SaveFormat
 			f.damage = Finite(f.damage, 0.0f, 100.0f, res.clamped);
 			for (auto& z : f.zoneDamage)
 				z = Finite(z, 0.0f, 100.0f, res.clamped);
-			if ((f.broken & ~0xFFu) || (f.solid & ~0xFFu)) {
+			if ((f.broken & ~0x3FFu) || (f.solid & ~0xFFu)) {  // 0.17.0: bits 8 and 9 of broken = a split helmet's half
 				++res.clamped;
-				f.broken &= 0xFFu;
+				f.broken &= 0x3FFu;
 				f.solid &= 0xFFu;
 			}
-			f.destroyed = f.destroyed ? 1u : 0u;
+			f.destroyed = f.destroyed == 2u ? 2u : f.destroyed ? 1u : 0u;  // 0.17.0: 2 = in ruins (still worn)
 			std::uint32_t actor = 0, armor = 0;
 			e.resolved = a_r.Resolve(f.actor, actor) && a_r.Resolve(f.armor, armor);
 			if (!e.resolved) {

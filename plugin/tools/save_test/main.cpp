@@ -121,7 +121,7 @@ int main()
 		bool   ok = res.entries.size() == 1 && res.clamped >= 5;
 		if (ok) {
 			auto& f = res.entries[0].fields;
-			ok = f.damage == 0.0f && f.wear == 1.0f && f.broken == 0xFFu && f.zoneDamage[3] == 0.0f && res.entries[0].lists[0][1].f[6] == 4.0f;
+			ok = f.damage == 0.0f && f.wear == 1.0f && f.broken == 0x3FFu /* 0.17.0: bits 8-9 = a split helmet */ && f.zoneDamage[3] == 0.0f && res.entries[0].lists[0][1].f[6] == 4.0f;
 		}
 		Check("v4 with NaN / out-of-range values: brought within bounds", ok, "clamped " + std::to_string(res.clamped));
 	}
@@ -138,6 +138,19 @@ int main()
 		auto   b = ReadRecord(r2, 2);
 		Check("v1 (0.3) and v2 (0.4) saves read", a.entries.size() == 1 && a.entries[0].fields.zoneDamage[0] == 60.0f && b.entries.size() == 1 &&
 		                                               b.entries[0].fields.destroyed == 1 && b.entries[0].fields.damage == 100.0f);
+	}
+	{  // 0.17.0: a piece in ruins is saved as destroyed = 2 (still worn); anything else not 0 stays "destroyed"
+		Bytes w;
+		w.Put(std::uint32_t{ 2 });
+		for (std::uint32_t k = 0; k < 2; ++k) {
+			w.Put(SavedV3{ 0x14u + k, 0x5000, 0.2f, 0.0f, 2.0f, {}, 0xFFu, 0u, 100.0f, k == 0 ? 2u : 7u });
+			for (int l = 0; l < 4; ++l)
+				w.Put(std::uint32_t{ 0 });
+		}
+		Reader r{ w.b };
+		auto   res = ReadRecord(r, 5);
+		Check("0.17.0 in ruins (destroyed = 2) read back; another value = destroyed", res.entries.size() == 2 && res.entries[0].fields.destroyed == 2u &&
+		                                                                          res.entries[1].fields.destroyed == 1u && r.at == w.b.size());
 	}
 	{  // v3 (0.6: dents only)
 		Bytes w;
@@ -166,6 +179,44 @@ int main()
 		for (auto& e : res.entries)
 			ok = ok && e.lists[3].size() == 2 && e.lists[0].empty() && e.lists[3][0].f[6] == 12.5f && e.lists[3][0].f[7] == 3.0f && e.lists[3][1].f[6] == 100.0f;
 		Check("v5 (0.10) save: the blows read back, their force bounded", ok);
+	}
+	{  // v6 (0.18.0): + the rust, after the lists
+		Bytes w;
+		w.Put(std::uint32_t{ 3 });
+		for (std::uint32_t k = 0; k < 3; ++k) {
+			w.Put(SavedV3{ 0x14u + k, 0x6000, 0.2f, 0.0f, 2.0f, {}, 0u, 0u, 30.0f, 0u });
+			for (int l = 0; l < 3; ++l)
+				w.Put(std::uint32_t{ 0 });
+			w.Put(std::uint32_t{ 1 });
+			w.PutMark("NPC Spine2 [Spn2]", 2.0f, 3.0f);
+			w.Put(k == 1 ? 9.0f : 0.25f);
+		}
+		Reader r{ w.b };
+		r.gone.insert(0x14u);  // the first one's owner is gone: the others still read from the right place
+		auto res = ReadRecord(r, 6);
+		Check("v6 (0.18) save: rust read back, bounded, the others intact", res.entries.size() == 2 && r.at == w.b.size() && res.entries[0].rust == 1.0f &&
+		                                                                     res.entries[1].rust == 0.25f && res.entries[1].lists[3].size() == 1 && res.clamped == 1);
+		w.b.resize(w.b.size() - 2);
+		Reader r2{ w.b };
+		auto   cut = ReadRecord(r2, 6);
+		Check("v6 cut in the last rust: the whole pieces kept", cut.truncated && cut.entries.size() == 2);
+	}
+	{  // v7 (0.20.0): + the copy's number, whose owner may have moved in the load order
+		Bytes w;
+		w.Put(std::uint32_t{ 3 });
+		for (std::uint32_t k = 0; k < 3; ++k) {
+			w.Put(SavedV3{ 0x14u, 0x7000 + k, 0.2f, 0.0f, 2.0f, {}, 0u, 0u, 30.0f, 0u });
+			for (int l = 0; l < 4; ++l)
+				w.Put(std::uint32_t{ 0 });
+			w.Put(0.5f);
+			w.Put(std::uint32_t{ 0x99u + k });
+			w.Put(k == 2 ? std::uint32_t{ 70000 } : std::uint32_t{ 12 + k });
+		}
+		Reader r{ w.b };
+		r.gone.insert(0x9Au);  // the second copy's number came from someone who is gone: the state stays, without a number
+		auto res = ReadRecord(r, 7);
+		Check("v7 (0.20) save: the copies' numbers", res.entries.size() == 3 && r.at == w.b.size() && res.entries[0].copyBase == (0x99u ^ 0x01000000u) && res.entries[0].copyNumber == 12 &&
+		                                                 res.entries[1].copyNumber == 0 && res.entries[2].copyNumber == 0 && res.entries[2].rust == 0.5f);
 	}
 	{  // unknown version, empty, absurd count
 		Bytes  w;

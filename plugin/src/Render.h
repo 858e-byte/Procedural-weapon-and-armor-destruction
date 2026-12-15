@@ -4,9 +4,9 @@
 
 namespace PAD::Render
 {
-	inline constexpr std::uint32_t kSlot = 121;
-	inline constexpr std::uint32_t kMaxHits = 8;
-	inline constexpr std::uint32_t kFloat4s = 2 + 2 * kMaxHits;
+	inline constexpr std::uint32_t kSlot = 121, kNoiseSlot = 120;  // Procedural Combat Scars has 122 to 124
+	inline constexpr std::uint32_t kMaxHits = 32;  // 8 up to the 0.20.1, 16 up to the 0.23.0
+	inline constexpr std::uint32_t kFloat4s = 3 + 3 * kMaxHits;  // layout: shaders\PAD\Wear.hlsli
 
 	using WearData = std::array<float, 4 * kFloat4s>;
 

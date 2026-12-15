@@ -518,6 +518,7 @@ def under_share(rays, mine, far, low=None):
 
 
 _body_rays = {}
+_body_skins = {}  # 0.16.3: the naked body as the skin, for welded plates on an armour with none
 
 
 def body_rays(body):
@@ -536,12 +537,14 @@ class Piece:
         self.rays = Rays(shapes) if shapes else None
         self.skin = Skin([s for s, k in zip(shapes, self.is_skin) if k])
 
-    def body(self, z, body):
+    def body(self, z, body, sel=None):
         """0.9.4: a separate part kept by the checks, taken off all the same with the actor's own body shown in its place:
         ([triangles per shape], triangles of `body` to show, how), or ([], set(), why not). body: the naked body's shape.
-        Shown: the skin right under the part, and three more rings of it where the armour that stays hides them."""
+        Shown: the skin right under the part, and three more rings of it where the armour that stays hides them.
+        0.16.3: sel, the part when it is not a separate one (a welded plate)."""
         np = self.rays.np
-        sel = [p.get(z, set()) for p in self.parts]
+        if sel is None:
+            sel = [p.get(z, set()) for p in self.parts]
         if not any(sel):
             return [], set(), 'no separate part'
         mine = ~self.rays.all
@@ -661,6 +664,25 @@ class Piece:
             if show:
                 return got, show, 'own body'
         return none, set(), 'separate kept: the limb would be gone'
+
+    def plate_on_body(self, z, body):
+        """0.16.3: a pauldron welded to an armour that has no skin of its own. The naked body is the skin: a true plate stands
+        above it (PLATE_LOW to PLATE_HIGH, PLATE_MEDIAN on the median), a sleeve tight on the body does not (0.1 to 1). The
+        plate comes off with the body shown in its place, or stays.
+        STUDY ONLY, not in the plugin (Rule.h) nor called by decide(): measured on 10/12, a plate and a tight sleeve are not told
+        apart below 1 unit (elven 0.61, Obsidian sleeves 0.64, tight suit 0.18), and above PLATE_MEDIAN the body check refused
+        the cases seen (chitin). work/welded3, DOCUMENTATION.md section 33."""
+        none = [set() for _ in self.shapes]
+        if id(body) not in _body_skins:
+            _body_skins[id(body)] = (Skin([body]), body)
+        skin = _body_skins[id(body)][0]
+        sel = [set() if k else plates(s, (z,), skin).get(z, set()) for s, k in zip(self.shapes, self.is_skin)]
+        if not any(sel):
+            return none, set(), 'none'
+        got, show, how = self.body(z, body, sel)
+        if show:
+            return got, show, 'plate on own body'
+        return none, set(), 'plate kept: ' + how
 
     def zone(self, z, welded=True):
         """([set of triangles per shape], what was decided) when zone z alone breaks"""

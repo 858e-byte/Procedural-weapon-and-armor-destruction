@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <unordered_set>
+
 namespace PAD
 {
 	// the piece of the actor's own body shown where a part came off (0.9.4): hung under the armour's 3D, never part of it
@@ -26,6 +28,106 @@ namespace PAD
 					return RE::BSVisit::BSVisitControl::kContinue;
 				});
 			});
+		}
+	}
+
+	// 0.23.0 (his captures of the 0.22.0: a lent forearm or hand hanging beside the real one): the actor's own bones by name. The game's search by name goes
+	// through all its 3D, and worn models bring still copies of the bones they use: it could give one of those. Worn models and ours are left out
+	class Bones
+	{
+	public:
+		Bones(RE::Actor* a_actor, RE::NiAVObject* a_root, bool a_first = false)
+		{
+			if (!a_actor || !a_root)
+				return;
+			if (const auto& biped = a_actor->GetBiped(a_first))
+				for (auto& o : biped->objects)
+					if (o.partClone)
+						_worn.insert(o.partClone.get());
+			Walk(a_root, 0);
+		}
+		RE::NiAVObject* operator[](const RE::BSFixedString& a_name) const
+		{
+			auto it = _by.find(a_name.c_str());
+			return it == _by.end() ? nullptr : it->second;
+		}
+
+	private:
+		std::unordered_set<const RE::NiAVObject*>              _worn;
+		std::unordered_map<std::string_view, RE::NiAVObject*> _by;
+
+		void Walk(RE::NiAVObject* a_o, int a_depth)
+		{
+			const std::string_view name = a_o->name.c_str() ? a_o->name.c_str() : "";
+			if (a_depth > 60 || _worn.contains(a_o) || name.starts_with("PAD "))
+				return;
+			if (!name.empty())
+				_by.try_emplace(name, a_o);
+			if (auto* n = a_o->AsNode())
+				for (auto& c : n->GetChildren())
+					if (c)
+						Walk(c.get(), a_depth + 1);
+		}
+	};
+
+	// 0.25.0 (his log: "Bandit Chief has no bone 'VaginaB1' - the part stays on"; a woman's body of 3BA has bones that not every skeleton has): what hangs on
+	// a bone that is missing follows the nearest one that is there, at its place of rest. Null: none is there at all
+	inline RE::NiAVObject* RestBone(const Bones& a_bones, RE::NiSkinInstance* a_skin, std::uint32_t a_which)
+	{
+		auto* lost = a_skin->bones[a_which];
+		auto* data = a_skin->skinData->GetBoneData();
+		if (!lost)
+			return nullptr;
+		const RE::NiPoint3 at = data[a_which].skinToBone.Invert().translate;
+		RE::NiAVObject*    best = nullptr;
+		std::uint32_t      of = 0;
+		float              d = 1e9f;
+		for (std::uint32_t i = 0; i < a_skin->skinData->GetBoneCount(); ++i) {
+			const std::string_view n = a_skin->bones[i] && a_skin->bones[i]->name.c_str() ? a_skin->bones[i]->name.c_str() : "";
+			if (!n.starts_with("NPC "))
+				continue;
+			auto* real = a_bones[a_skin->bones[i]->name];
+			if (const float x = data[i].skinToBone.Invert().translate.GetDistance(at); real && real->AsNode() && x < d)
+				d = x, best = real, of = i;
+		}
+		if (!best)
+			return nullptr;
+		const RE::BSFixedString name = std::string("PAD rest ") + lost->name.c_str();
+		auto*                   node = best->AsNode();
+		for (auto& c : node->GetChildren())
+			if (c && c->name == name)
+				return c.get();
+		auto* made = RE::NiNode::Create(0);
+		if (!made)
+			return nullptr;
+		made->name = name;
+		made->local = data[of].skinToBone * data[a_which].skinToBone.Invert();
+		node->AttachChild(made, true);
+		RE::NiUpdateData ud{};
+		made->Update(ud);
+		return made;
+	}
+
+	// 0.23.0: of a model bound to the actor's bones, only its shapes: its own bones would be found in the actor's place
+	inline void OnlyShapes(RE::NiNode* a_model)
+	{
+		std::vector<RE::NiPointer<RE::BSGeometry>> shapes;
+		RE::BSVisit::TraverseScenegraphGeometries(a_model, [&](RE::BSGeometry* g) {
+			shapes.emplace_back(g);
+			return RE::BSVisit::BSVisitControl::kContinue;
+		});
+		for (auto& g : shapes)
+			if (g->parent)
+				g->parent->DetachChild2(g.get());
+		std::vector<RE::NiPointer<RE::NiAVObject>> rest;
+		for (auto& c : a_model->GetChildren())
+			if (c)
+				rest.push_back(c);
+		for (auto& c : rest)
+			a_model->DetachChild2(c.get());
+		for (auto& g : shapes) {
+			g->local = RE::NiTransform();  // skinned: where it hangs does not matter
+			a_model->AttachChild(g.get(), true);
 		}
 	}
 
@@ -58,7 +160,24 @@ namespace PAD
 		constexpr auto kOnly = static_cast<std::uint32_t>(S::kHair) | static_cast<std::uint32_t>(S::kLongHair) | static_cast<std::uint32_t>(S::kAmulet) |
 		                       static_cast<std::uint32_t>(S::kRing) | static_cast<std::uint32_t>(S::kCirclet) | static_cast<std::uint32_t>(S::kEars);
 		const auto mask = static_cast<std::uint32_t>(a_armor->GetSlotMask().underlying());
-		return mask != 0 && (mask & ~kOnly) == 0;
+		if (mask == 0 || (mask & ~kOnly) != 0)
+			return false;
+		// 0.21.0 (his test of the 0.20.1: "the iron or the dragon helmet could not be broken"): the game's open helmets sit on the hair's and
+		// the circlet's places only, as a wig does, and were taken for hair since the 0.7.9. A helmet, or a hood by its name, is not
+		if (!(mask & (static_cast<std::uint32_t>(S::kHair) | static_cast<std::uint32_t>(S::kCirclet))))
+			return true;
+		std::string n = a_armor->GetName() ? a_armor->GetName() : "";
+		std::ranges::transform(n, n.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		const auto says = [&](std::initializer_list<std::string_view> a_words) { return std::ranges::any_of(a_words, [&](auto w) { return n.find(w) != std::string::npos; }); };
+		if (says({ "wig", "hair", "ponytail", "circlet", "diadem", "tiara", "earring" }))
+			return true;
+		if (a_armor->HasKeywordString("ArmorHelmet"))
+			return false;
+		if (a_armor->HasKeywordString("ClothingCirclet") || a_armor->HasKeywordString("ArmorJewelry") || a_armor->HasKeywordString("VendorItemJewelry"))
+			return true;
+		if (!a_armor->IsClothing() && a_armor->armorRating > 0)
+			return false;
+		return !(a_armor->HasKeywordString("ClothingHead") && says({ "hood", "hat", "cap", "cowl", "coif", "helm", "mask" }));
 	}
 
 	// 0.15.4 (seen in his game, 10/12): an object worn for the body, not an armour - GT Softbody's invisible

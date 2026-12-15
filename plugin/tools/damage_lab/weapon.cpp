@@ -62,6 +62,8 @@ int main(int argc, char** argv)
 				a.broken = stage == 7;
 				a.seed = static_cast<std::uint32_t>(weapons * 977);
 				a.kind = KindOf(p.kind);
+				if (stage % 2)  // 0.21.0: with what spells left
+					a.heat = 6.0f * static_cast<float>(stage % 5), a.eaten = 4.0f * static_cast<float>(stage % 4), a.arc = 3.0f * static_cast<float>(stage % 3);
 				const auto t0 = std::chrono::steady_clock::now();
 				const auto r = Weapon::Make(m, {}, a);
 				ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
@@ -130,6 +132,18 @@ int main(int argc, char** argv)
 	a.broken = std::atoi(argv[4]) != 0;
 	a.seed = 4711;
 	a.kind = KindOf(p.kind);
+	for (int k = 5; k < argc; ++k)  // 0.20.1: --grip=x,y,z: where the hand is, for a file whose origin is elsewhere
+		if (std::string_view(argv[k]).starts_with("--grip="))
+			sscanf_s(argv[k] + 7, "%lf,%lf,%lf", &a.grip.x, &a.grip.y, &a.grip.z);
+	for (int k = 5; k < argc; ++k) {  // 0.21.0: what spells left
+		const std::string_view o = argv[k];
+		if (o.starts_with("--heat="))
+			a.heat = static_cast<float>(std::atof(argv[k] + 7));
+		if (o.starts_with("--eaten="))
+			a.eaten = static_cast<float>(std::atof(argv[k] + 8));
+		if (o.starts_with("--arc="))
+			a.arc = static_cast<float>(std::atof(argv[k] + 6));
+	}
 	const auto    r = Weapon::Make(m, {}, a);
 	std::ofstream out(argv[2], std::ios::binary);
 	auto          put = [&](const auto& v) { out.write(reinterpret_cast<const char*>(&v), sizeof(v)); };
@@ -155,7 +169,7 @@ int main(int argc, char** argv)
 			put(f);
 		}
 		auto T = q.tris;
-		if (argc > 5 && a.broken)  // "apart": the far end too, moved aside is not needed to see the break
+		if (argc > 5 && a.broken && std::string_view(argv[5]) == "apart")  // "apart": the far end too, moved aside is not needed to see the break
 			T.insert(T.end(), r.parts[i].falls.begin(), r.parts[i].falls.end());
 		put(static_cast<std::uint32_t>(T.size()));
 		out.write(reinterpret_cast<const char*>(T.data()), static_cast<std::streamsize>(T.size()) * 12);

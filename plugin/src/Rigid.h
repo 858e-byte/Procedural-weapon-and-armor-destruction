@@ -21,7 +21,12 @@ namespace PAD::Rigid
 	void Show(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Cut::Look& a_look);
 	// 0.12.0: a weapon in hand or sheathed, as worn as a_ask says (little wear, not broken: the original). a_snapped: it has just
 	// broken, its far end falls. False: its 3D is not there, or still being worked out (ask again)
-	bool ShowWeapon(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, Weapon::Ask a_ask, bool a_snapped);
+	bool ShowWeapon(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, Weapon::Ask a_ask, bool a_snapped, bool a_left = false);  // a_left (0.20.0): the one in the left hand
+	// 0.21.0: the 3D parts of a weapon as drawn now (both views for the player)
+	void EachShown(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, bool a_left, const std::function<void(RE::BSGeometry*)>& a_do);
+	// 0.17.4 (plan 2, point 23): a_armor (a rigid shield) splits in two along its length (src\Split.h); both halves fall, as it
+	// looks now (its marks kept). False: no rigid 3D to split (it falls whole as before). Main thread, before it is unequipped
+	bool DropHalves(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const RE::NiPoint3& a_push, const RE::NiPoint3& a_centre, int a_kind);
 	// called once when a piece has come off the third-person 3D (a sound, a message)
 	void OnFell(std::function<void(RE::FormID a_actor, RE::FormID a_armor, const RE::NiPoint3& a_at, int a_kind)> a_call);
 	void Housekeeping();

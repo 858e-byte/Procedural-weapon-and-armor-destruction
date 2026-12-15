@@ -6,6 +6,7 @@
 // with a button to write them back). The menu draws on the render thread: it only reads copies (Wear::PlayerView) and
 // hands actions to the main thread (SKSE tasks).
 #include <mutex>
+#include "Copies.h"
 #include "Cut.h"
 #include "Diagnostic.h"
 #include "Exclusions.h"
@@ -49,9 +50,59 @@ namespace PAD::Menu
 			UI::ProgressBar(std::clamp(a_value / 100.0f, 0.0f, 1.0f), UI::ImVec2{ -1.0f, 0.0f }, over.c_str());
 		}
 
+		// 0.17.2 (plan 2, point 33): the body seen from the front, each part coloured by the wear of what covers it: green new,
+		// yellow at 50, red at 100; dark grey with a red edge: come off; an outline only: nothing worn there
+		void Silhouette(const std::vector<Wear::PieceView>& a_view)
+		{
+			struct Box
+			{
+				float       x0, y0, x1, y1;
+				int         kind;  // PieceKind of the piece that covers it
+				int         zone;  // its part (Cut::Zone index), -1: the piece itself
+			};
+			// the player's left is on the right of the picture (seen from the front)
+			static constexpr Box kBoxes[]{
+				{ 64, 2, 96, 34, 1, -1 },                                                // head: helmet
+				{ 52, 38, 108, 112, 0, -1 },                                             // trunk: cuirass
+				{ 108, 38, 126, 56, 0, 0 }, { 34, 38, 52, 56, 0, 1 },                    // pauldrons (left, right)
+				{ 112, 58, 126, 92, 0, 2 }, { 34, 58, 48, 92, 0, 3 },                    // arm plates
+				{ 114, 94, 128, 128, 2, 2 }, { 32, 94, 46, 128, 2, 3 },                  // gauntlets, by side
+				{ 82, 114, 106, 162, 0, 4 }, { 54, 114, 78, 162, 0, 5 },                 // tassets, thighs
+				{ 84, 166, 104, 214, 3, 6 }, { 56, 166, 76, 214, 3, 7 },                 // boots, by side
+			};
+			auto  pos = UI::GetCursorScreenPos();
+			auto* dl = UI::GetWindowDrawList();
+			auto  colour = [](float a_v) {
+				const float t = std::clamp(a_v / 100.0f, 0.0f, 1.0f);
+				const int   r = static_cast<int>(t < 0.5f ? 90 + 330 * t : 245), g = static_cast<int>(t < 0.5f ? 200 : 200 - 300 * (t - 0.5f));
+				return IM_COL32(std::clamp(r, 0, 255), std::clamp(g, 0, 255), 70, 230);
+			};
+			for (auto& b : kBoxes) {
+				const Wear::PieceView* p = nullptr;
+				for (auto& v : a_view)
+					if (v.worn && v.kind == b.kind)
+						p = &v;
+				const UI::ImVec2 lo{ pos.x + b.x0, pos.y + b.y0 }, hi{ pos.x + b.x1, pos.y + b.y1 };
+				if (!p) {
+					UI::ImDrawListManager::AddRect(dl, lo, hi, IM_COL32(150, 150, 150, 160), 3.0f, 0, 1.0f);
+					continue;
+				}
+				const bool  gone = b.zone >= 0 && (p->broken & (1u << b.zone));
+				const float v = p->destroyed || p->ruined ? 100.0f : b.zone >= 0 ? (std::max)(p->zone[b.zone], p->damage * 0.5f) : p->damage;
+				UI::ImDrawListManager::AddRectFilled(dl, lo, hi, gone ? IM_COL32(45, 45, 48, 230) : colour(v), 3.0f, 0);
+				if (gone || p->ruined)
+					UI::ImDrawListManager::AddRect(dl, lo, hi, IM_COL32(240, 70, 60, 255), 3.0f, 0, 2.0f);
+			}
+			UI::Dummy(UI::ImVec2{ 160.0f, 220.0f });
+		}
+
 		void __stdcall RenderStatus()
 		{
 			const auto view = Wear::PlayerView();
+			Silhouette(view);
+			if (Copies::SimpleFound())  // 0.20.0
+				UI::TextDisabled("%s", Copies::SimpleRules() ? Text::GetOr("MenuSimpleOn", "Simple Degradation is on: your armour rating and weapon damage are left to it").c_str() :
+																Text::GetOr("MenuSimpleOff", "Simple Degradation is off, or told to share: this mod lowers your armour rating and weapon damage").c_str());
 			UI::SeparatorText(Text::Get("MenuYourArmour").c_str());
 			if (view.empty())
 				UI::TextDisabled("%s", Text::Get("MenuNothingWorn").c_str());
@@ -61,6 +112,8 @@ namespace PAD::Menu
 				if (v.destroyed)
 					UI::TextColored(UI::ImVec4{ 0.95f, 0.35f, 0.3f, 1.0f }, "%s - %s%s", v.name.c_str(), Text::Get("MenuDestroyed").c_str(),
 						v.worn ? "" : Text::Get("MenuCarried").c_str());
+				else if (v.ruined)
+					UI::TextColored(UI::ImVec4{ 0.95f, 0.55f, 0.25f, 1.0f }, "%s - %s", v.name.c_str(), Text::GetOr("MenuRuined", "in ruins (a forge mends it)").c_str());
 				else
 					UI::Text("%s", v.name.c_str());
 				if (!v.destroyed)
@@ -77,11 +130,15 @@ namespace PAD::Menu
 							Bar(v.zone[z], zn.c_str(), (v.broken & bit) != 0, Text::Get("MenuBrokenOff").c_str());
 					}
 				}
+				if (v.rust >= 0.05f)  // 0.18.0
+					UI::TextDisabled("%s", std::format("{} {:.0f} %", Text::GetOr("MenuRust", "Rust:"), v.rust * 100.0f).c_str());
+				if (v.cost > 0)  // 0.17.2 (plan 2, point 28)
+					UI::TextDisabled("%s", std::format("{} {} x {}", Text::GetOr("MenuForgeCost", "At a forge:"), v.cost, v.material).c_str());
 				UI::Spacing();
 				UI::PopID();
 			}
-			for (auto& l : Weapons::Lines())
-				UI::TextUnformatted(l.c_str());
+			for (auto& b : Weapons::Bars())  // 0.17.1 (plan 2, point 21): a bar per weapon, as for the pieces
+				Bar(b.wear, b.name.c_str(), b.snapped, Text::GetOr("MenuSnappedShort", "snapped (a forge mends it)").c_str());
 			UI::TextWrapped("%s", Text::Get("MenuRepairHint").c_str());
 
 			UI::SeparatorText(Text::Get("MenuTests").c_str());
@@ -110,7 +167,7 @@ namespace PAD::Menu
 
 			if (UI::Button(Text::GetOr("MenuTestWeapon", "Wear down my weapon").c_str()))
 				SKSE::GetTaskInterface()->AddTask([]() { Wear::Rebuild(), Weapons::TestWear(); });
-			Help(Text::GetOr("MenuTestWeaponHelp", "The melee weapon in your right hand: 12 more each time; it snaps at 100. The free repair mends it").c_str());
+			Help(Text::GetOr("MenuTestWeaponHelp", "The melee weapons in both your hands: 12 more each time; they snap at 100. The free repair mends them").c_str());
 
 			// step 14: what can come off what you wear
 			UI::SeparatorText(Text::GetOr("MenuBreakable", "What can break").c_str());
@@ -149,74 +206,35 @@ namespace PAD::Menu
 			}
 		}
 
-		void __stdcall RenderSettings()
+		// one setting drawn as the menu draws them all
+		void Entry(Settings& s, const Settings::Entry& e)
 		{
-			auto&       s = Settings::Get();
-			// step 23: profiles (then "Save to the INI" keeps them)
-			UI::TextUnformatted(Text::GetOr("MenuProfiles", "Profile:").c_str());
-			static constexpr std::pair<const char*, const char*> kProfiles[]{ { "MenuProfileLight", "Light" }, { "MenuProfileBalanced", "Balanced" },
-				{ "MenuProfileBrutal", "Brutal" }, { "MenuProfileModest", "Modest PC" }, { "MenuProfileMore", "More damage" } };
-			for (int p = 0; p < 5; ++p) {
-				UI::SameLine();
-				if (UI::Button((Text::GetOr(kProfiles[p].first, kProfiles[p].second) + "##profile" + std::to_string(p)).c_str())) {
-					s.ApplyProfile(p);
-					g_saveNote = Text::GetOr("MenuProfileApplied", "Profile applied (Save to the INI to keep it)");
-				}
+			UI::PushID(e.key);
+			const std::string id = std::string(e.section) + "_" + e.key;
+			const std::string label = Text::GetOr("S_" + id, e.label);
+			const std::string help = Text::GetOr("H_" + id, e.help);
+			switch (e.type) {
+			case Settings::Type::kBool:
+				if (UI::Checkbox(label.c_str(), static_cast<bool*>(e.ptr)))  // 0.9.5: a box ticked is kept at once
+					g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+					                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
+				break;
+			case Settings::Type::kInt:
+				UI::SliderInt(label.c_str(), static_cast<int*>(e.ptr), static_cast<int>(e.min), static_cast<int>(e.max));
+				break;
+			case Settings::Type::kKey:
+				UI::InputInt(label.c_str(), static_cast<int*>(e.ptr));
+				break;
+			case Settings::Type::kFloat:
+				UI::SliderFloat(label.c_str(), static_cast<float*>(e.ptr), e.min, e.max, "%.2f");
+				break;
 			}
-			Help(Text::GetOr("MenuProfilesHelp", "Light: half the wear, no cuirass destroyed. Brutal: 1.6 x the wear, more damage on bare zones. Modest PC: fewer enemies cut, less work per second. More damage: 2.5 x the wear on every part, pieces come off in about 2 blows, bigger").c_str());
-			UI::Separator();
-			auto        table = s.Table();
-			static constexpr std::pair<const char*, const char*> kTitles[]{
-				{ "Pieces", "Pieces (helmet, cuirass, gauntlets, boots)" },
-				{ "Break", "Parts (pauldrons, tassets, arm and leg plates)" },
-				{ "Local", "Damage where the blow lands" },
-				{ "Feel", "Hanging parts, sounds, sparks" },
-				{ "WeaponWear", "Weapons wear down and snap" },
-				{ "Dents", "Dents (no Community Shaders needed)" },
-				{ "Tears", "Tears (cloth, leather)" },
-				{ "Chips", "Chips (visor bands, horns, trims)" },
-				{ "Protection", "Protection" },
-				{ "Enchanted", "Enchanted armour" },
-				{ "Magic", "Spells: fire, frost, lightning, acid, stone" },
-				{ "Repair", "Repair" },
-				{ "Wear", "Blows" },
-				{ "Weapons", "Weapons" },
-				{ "Legendary", "Legendary pieces" },
-				{ "Marks", "Fine marks (Community Shaders only)" },
-				{ "General", "General" },
-			};
-			for (auto& [sec, title] : kTitles) {
-				const std::string titleText = Text::GetOr(std::string("T_") + sec, title) + "##" + sec;
-				const bool        open = UI::CollapsingHeader(titleText.c_str(), sec == std::string_view("Pieces") ? 32 /* DefaultOpen */ : 0);
-				if (!open)
-					continue;
-				for (auto& e : table) {
-					if (std::string_view(e.section) != sec)
-						continue;
-					UI::PushID(e.key);
-					const std::string id = std::string(e.section) + "_" + e.key;
-					const std::string label = Text::GetOr("S_" + id, e.label);
-					const std::string help = Text::GetOr("H_" + id, e.help);
-					switch (e.type) {
-					case Settings::Type::kBool:
-						if (UI::Checkbox(label.c_str(), static_cast<bool*>(e.ptr)))  // 0.9.5: a box ticked is kept at once
-							g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
-							                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
-						break;
-					case Settings::Type::kInt:
-						UI::SliderInt(label.c_str(), static_cast<int*>(e.ptr), static_cast<int>(e.min), static_cast<int>(e.max));
-						break;
-					case Settings::Type::kKey:
-						UI::InputInt(label.c_str(), static_cast<int*>(e.ptr));
-						break;
-					case Settings::Type::kFloat:
-						UI::SliderFloat(label.c_str(), static_cast<float*>(e.ptr), e.min, e.max, "%.2f");
-						break;
-					}
-					Help(help.c_str());
-					UI::PopID();
-				}
-			}
+			Help(help.c_str());
+			UI::PopID();
+		}
+
+		void Bottom(Settings& s)
+		{
 			UI::Separator();
 			if (UI::Button(Text::GetOr("MenuSave", "Save to the INI").c_str()))
 				g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
@@ -231,6 +249,72 @@ namespace PAD::Menu
 			if (!g_saveNote.empty())
 				UI::TextDisabled("%s", g_saveNote.c_str());
 		}
+
+		// 0.27.1 (his test: "Who wears armour down" not found; "a menu of its own for this kind of thing would be better, everything in Settings gets
+		// hard to find"): one page per subject instead of one long page; the settings asked for most, on the first one
+		struct Page
+		{
+			const char*                                   name;   // SKSE Menu Framework's, and the key of its French title
+			std::vector<std::pair<const char*, const char*>> sections;  // INI section, its title
+		};
+		const std::vector<Page>& Pages()
+		{
+			static const std::vector<Page> pages{
+				{ "Settings: armour", { { "Pieces", "Pieces (helmet, cuirass, gauntlets, boots)" }, { "Break", "Parts (pauldrons, tassets, arm and leg plates)" },
+										{ "Protection", "Protection" }, { "Enchanted", "Enchanted armour" }, { "Legendary", "Legendary pieces" } } },
+				{ "Settings: look of the damage", { { "Local", "Damage where the blow lands" }, { "Dents", "Dents (no Community Shaders needed)" }, { "Tears", "Tears (cloth, leather)" },
+													{ "Chips", "Chips (visor bands, horns, trims)" }, { "Feel", "Hanging parts, sounds, sparks" }, { "Marks", "Fine marks (Community Shaders only)" } } },
+				{ "Settings: weapons", { { "WeaponWear", "Weapons wear down and snap" }, { "Weapons", "Weapons" } } },
+				{ "Settings: spells", { { "Magic", "Spells: fire, frost, lightning, acid, stone" } } },
+				{ "Settings: repair and wear", { { "Repair", "Repair" }, { "Wear", "Blows" } } },
+				{ "Settings: general", { { "General", "General" } } },
+			};
+			return pages;
+		}
+
+		void RenderPage(std::size_t a_page)
+		{
+			auto&       s = Settings::Get();
+			auto        table = s.Table();
+			const auto& page = Pages()[a_page];
+			if (a_page == 0) {
+				// step 23: profiles (then "Save to the INI" keeps them)
+				UI::TextUnformatted(Text::GetOr("MenuProfiles", "Profile:").c_str());
+				static constexpr std::pair<const char*, const char*> kProfiles[]{ { "MenuProfileLight", "Light" }, { "MenuProfileBalanced", "Balanced" },
+					{ "MenuProfileBrutal", "Brutal" }, { "MenuProfileModest", "Modest PC" }, { "MenuProfileMore", "More damage" } };
+				for (int p = 0; p < 5; ++p) {
+					UI::SameLine();
+					if (UI::Button((Text::GetOr(kProfiles[p].first, kProfiles[p].second) + "##profile" + std::to_string(p)).c_str())) {
+						s.ApplyProfile(p);
+						g_saveNote = Text::GetOr("MenuProfileApplied", "Profile applied (Save to the INI to keep it)");
+					}
+				}
+				Help(Text::GetOr("MenuProfilesHelp", "Light: half the wear, no cuirass destroyed. Brutal: 1.6 x the wear, more damage on bare zones. Modest PC: fewer enemies cut, less work per second. More damage: 2.5 x the wear on every part, pieces come off in about 2 blows, bigger").c_str());
+				// the ones asked for most
+				UI::SeparatorText(Text::GetOr("MenuMostUsed", "Most used").c_str());
+				static constexpr std::pair<const char*, const char*> kMost[]{ { "Pieces", "iWho" }, { "Break", "fCutDistance" }, { "Break", "iMaxCutActors" },
+					{ "Pieces", "bStateInName" }, { "Repair", "bByImprove" }, { "Pieces", "fEnemyMult" } };
+				for (auto& [sec, key] : kMost)
+					for (auto& e : table)
+						if (std::string_view(e.section) == sec && std::string_view(e.key) == key)
+							Entry(s, e);
+				UI::Separator();
+			}
+			for (auto& [sec, title] : page.sections) {
+				const std::string titleText = Text::GetOr(std::string("T_") + sec, title) + "##" + sec;
+				if (!UI::CollapsingHeader(titleText.c_str(), page.sections.size() == 1 ? 32 /* DefaultOpen */ : 0))
+					continue;
+				for (auto& e : table)
+					if (std::string_view(e.section) == sec)
+						Entry(s, e);
+			}
+			Bottom(s);
+		}
+		template <std::size_t K>
+		void __stdcall RenderPageK()
+		{
+			RenderPage(K);
+		}
 	}
 
 	void Register()
@@ -241,7 +325,15 @@ namespace PAD::Menu
 		}
 		SKSEMenuFramework::SetSection("Procedural Armor Destruction");
 		SKSEMenuFramework::AddSectionItem("Status", RenderStatus);
-		SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
+		// 0.27.1: one page per subject (Pages)
+		static constexpr void(__stdcall* kRender[])() = { RenderPageK<0>, RenderPageK<1>, RenderPageK<2>, RenderPageK<3>, RenderPageK<4>, RenderPageK<5> };
+		static_assert(std::size(kRender) == 6);
+		static std::vector<std::string> names;  // kept: the menu may keep the pointer
+		static constexpr const char* kKeys[]{ "MenuPage0", "MenuPage1", "MenuPage2", "MenuPage3", "MenuPage4", "MenuPage5" };  // their French titles
+		for (std::size_t k = 0; k < Pages().size() && k < std::size(kRender); ++k)
+			names.push_back(Text::GetOr(kKeys[k], Pages()[k].name));
+		for (std::size_t k = 0; k < names.size(); ++k)
+			SKSEMenuFramework::AddSectionItem(names[k].c_str(), kRender[k]);
 		logger::info("menu: added to SKSE Menu Framework");
 	}
 }

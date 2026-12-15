@@ -66,7 +66,7 @@ def pack_rigid(s):
     return 28, desc, raw.tobytes()
 
 
-def export(out, items):
+def export(out, items, drop=()):  # drop: the skin partitions the game switches off there (34 the forearms under gauntlets, 38 the calves under boots)
     R.load()
     with open(out, 'wb') as fo:
         fo.write(b'PADM')
@@ -96,14 +96,18 @@ def export(out, items):
                 b = s_bytes(s.name) + s_bytes(t.get('Diffuse') or '') + struct.pack('<BB', 1 if R.is_skin(s) else 0, st & 255)
                 b += b''.join(s_bytes(texture(t.get(k), path)) for k in ('Diffuse', 'Normal', 'EnvMask'))
                 b += struct.pack('<IQI', vsize, desc, len(s.verts)) + raw[:vsize * len(s.verts)]
-                b += struct.pack('<I', len(s.tris)) + struct.pack(f'<{3 * len(s.tris)}H', *[i for x in s.tris for i in x])
+                tris = s.tris
+                if drop and s.partitions and len(s.partition_tris) == len(tris):
+                    off = {k for k, q in enumerate(s.partitions) if q.id in drop}
+                    tris = [x for x, q in zip(tris, s.partition_tris) if q not in off]
+                b += struct.pack('<I', len(tris)) + struct.pack(f'<{3 * len(tris)}H', *[i for x in tris for i in x])
                 shapes.append(b)
             body = {'+m': 'male', '+f': 'female'}.get(kind[-2:])
             if body:
                 nif = DATA + f'meshes/actors/character/character assets/{body}body_1.nif'
                 s = max(R.pn.NifFile(nif).shapes, key=lambda x: len(x.verts))
                 vsize, desc, raw = max((p for p in partitions(open(nif, 'rb').read()) if p[2] and (p[1] >> 44) & 1), key=lambda p: len(p[2]))
-                shapes.append(s_bytes('NAKED BODY') + s_bytes('') + struct.pack('<BB', 1, 5) + s_bytes('') * 3 + struct.pack('<IQI', vsize, desc, len(s.verts)) + raw[:vsize * len(s.verts)] +
+                shapes.append(s_bytes('NAKED BODY') + s_bytes('') + struct.pack('<BB', 1, 5) + s_bytes(texture((s.textures or {}).get('Diffuse'), nif)) + s_bytes('') * 2 + struct.pack('<IQI', vsize, desc, len(s.verts)) + raw[:vsize * len(s.verts)] +
                               struct.pack('<I', len(s.tris)) + struct.pack(f'<{3 * len(s.tris)}H', *[i for x in s.tris for i in x]))
                 kind = kind[:-2]
             fo.write(s_bytes(kind) + s_bytes(path) + struct.pack('<I', len(shapes)) + b''.join(shapes))

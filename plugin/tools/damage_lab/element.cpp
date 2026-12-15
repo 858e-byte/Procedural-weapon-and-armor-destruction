@@ -27,13 +27,24 @@ int main(int argc, char** argv)
 	check("keyword when magic resists", Of(44, "Honed Bolt", "MagicDamageShock EldenItemMagic", "", {}), kShock);
 	check("stone", Of(-1, "Stone Damage", "IconMagicEarth NaturaDestructionStone", "", {}), kStone);
 	check("acid", Of(40, "Acidbolt", "_VENOM_MagicDamagePoison", "", {}), kAcid);
-	check("placid is no acid", Of(40, "Placid Voice", "", "", {}), kNone);
+	check("placid is no acid", Of(-1, "Placid Voice", "", "", {}), kNone);
 	check("voice is no ice", Of(-1, "Voice of the Sky", "MagicShout", "", {}), kNone);
-	check("plain poison", Of(40, "Poison Damage", "MAG_MagicDamagePoison", "", {}), kNone);
+	check("plain poison corrodes (0.19.0)", Of(40, "Poison Damage", "MAG_MagicDamagePoison", "", {}), kPoison);
+	check("a poison on a blade stays in the body", Of(40, "Damage Health", "MagicAlchDamageHealth MagicAlchHarmful", "", {}), kNone);
+	check("a drain", Of(44, "Drain Life", "", "", {}), kNone);
+	check("sun", Of(44, "Sun Damage", "MAG_MagicDamageSun", "", {}), kSun);
+	check("shadow", Of(44, "Shadowbolt", "_SSPMagicDamageShadow", "", {}), kShadow);
+	check("astral", Of(44, "Starfall", "_A_MagicDamageAstral", "", {}), kArcane);
+	check("a vampire's drain", Of(44, "Vampiric Drain", "MagicVampireDrain", "", {}), kNone);
+	check("lightning is no light", Of(42, "Lightning Bolt", "MagicDamageShock", "", {}), kShock);
 	check("earth that also says fire", Of(44, "Gravel", "MagicDamageFire MagicDamageEarth", "", {}), kStone);
-	check("water that also says frost", Of(43, "Torrent", "MagicDamageFrost MagicDamageWater", "", {}), kNone);
+	check("water that also says frost", Of(43, "Torrent", "MagicDamageFrost MagicDamageWater", "", {}), kWater);
 	check("a weakness wounds nothing", Of(41, "Weakness to Fire", "", "", {}), kNone);
 	check("corrected", Of(41, "Rime Blossom", "MagicDamageFrost", "", fixes), kFrost);
+	check("raw magic with no word (0.20.1)", Of(44, "Sword Intent Blast 1", "", "", {}), kArcane);
+	check("the mind", Of(44, "Psychic Intrusion", "", "", {}), kNone);
+	check("no name at all", Of(44, "", "", "", {}), kNone);
+	check("thunder by its name", Of(44, "Thunder Smite", "", "", {}), kShock);
 	check("switched off", Of(43, "Void Frost", "", "", fixes), kNone);
 	check("a whole plugin", Of(44, "x", "", "special spells.esp", fixes), kAcid);
 

@@ -96,6 +96,36 @@ namespace PAD::ShaderHook
 			return w;
 		}
 
+		// 0.18.0: the layout of the marks changed, and "compiled 0 times" is also what a normal session says once Community Shaders
+		// has our code in its cache: a small file next to the log keeps which layout was last compiled
+		constexpr std::string_view kLayout = "PADWear 0.26.0";  // 0.26.0: a weapon's blood in [3].x
+
+		std::filesystem::path StampPath()
+		{
+			auto dir = SKSE::log::log_directory();
+			return dir ? *dir / "ProceduralArmorDestruction_shader.txt" : std::filesystem::path{};
+		}
+
+		bool Stamped()
+		{
+			static const bool was = []() {
+				std::ifstream in(StampPath(), std::ios::binary);
+				std::string   line;
+				std::getline(in, line);
+				return std::string_view(line).starts_with(kLayout);
+			}();
+			return was;
+		}
+
+		void Stamp()
+		{
+			static std::once_flag once;
+			std::call_once(once, []() {
+				std::ofstream out(StampPath(), std::ios::binary | std::ios::trunc);
+				out << kLayout << "\nThe layout of the wear marks last compiled by Community Shaders (Procedural Armor Destruction). Safe to delete.\n";
+			});
+		}
+
 		// the source with our code, or nothing (then the original goes on unchanged)
 		std::optional<std::string> Prepare(std::string_view a_src, const std::filesystem::path& a_path)
 		{
@@ -117,6 +147,7 @@ namespace PAD::ShaderHook
 				return std::nullopt;
 			}
 			++g_injected;
+			Stamp();
 			return std::move(r.text);
 		}
 
@@ -283,12 +314,21 @@ namespace PAD::ShaderHook
 		return true;
 	}
 
+	// Community Shaders draws with a cache that has not our code, or an older one: no marks are sent then (they would be misread)
+	bool Installed() { return g_installed && Settings::Get().shaderInject && !CacheKept(); }
+
+	bool CacheKept()
+	{
+		if (!g_installed || g_injected + g_skipped + g_fellBack > 0)
+			return false;
+		return !Stamped();
+	}
+
 	void LogSummary()
 	{
 		logger::info("shader: Lighting.hlsl compiled with the wear code {} time(s), left alone {}, fell back {}{}", g_injected.load(),
 			g_skipped.load(), g_fellBack.load(),
-			g_installed && g_injected + g_skipped + g_fellBack == 0 ?
-				" (none compiled yet: Community Shaders used its shader cache - clear it if there are no marks)" :
-				"");
+			CacheKept() ? " (Community Shaders' shader cache has not this version's marks: clear it, then restart the game)" :
+			g_installed && g_injected == 0 ? " (from Community Shaders' shader cache)" : "");
 	}
 }

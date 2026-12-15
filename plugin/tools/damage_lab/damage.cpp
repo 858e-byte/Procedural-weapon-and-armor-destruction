@@ -1,6 +1,8 @@
 // Procedural Armor Destruction - the local damage (src\Damage.h) on whole pieces, outside the game: checks, and meshes for the
 // pictures of preview_damage.py.
 // Usage: damage <in.padm> --check                       every piece struck at many places: geometry checks and times
+//        damage <in.padm> --growth [n]                    0.26.0: blows piling up on the biggest part, 10 to 100: time and a print of the mesh
+//                                                      at each step (a faster Build must give the same prints)
 //        damage <in.padm> <out.padv> <blows.txt>       blows.txt: one line per piece, "weapon energy count x z side; ..." where
 //                                                      the blow comes from the front (side f), the back (b), left (l), right (r)
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -10,6 +12,20 @@
 #include <random>
 #include <set>
 #include <sstream>
+
+#define NOMINMAX
+#include <windows.h>
+// 0.26.0: the processor time of the whole program, all its threads (a wall clock says nothing while the machine is busy)
+static double CpuMs()
+{
+	FILETIME c, e, k, u;
+	GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u);
+	auto ms = [](const FILETIME& f) { return ((static_cast<unsigned long long>(f.dwHighDateTime) << 32) | f.dwLowDateTime) / 10000.0; };
+	return ms(k) + ms(u);
+}
+
+static bool g_elements = false;  // --check --elements: the eight kinds of damage
+static int  g_helpers = 0;      // --growth <n>: threads that help Build (0.26.0)
 
 using namespace PAD;
 using Rule::D3;
@@ -91,7 +107,7 @@ static int Check(std::vector<Lab::Piece>& a_pieces)
 				const int   times = 1 + static_cast<int>(rng() % 6);
 				for (int k = 0; k < times && i < 24; ++k, ++i)
 					hits.push_back({ c + n * 2.0, n * -1.0 + D3((rng() % 100) / 70.0 - 0.7, (rng() % 100) / 70.0 - 0.7, (rng() % 100) / 70.0 - 0.7), 1.0f + (rng() % 2) * 0.7f,
-						static_cast<std::uint8_t>(1 + rng() % 3) });
+						static_cast<std::uint8_t>(1 + rng() % (g_elements ? 8 : 3)) });  // 0.19.0: spells too
 			}
 			auto near_ = [&](D3& q, D3& n, int& k) { return Damage::Nearest(m, pos, q, n, k); };
 			const auto       t0 = std::chrono::steady_clock::now();
@@ -127,6 +143,7 @@ static int Check(std::vector<Lab::Piece>& a_pieces)
 				auto fp = Damage::Positions(f.mesh);
 				auto all = std::vector(f.mesh.tris.begin(), f.mesh.tris.begin() + static_cast<std::ptrdiff_t>(f.rim));
 				all.insert(all.end(), f.gone.begin(), f.gone.end());
+				all.insert(all.end(), f.hung.begin(), f.hung.end());  // 0.17.4: a flap is what was cut away, hung again
 				const auto now = Boundary(fp, all);
 				for (auto& e : now) {
 					const D3 c = (fp[e.first] + fp[e.second]) * 0.5;
@@ -195,11 +212,100 @@ static int Check(std::vector<Lab::Piece>& a_pieces)
 	return ok ? 0 : 1;
 }
 
+// 0.26.0 (idea 18): his helmet took 193 ms at 55 blows and 580 at 76. Blows pile up on the biggest part, as in a long fight; the
+// print of each result lets an older build be compared with a newer one
+static int Growth(std::vector<Lab::Piece>& a_pieces)
+{
+	const Lab::Piece* bp = nullptr;
+	const Lab::Shape* bs = nullptr;
+	for (auto& p : a_pieces)
+		for (auto& s : p.shapes)
+			if (!s.skin && (!bs || s.tris.size() > bs->tris.size()))
+				bp = &p, bs = &s;
+	if (!bs)
+		return 1;
+	const auto   m = ToMesh(*bp, *bs);
+	const auto   pos = Damage::Positions(m);
+	std::mt19937 rng(7);
+	std::vector<Damage::Hit> hits;
+	// as in the game (LocalCore.h, Memory::landed): where a blow landed is found once, then kept
+	struct Was
+	{
+		D3   p, n;
+		int  k = 0;
+		bool ok = false;
+	};
+	std::vector<Was> landed;
+	std::size_t      at = 0;
+	auto near_ = [&](D3& q, D3& n, int& k) {
+		if (at >= landed.size()) {
+			Was x{ q };
+			x.ok = Damage::Nearest(m, pos, x.p, x.n, x.k);
+			landed.push_back(x);
+		}
+		const auto& x = landed[at++];
+		q = x.p, n = x.n, k = x.k;
+		return x.ok;
+	};
+	std::printf("%s (%zu triangles)\n", bs->name.c_str(), m.tris.size());
+	double total = 0;
+	for (int step = 1; step <= 10; ++step) {
+		while (hits.size() < static_cast<std::size_t>(step * 10)) {
+			const auto& t = m.tris[rng() % m.tris.size()];
+			const D3    n = Damage::Detail::Bytes(&m.raw[t[0] * m.stride + m.At(3)]);
+			const D3    c = (pos[t[0]] + pos[t[1]] + pos[t[2]]) * (1.0 / 3);
+			hits.push_back({ c + n * 2.0, n * -1.0 + D3((rng() % 100) / 70.0 - 0.7, (rng() % 100) / 70.0 - 0.7, (rng() % 100) / 70.0 - 0.7), 1.0f + (rng() % 2) * 0.7f,
+				static_cast<std::uint8_t>(1 + rng() % 3) });
+		}
+		Damage::Params p;
+		p.maxNew = 16000;
+		p.helpers = g_helpers;
+		at = 0;
+		for (auto& h : hits)  // the new blows land first (not timed: the game keeps them)
+			if (at < landed.size())
+				++at;
+			else {
+				D3  q = h.pos, n;
+				int k = 0;
+				near_(q, n, k);
+			}
+		// the best of 5: the machine may be busy with something else
+		double         ms = 1e30, cpu = 1e30;
+		Damage::Result r;
+		for (int again = 0; again < 5; ++again) {
+			at = 0;
+			const double c0 = CpuMs();
+			const auto   t0 = std::chrono::steady_clock::now();
+			auto         st = Damage::Sites(hits, near_);
+			Damage::Edges(m, pos, st);
+			r = Damage::Build(m, st, p);
+			ms = (std::min)(ms, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+			cpu = (std::min)(cpu, CpuMs() - c0);
+		}
+		total += ms;
+		std::uint64_t h = 1469598103934665603ull;
+		for (auto b : r.mesh.raw)
+			h = (h ^ b) * 1099511628211ull;
+		for (auto& t : r.mesh.tris)
+			for (auto v : t)
+				h = (h ^ v) * 1099511628211ull;
+		std::printf("%3zu blows, %3zu sites: %7.1f ms (cpu %7.1f), %6zu vertices, %6zu triangles, %3zu gone, print %016llx\n", hits.size(), r.sites.size(), ms, cpu, r.mesh.Count(), r.mesh.tris.size(),
+			r.gone.size(), static_cast<unsigned long long>(h));
+	}
+	std::printf("total %.0f ms\n", total);
+	return 0;
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 3)
 		return 2;
 	auto pieces = Lab::Read(argv[1]);
+	g_elements = argc > 3 && std::string_view(argv[3]) == "--elements";
+	if (std::string_view(argv[2]) == "--growth") {
+		g_helpers = argc > 3 ? std::atoi(argv[3]) : 0;
+		return Growth(pieces);
+	}
 	if (std::string_view(argv[2]) == "--check")
 		return Check(pieces);
 	std::ofstream out(argv[2], std::ios::binary);
@@ -254,7 +360,7 @@ int main(int argc, char** argv)
 			const D3 swing = w == "blade" ? Damage::Detail::Unit(d + (side == "f" || side == "b" ? D3(0.8, 0, -0.6) : D3(0, 0.8, -0.6)) * 1.4) : d;
 			for (int k = 0; k < n; ++k)
 				hits[who].push_back({ at + D3(((k * 37) % 11 - 5) * 0.12, 0, ((k * 53) % 11 - 5) * 0.12), swing, static_cast<float>(e),
-					static_cast<std::uint8_t>(w == "blunt" ? 1 : w == "blade" ? 2 : w == "fire" ? 4 : w == "shock" ? 6 : w == "acid" ? 7 : 3) });
+					static_cast<std::uint8_t>(w == "blunt" ? 1 : w == "blade" ? 2 : w == "fire" ? 4 : w == "frost" ? 5 : w == "shock" ? 6 : w == "acid" ? 7 : w == "rot" ? 8 : 3) });
 		}
 		// 0.13.0: worked out by the plugin's own code
 		Local::Ask                  ask;
@@ -282,6 +388,55 @@ int main(int argc, char** argv)
 		ask.memory = std::make_shared<Local::Memory>();
 		ask.openAll = p.kind.find("shield") != std::string::npos;
 		ask.scorch = true;
+		for (int k = 4; k < argc; ++k) {
+			ask.grime = ask.grime || std::string_view(argv[k]) == "--grime";  // 0.17.2: pictures of the grime (work\lab\salissure.py)
+			if (std::string_view(argv[k]).starts_with("--depth="))  // 0.18.0: the plugin's own settings (work\lab\bosses_0180.py)
+				ask.params.dentDepth = static_cast<float>(std::atof(argv[k] + 8));
+			if (std::string_view(argv[k]).starts_with("--bulge="))
+				ask.params.bulge = static_cast<float>(std::atof(argv[k] + 8));
+			if (std::string_view(argv[k]) == "--noflaps")
+				ask.params.flaps = false;
+			if (std::string_view(argv[k]) == "--nofill")
+				ask.fillBody = false;  // 0.20.1: pictures before FillBody
+			if (std::string_view(argv[k]) == "--noflaps")
+				ask.params.flaps = false;  // 0.17.4: pictures before the flaps (work\lab\lambeaux.py)
+		}
+		// 0.20.1: --off=x0,x1,z0,z1: what is whole in that box is taken off first, as a part is, with the body lent in its place
+		std::vector<std::uint8_t> zoneShow;
+		for (int k = 4; k < argc; ++k) {
+			float                  b[4]{ 1, 0, 1, 0 };
+			std::map<std::string, std::set<std::size_t>> listed;  // --sel=<file>: "shape<TAB>triangle numbers", from pad_rule.py
+			if (std::string_view(argv[k]).starts_with("--sel=") && ask.body) {
+				std::ifstream in(argv[k] + 6);
+				for (std::string row; std::getline(in, row);) {
+					std::stringstream s(row.substr(row.find('\t') + 1));
+					for (std::size_t t; s >> t;)
+						listed[row.substr(0, row.find('\t'))].insert(t);
+				}
+			} else if (!std::string_view(argv[k]).starts_with("--off=") || !ask.body || sscanf_s(argv[k] + 6, "%f,%f,%f,%f", &b[0], &b[1], &b[2], &b[3]) != 4)
+				continue;
+			std::vector<Rule::Mesh>                store(ask.parts.size());
+			std::vector<Rule::Shape3D>             in;
+			std::vector<std::vector<std::uint8_t>> sel;
+			for (std::size_t i = 0; i < ms.size(); ++i) {
+				if (of[i] < 0)
+					continue;
+				store[static_cast<std::size_t>(of[i])] = Local::Plain(ms[i].tris, ps[i]);
+				in.push_back({ &store[static_cast<std::size_t>(of[i])], p.shapes[i].skin, false, false });
+				auto& q = sel.emplace_back(ms[i].tris.size(), std::uint8_t{ 0 });
+				for (std::size_t t = 0; t < q.size() && !p.shapes[i].skin; ++t)
+					q[t] = std::ranges::all_of(ms[i].tris[t], [&](auto v) { const auto& x = ps[i][v]; return x.x > b[0] && x.x < b[1] && x.z > b[2] && x.z < b[3]; }) || listed[p.shapes[i].name].contains(t) ? 1 : 0;
+			}
+			auto patch = Rule::BodyUnder(in, sel, *ask.body);
+			std::printf("  off: %s\n", patch.how.c_str());
+			zoneShow = std::move(patch.show);
+			const auto had = std::ranges::count(zoneShow, std::uint8_t{ 1 });
+			const auto t0 = std::chrono::steady_clock::now();
+			const auto more = ask.fillBody ? Rule::FillBody(in, sel, *ask.body, zoneShow) : 0;
+			std::printf("  off: %lld triangles of the body, %zu added in %.1f ms\n", static_cast<long long>(had), more, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+			for (std::size_t i = 0; i < sel.size(); ++i)
+				ask.parts[i].removed = sel[i];
+		}
 		auto answer = Local::Work(ask, [](const std::string& f) {
 			std::ifstream in(std::filesystem::path(std::u8string(f.begin(), f.end())), std::ios::binary);
 			return std::vector<std::uint8_t>{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
@@ -292,6 +447,16 @@ int main(int argc, char** argv)
 				res[i] = std::move(answer.parts[static_cast<std::size_t>(of[i])].r);
 			else
 				res[i].mesh = ms[i];
+			if (of[i] >= 0 && !answer.parts[static_cast<std::size_t>(of[i])].touched && !ask.parts[static_cast<std::size_t>(of[i])].removed.empty()) {
+				auto& rem = ask.parts[static_cast<std::size_t>(of[i])].removed;
+				std::size_t t = 0;
+				std::erase_if(res[i].mesh.tris, [&](auto&) { return rem[t++] != 0; });
+			}
+		}
+		if (!zoneShow.empty()) {
+			answer.show.resize(zoneShow.size(), 0);
+			for (std::size_t t = 0; t < zoneShow.size(); ++t)
+				answer.show[t] |= zoneShow[t];
 		}
 		if (naked >= 0) {
 			auto& m = res[naked].mesh;

@@ -7,6 +7,9 @@
 // there and does nothing. Community Shaders 1.9.1 uses texture slots up to t100: t121 is free.
 #include "Render.h"
 
+#include "Noise.h"
+#include "ShaderHook.h"
+
 namespace PAD::Render
 {
 	namespace
@@ -15,6 +18,7 @@ namespace PAD::Render
 
 		ID3D11Buffer*             g_buffer = nullptr;
 		ID3D11ShaderResourceView* g_srv = nullptr;
+		ID3D11ShaderResourceView* g_noise = nullptr;  // 0.25.0: the random numbers the shader reads (Noise.h)
 		bool                      g_d3dFailed = false;
 		bool                      g_bound = false;  // render thread only
 
@@ -46,6 +50,14 @@ namespace PAD::Render
 				sd.Buffer.NumElements = kFloat4s;
 				if (FAILED(device->CreateShaderResourceView(g_buffer, &sd, &g_srv)))
 					g_d3dFailed = true;
+				const auto               table = Noise::Table();
+				D3D11_TEXTURE3D_DESC     nd{ Noise::kSize, Noise::kSize, Noise::kSize, 1, DXGI_FORMAT_R16G16B16A16_UNORM, D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0 };
+				D3D11_SUBRESOURCE_DATA   init{ table.data(), Noise::kSize * 8, Noise::kSize * Noise::kSize * 8 };
+				ID3D11Texture3D*          noise = nullptr;
+				if (FAILED(device->CreateTexture3D(&nd, &init, &noise)) || FAILED(device->CreateShaderResourceView(noise, nullptr, &g_noise)))
+					g_d3dFailed = true;
+				if (noise)
+					noise->Release();
 			}
 			logger::info("render: wear buffer {}", g_d3dFailed ? "FAILED" : "ok");
 			return !g_d3dFailed;
@@ -76,7 +88,7 @@ namespace PAD::Render
 					return;
 				g_allDraws.fetch_add(1, std::memory_order_relaxed);
 				const WearData* data = nullptr;
-				if (a_pass && a_pass->geometry) {
+				if (a_pass && a_pass->geometry && !ShaderHook::CacheKept()) {
 					auto snap = g_snapshot.load(std::memory_order_acquire);
 					if (snap && !snap->map.empty())
 						if (auto it = snap->map.find(a_pass->geometry); it != snap->map.end())
@@ -87,7 +99,8 @@ namespace PAD::Render
 					if (SUCCEEDED(ctx->Map(g_buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms))) {
 						std::memcpy(ms.pData, data->data(), sizeof(WearData));
 						ctx->Unmap(g_buffer, 0);
-						ctx->PSSetShaderResources(kSlot, 1, &g_srv);
+						ID3D11ShaderResourceView* both[2]{ g_noise, g_srv };
+						ctx->PSSetShaderResources(kNoiseSlot, 2, both);
 						g_bound = true;
 						g_markedDraws.fetch_add(1, std::memory_order_relaxed);
 						return;

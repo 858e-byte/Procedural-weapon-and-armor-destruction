@@ -10,6 +10,8 @@
 // for the body). Never seen in the game yet: hence off by default.
 #include "UnderBody.h"
 
+#include "Armor3D.h"
+
 #include "Settings.h"
 
 namespace PAD::UnderBody
@@ -35,6 +37,21 @@ namespace PAD::UnderBody
 				if (arma && arma->HasPartOf(slot) && arma->IsValidRace(race))
 					return arma;
 			return nullptr;
+		}
+
+		// as Cut.cpp: a material whose table is the game's own (never Community Shaders' PBR)
+		bool IsGameMaterial(const RE::BSShaderMaterial* a_mat)
+		{
+			static const auto range = []() {
+				const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleW(nullptr));
+				const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+				const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+				return std::pair(base, base + nt->OptionalHeader.SizeOfImage);
+			}();
+			if (!a_mat)
+				return false;
+			const auto vtable = *reinterpret_cast<const std::uintptr_t*>(a_mat);
+			return vtable >= range.first && vtable < range.second;
 		}
 
 		RE::NiPointer<RE::NiNode> Load(const char* a_model)
@@ -86,6 +103,7 @@ namespace PAD::UnderBody
 			return false;
 		// bind every skinned part to the actor's own bones, by name
 		bool ok = true, any = false;
+		const Bones mineOf(a_actor, root);
 		RE::BSVisit::TraverseScenegraphGeometries(clone, [&](RE::BSGeometry* g) {
 			auto skin = g->GetGeometryRuntimeData().skinInstance.get();
 			if (!skin || !skin->skinData || !skin->bones || !skin->boneWorldTransforms) {
@@ -95,7 +113,9 @@ namespace PAD::UnderBody
 			const auto nb = skin->skinData->GetBoneCount();
 			for (std::uint32_t i = 0; i < nb; ++i) {
 				auto* mine = skin->bones[i];
-				auto* real = mine ? root->GetObjectByName(mine->name) : nullptr;
+				auto* real = mine ? mineOf[mine->name] : nullptr;
+				if (!real && mine)
+					real = RestBone(mineOf, skin, i);  // 0.25.0
 				if (!real) {
 					ok = false;
 					return RE::BSVisit::BSVisitControl::kStop;
@@ -110,6 +130,30 @@ namespace PAD::UnderBody
 		if (!ok || !any) {
 			logger::warn("under body: '{}' does not fit {}'s skeleton", model, a_actor->GetDisplayFullName());
 			return false;
+		}
+		OnlyShapes(clone);
+		// 0.27.2 (his capture: a follower's hand and forearm orange, not her skin): the model's own file names the race's usual textures; the game
+		// gives the skin's addon its texture set (a follower's own skin), as Cut.cpp ShowBody does for the lent body
+		if (auto* txst = arma->skinTextures[sex]) {
+			int given = 0;
+			RE::BSVisit::TraverseScenegraphGeometries(clone, [&](RE::BSGeometry* g) {
+				auto lsp = netimmerse_cast<RE::BSLightingShaderProperty*>(g->GetGeometryRuntimeData().shaderProperty.get());
+				if (!lsp || !IsGameMaterial(lsp->material) || g->GetFlags().any(RE::NiAVObject::Flag::kHidden))
+					return RE::BSVisit::BSVisitControl::kContinue;
+				auto* own = static_cast<RE::BSLightingShaderMaterialBase*>(lsp->material);
+				if (auto* fresh = static_cast<RE::BSLightingShaderMaterialBase*>(own->Create())) {
+					fresh->CopyMembers(own);
+					fresh->ClearTextures();
+					fresh->OnLoadTextureSet(0, txst);
+					lsp->SetMaterial(fresh, true);
+					fresh->~BSLightingShaderMaterialBase();
+					RE::free(fresh);
+					++given;
+				}
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+			if (Settings::Get().debugLog)
+				logger::info("under body: {}'s skin textures put on {} shape(s)", a_actor->GetDisplayFullName(), given);
 		}
 		clone->name = "PAD under body";
 		clone->local = RE::NiTransform();

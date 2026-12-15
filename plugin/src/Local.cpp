@@ -15,10 +15,12 @@ namespace PAD::Local
 		{
 			Ask                                                  ask;
 			std::function<void(std::shared_ptr<Answer>, double)> done;
+			std::chrono::steady_clock::time_point                 asked;  // 0.26.0: how long it waited, for the log
 		};
 		std::mutex              g_lock;
 		std::condition_variable g_wake;
 		std::deque<Job>         g_jobs;
+		double                  g_longest = 0.0;  // 0.26.0: the longest wait since LongestWait() was last asked, in ms
 
 		// a file of Data or of an archive, through the game's own reader
 		std::vector<std::uint8_t> ReadGameFile(const std::string& a_path)
@@ -48,9 +50,13 @@ namespace PAD::Local
 			return fixes;
 		}
 
+		// 0.27.1 (his log of the 0.27.0: the fights with a second under 30 frames had 6.7 s of this work in their 30 s, the others 4.0): the lowest
+		// priority, the game's threads first; a mark comes a little later
+		void Quiet() { ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_LOWEST); }
+
 		void Run()
 		{
-			::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+			Quiet();
 			for (;;) {
 				Job job;
 				{
@@ -58,9 +64,11 @@ namespace PAD::Local
 					g_wake.wait(l, []() { return !g_jobs.empty(); });
 					job = std::move(g_jobs.front());
 					g_jobs.pop_front();
+					g_longest = (std::max)(g_longest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - job.asked).count());
 				}
 				const auto              t0 = std::chrono::steady_clock::now();
 				std::shared_ptr<Answer> answer;
+				job.ask.quiet = &Quiet;
 				try {
 					answer = std::make_shared<Answer>(Work(job.ask, ReadGameFile, Fixes()));
 				} catch (const std::exception& e) {
@@ -82,9 +90,27 @@ namespace PAD::Local
 		static std::once_flag started;
 		std::call_once(started, []() { std::thread(Run).detach(); });  // lives as long as the game
 		{
+			// 0.26.0 (idea 19; his log: a piece of his waited behind others): the player's pieces first, then followers', then the rest;
+			// in the order asked within each
 			std::scoped_lock l(g_lock);
-			g_jobs.push_back({ std::move(a_ask), std::move(a_done) });
+			const int        rank = a_ask.rank;
+			const auto       at = std::ranges::find_if(g_jobs, [&](const Job& j) { return j.ask.rank > rank; });
+			g_jobs.insert(at, { std::move(a_ask), std::move(a_done), std::chrono::steady_clock::now() });
 		}
 		g_wake.notify_one();
+	}
+
+	std::size_t Waiting()
+	{
+		std::scoped_lock l(g_lock);
+		return g_jobs.size();
+	}
+
+	double LongestWait()
+	{
+		std::scoped_lock l(g_lock);
+		const double     o = g_longest;
+		g_longest = 0.0;
+		return o;
 	}
 }
