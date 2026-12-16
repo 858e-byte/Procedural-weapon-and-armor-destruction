@@ -23,6 +23,15 @@ namespace PAD::Weapon
 		kBlunt,      // maces, hammers: chips at the ends of the head (0.20.1), the haft snaps
 		kShaft       // staves: no nick; the shaft snaps
 	};
+	// 0.29.2 (his wish: "not every weapon breaks the same way"): how its matter breaks (Grade.h, Weapons.cpp TemperOf)
+	enum : int
+	{
+		kTough = 0,  // steel, iron and most metals: as up to the 0.29.1
+		kBrittle,    // glass, stalhrim, bone: more and smaller chips; it snaps jagged and the far end flies in shards
+		kWoody,      // wood: a long slanting break, splintered
+		kHard,       // ebony, daedric: fewer nicks, it bends late
+		kSoft        // elven, silver, gold: it bends sooner and further
+	};
 
 	struct Ask
 	{
@@ -33,6 +42,7 @@ namespace PAD::Weapon
 		// 0.21.0: what the spells it stopped left: fire (bent, its edge run), acid and poison (eaten), lightning (burnt notches)
 		float         heat = 0.0f, eaten = 0.0f, arc = 0.0f;
 		D3            grip;  // where the hand holds it, in the frame of the meshes
+		int           temper = kTough;  // 0.29.2
 	};
 
 	struct Frame
@@ -120,19 +130,22 @@ namespace PAD::Weapon
 		std::vector<Out> parts;
 		D3               at;         // where it snapped
 		bool             snapped = false;
+		int              shards = 1;  // 0.29.2: in how many pieces the far end falls (brittle: 3)
 		int              nicks = 0;
 	};
 
 	// cuts everything past a ragged line across the weapon; both sides of the break are closed
-	inline void Snap(Out& io, const Frame& f, double a_at, std::uint32_t a_seed)
+	inline void Snap(Out& io, const Frame& f, double a_at, std::uint32_t a_seed, int a_temper = kTough)
 	{
 		using namespace Damage::Detail;
 		Work w{ std::move(io.mesh), {} };
 		w.pos = Damage::Positions(w.m);
-		const double slope = ((a_seed >> 8) % 100) / 100.0 - 0.5;
+		// 0.29.2: glass and bone break jagged, wood along a long slant, splintered
+		const double slope = (((a_seed >> 8) % 100) / 100.0 - 0.5) * (a_temper == kWoody ? 4.0 : 1.0);
+		const double rough = a_temper == kBrittle ? 2.2 : a_temper == kWoody ? 1.1 : 0.5, fine = a_temper == kBrittle ? 0.45 : a_temper == kWoody ? 2.4 : 0.9;
 		std::vector<double> F(w.pos.size());
 		for (std::size_t v = 0; v < F.size(); ++v) {
-			F[v] = f.L(w.pos[v]) - a_at - slope * f.W(w.pos[v]) + 0.5 * Noise(w.pos[v], 0.9, a_seed);
+			F[v] = f.L(w.pos[v]) - a_at - slope * f.W(w.pos[v]) + rough * Noise(w.pos[v], fine, a_seed);
 			if (std::fabs(F[v]) < 1e-4)
 				F[v] = 1e-4;
 		}
@@ -289,7 +302,11 @@ namespace PAD::Weapon
 		// 0.20.1 (his wish: one hardly sees a weapon wear): one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
 		// 1. the nicks: one more every 4 of wear, at places that depend on the seed only; the first ones deepen
 		std::vector<std::vector<Damage::Site>> sites(a_m.size());
-		const int                              count = a.kind == kShaft ? 0 : a.kind == kBlunt ? (std::min)(14, static_cast<int>(a.wear / 7.0f)) : (std::min)(24, static_cast<int>(a.wear / 4.0f)) + (std::min)(5, static_cast<int>(a.eaten * 0.35f)) + (std::min)(4, static_cast<int>(a.arc * 0.35f));
+		int count = a.kind == kShaft ? 0 : a.kind == kBlunt ? (std::min)(14, static_cast<int>(a.wear / 7.0f)) : (std::min)(24, static_cast<int>(a.wear / 4.0f)) + (std::min)(5, static_cast<int>(a.eaten * 0.35f)) + (std::min)(4, static_cast<int>(a.arc * 0.35f));
+		if (a.temper == kBrittle)  // 0.29.2: glass and bone chip more, in smaller bits; ebony and daedric hold
+			count = (count * 3 + 1) / 2;
+		else if (a.temper == kHard)
+			count = (count * 2) / 3;
 		if (count > 0) {
 			std::vector<std::pair<double, double>> edge;  // axe: the slices where its edge is (place, side)
 			if (a.kind != kEdged) {
@@ -339,6 +356,8 @@ namespace PAD::Weapon
 		p.toughness = 0.25f;
 		p.chunkScale = a.kind == kAxe ? 0.50f : a.kind == kBlunt ? 0.24f : 0.24f + 0.10f * static_cast<float>(std::clamp((f->reach - 35.0) / 35.0, 0.0, 1.0));  // 0.42, 0.24 up to the 0.20.0; a dagger keeps its size
 		p.chunkScale *= 1.0f + 0.08f * (std::min)(1.0f, a.eaten / 12.0f);
+		if (a.temper == kBrittle)
+			p.chunkScale *= 0.65f;
 		p.maxNew = 9000;
 		for (std::size_t i = 0; i < a_m.size(); ++i) {
 			auto& o = r.parts[i];
@@ -361,8 +380,10 @@ namespace PAD::Weapon
 		// 4 % of its length at 100); the side comes from its seed. Nothing bends once it has snapped.
 		// 0.21.0: and one that stopped flames bends more, its edge drawn in towards the point as if it had run
 		const double melt = std::clamp((a.heat - 2.0) / 16.0, 0.0, 1.0);
-		if (!a.broken && a.kind == kEdged && (a.wear > 55.0f || melt > 0.0)) {
-			const double most = f->reach * (0.04 * std::clamp((a.wear - 55.0) / 45.0, 0.0, 1.0) + 0.07 * melt);
+		// 0.29.2: glass, stalhrim, bone never bend; ebony and daedric from 80; elven, silver, gold from 35 and further
+		const double bendFrom = a.temper == kHard ? 80.0 : a.temper == kSoft ? 35.0 : 55.0, bendMost = a.temper == kSoft ? 0.065 : 0.04;
+		if (!a.broken && a.kind == kEdged && a.temper != kBrittle && a.temper != kWoody && (a.wear > bendFrom || melt > 0.0)) {
+			const double most = f->reach * (bendMost * std::clamp((a.wear - bendFrom) / (100.0 - bendFrom), 0.0, 1.0) + 0.07 * melt);
 			const double from = f->reach * 0.45;
 			const double side = (Mix32(a.seed ^ 0xBE4Du) & 1) ? 1.0 : -1.0;
 			for (auto& o : r.parts) {
@@ -386,9 +407,10 @@ namespace PAD::Weapon
 			const double        at = f->reach * (a.kind == kEdged ? FirstNick(a.seed) : 0.36 + 0.14 * ((h & 0xFF) / 255.0));
 			r.at = f->grip + f->length * at;
 			for (auto& o : r.parts) {
-				Snap(o, *f, at, h);
+				Snap(o, *f, at, h, a.temper);
 				r.snapped = r.snapped || !o.falls.empty();
 			}
+			r.shards = a.temper == kBrittle ? 3 : 1;
 		}
 		return r;
 	}

@@ -115,6 +115,22 @@ namespace Lab
 		return it->second.get();
 	}
 
+	// 0.28.0 (the study of 400 armours): where the naked body goes, in the armour's rest pose. By default the old rule (the game's own are built 120
+	// units lower than its body); PAD_BODY_SHIFT="x,y,z" gives it as the game finds it (Cut.cpp BodyIn: by a bone, in the frame of the first part)
+	inline PAD::Rule::Vec3 BodyShift(double a_top)
+	{
+		char*       env = nullptr;
+		std::size_t len = 0;
+		PAD::Rule::Vec3 out{ 0.0f, 0.0f, a_top < 60.0 ? -120.3436f : 0.0f };
+		if (_dupenv_s(&env, &len, "PAD_BODY_SHIFT") == 0 && env) {
+			float x = 0, y = 0, z = 0;
+			if (sscanf_s(env, "%f,%f,%f", &x, &y, &z) == 3)
+				out = { x, y, z };
+			std::free(env);
+		}
+		return out;
+	}
+
 	inline std::string Lower(std::string s)
 	{
 		std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });

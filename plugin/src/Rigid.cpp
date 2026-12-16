@@ -12,8 +12,10 @@
 #include "Feel.h"
 #include "Local.h"
 #include "Piece.h"
+#include "Watch.h"
 #include "Settings.h"
 #include "Split.h"
+#include "Grade.h"
 
 namespace PAD::Rigid
 {
@@ -295,8 +297,12 @@ namespace PAD::Rigid
 				st.shown.assign(shapes.size(), nullptr);
 			}
 			const auto&   s = Settings::Get();
-			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / 4.0f) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 +  // 6 up to the 0.20.1: the new nicks waited
-			                                          (static_cast<std::uint64_t>(a_wear->heat / 2.0f) + static_cast<std::uint64_t>(a_wear->eaten / 2.0f) * 64 + static_cast<std::uint64_t>(a_wear->arc / 2.0f) * 4096) * 1000003 : a_look.dentKey;
+			// 0.27.9 (his log of the 0.27.7: a bandit chief's spear worked out again and again, 11 to 27 ms each, in the queue of the
+			// holes): an enemy's weapon changes its look by steps 2.5 times as large (the player's and followers' as before)
+			const bool    ours = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate();
+			const float   wearStep = ours ? 4.0f : 10.0f, spellStep = ours ? 2.0f : 5.0f;
+			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / wearStep) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 +  // 6 up to the 0.20.1: the new nicks waited
+			                                          (static_cast<std::uint64_t>(a_wear->heat / spellStep) + static_cast<std::uint64_t>(a_wear->eaten / spellStep) * 64 + static_cast<std::uint64_t>(a_wear->arc / spellStep) * 4096) * 1000003 : a_look.dentKey;
 			for (float f : { s.localDepth, s.localChunk, s.localToughness, s.localBulge })
 				print = (print ^ std::bit_cast<std::uint32_t>(f)) * 1099511628211ull;
 			print |= 1;
@@ -305,6 +311,8 @@ namespace PAD::Rigid
 			if (st.ready != print) {
 				if (st.busy)
 					return false;
+				if (a_weapon && !ours && !a_wear->broken && st.done && Watch::Strained())
+					return false;  // 0.27.9: under strain an enemy's weapon already marked waits (a snapped one does not)
 				Local::Ask ask;
 				for (auto& src : st.sources)
 					ask.parts.push_back({ src, {} });
@@ -320,7 +328,7 @@ namespace PAD::Rigid
 				ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
 				ask.params.chunkScale = s.localChunk;
 				ask.params.toughness = s.localToughness;
-				ask.params.maxNew = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 16000 : 6000;
+				ask.params.maxNew = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 16000 : Watch::Strained() ? 3000 : 6000;  // 0.27.9
 				ask.memory = st.memory;
 				ask.openAll = true;  // through a hole in a shield one sees the world
 				ask.fresh = !a_first && a_look.freshKey && a_look.freshKey != st.askedFresh;
@@ -363,11 +371,34 @@ namespace PAD::Rigid
 						mine.shown[i] = shape;
 						++made;
 						if (!out.falls.empty()) {
-							auto               tris = out.falls;
-							const auto         raw = Cut::Compact(out.r.mesh, tris);
 							const RE::NiPoint3 at = g->world * RE::NiPoint3(static_cast<float>(a_answer->fallAt.x), static_cast<float>(a_answer->fallAt.y), static_cast<float>(a_answer->fallAt.z));
-							if (auto bit = Make(g, raw, out.r.mesh.stride, tris))
-								Piece::DropRigid(actor, bit.get(), RE::NiPoint3(0, 0, 0), &at, isWeapon ? Material::kMetal : a_answer->fellOf, std::get<1>(key));
+							// 0.29.2: a blade of glass or bone flies in shards: what falls is cut across its longest size, a little ragged
+							std::vector<std::vector<std::array<std::uint32_t, 3>>> bits(1, out.falls);
+							if (a_answer->shards > 1) {
+								const auto P = Damage::Positions(out.r.mesh);
+								Rule::D3   lo(1e30, 1e30, 1e30), hi(-1e30, -1e30, -1e30);
+								for (auto& t : out.falls)
+									for (auto v : t)
+										lo = Rule::D3((std::min)(lo.x, P[v].x), (std::min)(lo.y, P[v].y), (std::min)(lo.z, P[v].z)), hi = Rule::D3((std::max)(hi.x, P[v].x), (std::max)(hi.y, P[v].y), (std::max)(hi.z, P[v].z));
+								const Rule::D3 size = hi - lo;
+								const int ax = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+								const auto c = [&](const Rule::D3& p) { return ax == 0 ? p.x : ax == 1 ? p.y : p.z; };
+								const double from = c(lo), span = (std::max)(1e-3, c(hi) - from);
+								bits.assign(static_cast<std::size_t>(a_answer->shards), {});
+								for (auto& t : out.falls) {
+									const Rule::D3 m = (P[t[0]] + P[t[1]] + P[t[2]]) * (1.0 / 3.0);
+									const double u = (c(m) - from) / span + 0.06 * std::sin(m.x * 1.7 + m.y * 2.3 + m.z * 1.1);
+									bits[static_cast<std::size_t>(std::clamp(static_cast<int>(u * a_answer->shards), 0, a_answer->shards - 1))].push_back(t);
+								}
+							}
+							int n_ = 0;
+							for (auto& tris : bits) {
+								if (tris.empty())
+									continue;
+								const auto raw = Cut::Compact(out.r.mesh, tris);
+								if (auto bit = Make(g, raw, out.r.mesh.stride, tris))
+									Piece::DropRigid(actor, bit.get(), RE::NiPoint3(0.0f, 0.0f, 0.15f * static_cast<float>(n_++)), &at, isWeapon ? Material::kMetal : a_answer->fellOf, std::get<1>(key));
+							}
 							if (g_fell && !isWeapon)
 								g_fell(std::get<0>(key), std::get<1>(key), at, a_answer->fellOf);
 							if (isWeapon)
@@ -498,9 +529,13 @@ namespace PAD::Rigid
 				pos[i].push_back({ static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z) });
 			tris[i] = src[i]->mesh.tris;
 		}
-		const auto halves = Split::Halves(pos, tris, static_cast<float>(a_armor->GetFormID() % 31) * 0.21f);
+		// 0.29.2 (his wish): a shield of glass, stalhrim or bone flies in shards round its middle; any other splits in two as before
+		const int  g_ = Grade::OfForm(a_armor, 0);
+		const bool brittle = g_ == Grade::kGlass || g_ == Grade::kStalhrim || g_ == Grade::kBone;
+		const int  pieces = brittle ? 4 + static_cast<int>(a_armor->GetFormID() % 2) : 2;
+		const auto halves = brittle ? Split::Shards(pos, tris, static_cast<float>(a_armor->GetFormID() % 31) * 0.21f, pieces) : Split::Halves(pos, tris, static_cast<float>(a_armor->GetFormID() % 31) * 0.21f);
 		int        dropped = 0;
-		for (int half = 0; half < 2; ++half) {
+		for (int half = 0; half < pieces; ++half) {
 			auto node = RE::NiPointer<RE::NiNode>(RE::NiNode::Create());
 			node->local = from.front()->world;
 			node->world = from.front()->world;
@@ -526,15 +561,21 @@ namespace PAD::Rigid
 				continue;
 			RE::NiUpdateData ud{};
 			node->Update(ud);
-			// the two halves go apart
+			// the two halves go apart; shards each their own way
 			RE::NiPoint3 push = a_push;
 			push.z += half ? 0.4f : -0.1f;
-			Piece::DropRigid(a_actor, node.get(), push * (half ? 1.0f : -1.0f), &a_centre, a_kind, a_armor->GetFormID());
+			if (pieces > 2) {
+				const float a = 6.2832f * static_cast<float>(half) / static_cast<float>(pieces);
+				push = a_push * 0.6f + RE::NiPoint3(std::cos(a), std::sin(a), 0.3f) * 0.5f;
+				Piece::DropRigid(a_actor, node.get(), push, &a_centre, a_kind, a_armor->GetFormID());
+			} else {
+				Piece::DropRigid(a_actor, node.get(), push * (half ? 1.0f : -1.0f), &a_centre, a_kind, a_armor->GetFormID());
+			}
 			++dropped;
 		}
 		while (g_halves.size() > 160)
 			g_halves.pop_front();
-		logger::info("rigid: {} of {} split in two, {} half(s) falling", a_armor->GetName(), a_actor->GetDisplayFullName(), dropped);
+		logger::info("rigid: {} of {} {}, {} piece(s) falling", a_armor->GetName(), a_actor->GetDisplayFullName(), brittle ? "shattered" : "split in two", dropped);
 		return dropped > 0;
 	}
 

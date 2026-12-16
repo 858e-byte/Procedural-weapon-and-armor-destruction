@@ -23,4 +23,5 @@ namespace PAD::Render
 
 	// about once a second the render thread queues this on the main thread (snapshot rebuilt: 3D reloads, unloads)
 	void SetRefreshTask(void (*a_task)());
+	void RequestRefresh();  // 0.27.8: any thread: the refresh task runs again soon (within a quarter of a second)
 }

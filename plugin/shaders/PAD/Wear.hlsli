@@ -7,7 +7,8 @@
 // stays on the plate when the body moves.
 //
 // PADWear layout (float4):
-//   [0] x: overall wear 0..1 (0 = off)  y: material (0 metal, 1 leather, 2 cloth)  z: seed  w: number of hits (<= 32; 16 up to the 0.23.0)
+//   [0] x: overall wear 0..1 (0 = off)  y: material (0 metal, 1 leather, 2 cloth) + 0.03 x its finer matter (0.29.0, Grade.h)  z: seed
+//       w: number of hits (<= 32; 16 up to the 0.23.0)
 //   [1] x: noise scale (per model unit)  y: dent depth (model units)  z: scratch strength  w: grime strength
 //   [2] x: rust 0..1 (metal)  y: heat 0..1 (0.19.0)  z: frost 0..1  w: burnt black 0..1 (0.21.0, weapons)
 //   [3 + 3i] xyz: where the blow met this very mesh (rest pose, on its surface)  w: radius (model units)
@@ -60,6 +61,69 @@ float PAD_Net(float3 p)
 	const float3 q = float3(dot(p, float3(0.667, 0.333, -0.667)), dot(p, float3(0.133, 0.834, 0.535)), dot(p, float3(0.733, -0.440, 0.518)));
 	const float3 b = q + 0.9 * float3(PAD_Noise(q * 0.8 + 5.0), PAD_Noise(q * 0.8 + 25.0), PAD_Noise(q * 0.8 + 45.0));
 	return min(abs(PAD_Noise(b) - 0.5), 1.3 * abs(PAD_Noise(b * 1.83 + 9.0) - 0.5));
+}
+
+// 0.29.0 (his wish: "the marks on shields are all the same, steel, iron, leather or dragon bone"): how each matter answers. Its finer
+// matter rides on the class in PADWear[0].y (Grade.h): 0 steel, 1 iron, 2 ebony, 3 daedric, 4 glass, 5 dwarven, 6 bone, 7 stalhrim,
+// 8 wood, 9 elven, 10 silver, 11 orcish, 12 ancient; leather: 1 fur, 2 scaled
+struct PAD_Matter
+{
+	float  cls;     // 0 metal, 1 leather, 2 cloth
+	float  grade;
+	float3 bare;    // the colour laid bare by a scratch (gamma)
+	float  tint;    // how much of it, against the piece's own colour made brighter
+	float  give;    // how deep it gives under a blow (1 steel; glass, bone: hardly, they crack)
+	float  crack;   // 0..1: it cracks instead
+	float  rust;    // how much it rusts (0: never)
+	float3 rustCol; // rust, verdigris, tarnish
+	float  chars;   // 1: fire chars it (wood, bone) as it does leather
+	float  fibre;   // 1: a cut lifts fibres (wood, fur)
+};
+
+PAD_Matter PAD_MatterOf(float a_mat)
+{
+	PAD_Matter m;
+	m.cls = a_mat < 0.5 ? 0.0 : a_mat < 1.5 ? 1.0 : 2.0;
+	m.grade = round((a_mat - m.cls) / 0.03);
+	m.bare = float3(0.62, 0.63, 0.65);
+	m.tint = 0.0;
+	m.give = 1.0;
+	m.crack = 0.0;
+	m.rust = 1.0;
+	m.rustCol = float3(0.30, 0.13, 0.05);
+	m.chars = m.cls > 0.5 ? 1.0 : 0.0;
+	m.fibre = 0.0;
+	if (m.cls < 0.5) {
+		const int g = (int)m.grade;
+		if (g == 1) {  // iron: soft, dark, rusts the most
+			m.bare = float3(0.46, 0.46, 0.47), m.tint = 0.45, m.give = 1.25, m.rust = 1.35;
+		} else if (g == 2) {  // ebony: hard and black; a scratch is a dull grey-green sheen
+			m.bare = float3(0.20, 0.23, 0.21), m.tint = 0.70, m.give = 0.55, m.rust = 0.0;
+		} else if (g == 3) {  // daedric: hard and black; under the skin, a dark ember red
+			m.bare = float3(0.24, 0.09, 0.075), m.tint = 0.50, m.give = 0.50, m.rust = 0.0;
+		} else if (g == 4) {  // glass: does not give, it chips and cracks, pale green and milky
+			m.bare = float3(0.70, 0.86, 0.62), m.tint = 0.70, m.give = 0.20, m.crack = 1.0, m.rust = 0.0;
+		} else if (g == 5) {  // dwarven: bronze, bright gold where rubbed, green verdigris instead of rust
+			m.bare = float3(0.78, 0.56, 0.26), m.tint = 0.75, m.give = 0.90, m.rust = 0.85, m.rustCol = float3(0.16, 0.34, 0.26);
+		} else if (g == 6) {  // bone: ivory under the surface, cracks, never rusts, chars in fire
+			m.bare = float3(0.80, 0.75, 0.62), m.tint = 0.80, m.give = 0.30, m.crack = 0.85, m.rust = 0.0, m.chars = 1.0;
+		} else if (g == 7) {  // stalhrim: ice that does not melt: white-blue cracks
+			m.bare = float3(0.74, 0.86, 0.95), m.tint = 0.80, m.give = 0.25, m.crack = 1.0, m.rust = 0.0;
+		} else if (g == 8) {  // wood: pale fresh wood under the stain, splinters, chars
+			m.bare = float3(0.66, 0.52, 0.34), m.tint = 0.85, m.give = 0.55, m.crack = 0.35, m.rust = 0.0, m.chars = 1.0, m.fibre = 1.0;
+		} else if (g == 9) {  // elven: gilded, soft; it rubs to bright gold and tarnishes brown
+			m.bare = float3(0.85, 0.70, 0.36), m.tint = 0.70, m.give = 1.15, m.rust = 0.45, m.rustCol = float3(0.20, 0.15, 0.08);
+		} else if (g == 10) {  // silver: bright, tarnishes black
+			m.bare = float3(0.80, 0.81, 0.84), m.tint = 0.55, m.give = 1.10, m.rust = 0.6, m.rustCol = float3(0.07, 0.065, 0.07);
+		} else if (g == 11) {  // orcish: dark, heavy, a dull green-grey sheen
+			m.bare = float3(0.42, 0.45, 0.40), m.tint = 0.50, m.give = 0.80, m.rust = 1.1;
+		} else if (g == 12) {  // ancient Nord: old black iron eaten through
+			m.bare = float3(0.38, 0.37, 0.35), m.tint = 0.55, m.give = 1.10, m.rust = 1.5, m.rustCol = float3(0.24, 0.10, 0.04);
+		}
+	} else if (m.cls < 1.5 && m.grade > 0.5) {
+		m.fibre = m.grade < 1.5 ? 1.0 : 0.0;  // fur: tufts torn out; scaled: the scales take the scratches
+	}
+	return m;
 }
 
 // Height (model units, negative = pushed in), scratch masks (x: on hard matter, y: on soft) and soot mask at a rest-pose
@@ -148,6 +212,7 @@ void PAD_Field(float3 mp, float a_px, out float o_height, out float4 o_scratch, 
 		const float  fi = (float)i * 7.31 + h0.z;
 		const bool   soft = N.w > 3.5;
 		const float  kind = soft ? N.w - 4.0 : N.w;
+		const PAD_Matter mt = PAD_MatterOf(PADWear[0].y);  // 0.29.0
 		const bool   blade = kind > 1.5 && kind < 2.5;
 		const bool   tip = kind > 2.5;
 
@@ -161,7 +226,7 @@ void PAD_Field(float3 mp, float a_px, out float o_height, out float4 o_scratch, 
 		const float big = r * (tip ? 0.30 : blade ? 0.45 : 0.85);
 		const float jag = PAD_Noise(mp * (h1.x * 3.0) + fi);
 		const float k = saturate(1.0 - d / (big * (0.75 + 0.5 * jag)));
-		o_height -= (soft ? 0.35 : 1.0) * (blade ? 0.5 : 1.0) * layer * D.w * h1.y * k * k * (0.7 + 0.3 * PAD_Noise(mp * h1.x + fi));
+		o_height -= (soft ? 0.35 : mt.give) * (blade ? 0.5 : 1.0) * layer * D.w * h1.y * k * k * (0.7 + 0.3 * PAD_Noise(mp * h1.x + fi));
 
 		// scratches: a few short lines the way the weapon slid
 		float3 a = D.xyz - nrm * dot(D.xyz, nrm);
@@ -197,7 +262,10 @@ void PAD_Field(float3 mp, float a_px, out float o_height, out float4 o_scratch, 
 			lines = max(lines, saturate((1.05 - at) / aa + 0.5));
 		}
 		// 0.24.0 (his wish: "a lot of variation"): the same weapon does not leave the same print twice. pick: this blow's own number
-		const float pick = PAD_Hash(float3(dot(P.xyz, float3(1.31, 2.17, 0.73)), h0.z, 6.1));
+		float pick = PAD_Hash(float3(dot(P.xyz, float3(1.31, 2.17, 0.73)), h0.z, 6.1));
+		// 0.29.0: glass, bone, stalhrim crack under a mace (the cracks that run out of it) rather than take a hammer's print
+		if (!soft && !blade && !tip && mt.crack > 0.5)
+			pick = 0.25 + 0.2499 * frac(pick * 3.7);
 		const float way = atan2(w, u), far_ = length(float2(u, w)), px_ = max(a_px, 0.015);
 		if (!soft && !blade && !tip) {
 			if (pick < 0.25) {  // a flanged mace: the prints of three or four flanges side by side
@@ -236,10 +304,14 @@ void PAD_Field(float3 mp, float a_px, out float o_height, out float4 o_scratch, 
 			const float pat = saturate(1.15 - far_ / (r * 0.62));
 			fray = saturate(pat * 1.6) * smoothstep(0.46, 0.70, PAD_Noise(float3(u * 0.7, w * 3.6, fi)));
 		}
+		if (mt.fibre > 0.5 && !tip && pick > 0.30) {  // 0.29.0: wood splinters, fur torn out in tufts, along the cut
+			const float pat = saturate(1.10 - far_ / (r * (blade ? 0.75 : 0.55)));
+			fray = max(fray, saturate(pat * 1.8) * smoothstep(0.42, 0.66, PAD_Noise(float3(u * 0.55, w * 4.2, fi + 3.0))));
+		}
 		lines *= layer * D.w;
 		groove *= layer * saturate(D.w * 1.3);
 		// soft: only the bottom of a cut is dark, its torn lips are paler than the leather (seen on whole armours: black strokes of a marker)
-		o_scratch = max(o_scratch, soft ? float4(0.0, max(groove, blade ? 0.30 * lines : tip ? 0.0 : 0.45 * lines), 0.0, max(0.75 * fray * layer * D.w, blade || tip ? lines * (1.0 - groove) : 0.0)) : float4(lines, 0.0, groove, 0.0));
+		o_scratch = max(o_scratch, soft ? float4(0.0, max(groove, blade ? 0.30 * lines : tip ? 0.0 : 0.45 * lines), 0.0, max(0.75 * fray * layer * D.w, blade || tip ? lines * (1.0 - groove) : 0.0)) : float4(lines, 0.0, groove, 0.75 * fray * layer * D.w));
 
 		// soot / bruising around the blow
 		o_soot = max(o_soot, saturate(1.0 - d / (r * 1.5)) * layer * D.w);
@@ -262,7 +334,7 @@ float PAD_Scuffs(float3 mp, float3 n, float a_px, float a_wear, float a_seed)
 				const float2 q = c + float2(i, j);
 				const float4 rnd = PAD_Rand(float3(q, a_seed + k * 17.0));
 				const float  h = rnd.x, h2 = rnd.y, h3 = rnd.z;
-				if (h > 0.10 + 0.65 * a_wear)
+				if (h > 0.05 + 0.40 * a_wear)  // 0.28.1: fewer (0.10 + 0.65 up to the 0.28.0: thin white lines all over)
 					continue;
 				const float  way = 3.1416 * h2;
 				const float2 v = p - (q + 0.2 + 0.6 * float2(h3, frac(h * 7.3 + h2))) * size, u = float2(cos(way), sin(way));
@@ -274,12 +346,41 @@ float PAD_Scuffs(float3 mp, float3 n, float a_px, float a_wear, float a_seed)
 	return out_;
 }
 
+// 0.28.0 (his video of the 0.27.9, Community Shaders 2 with Linear Lighting: chalk-white scratches, flat orange rust, neon frost,
+// bright red weapons): with Linear Lighting the albedo is already linear (and maybe ACEScg) where the marks are drawn, and every
+// colour below was made for the game's gamma. It is turned to gamma for the marks, then back: the same look with either lighting
+float3 PAD_ToGamma(float3 c)
+{
+#	if defined(ENABLE_LL)
+#		if defined(ENABLE_ACESCG)
+	c = AP1TosRGB(c);
+#		endif
+	return pow(max(c, 0.0), 1.0 / 2.2);
+#	else
+	return c;
+#	endif
+}
+float3 PAD_FromGamma(float3 c)
+{
+#	if defined(ENABLE_LL)
+	c = pow(max(c, 0.0), 2.2);
+#		if defined(ENABLE_ACESCG)
+	c = sRGBToAP1(c);
+#		endif
+	return c;
+#	else
+	return c;
+#	endif
+}
+
 // Called in Lighting.hlsl right after the albedo and the normal map were read (baseColor, normalColor, uv).
 void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normalColor)
 {
+	const float3 base_ = PAD_ToGamma(baseColor.rgb);  // 0.28.0
 	const float4 h0 = PADWear[0];
 	const float4 h1 = PADWear[1];
 	const float  mat = h0.y;
+	const PAD_Matter mt = PAD_MatterOf(mat);  // 0.29.0
 
 	float  height, soot;
 	float4 lines;
@@ -289,11 +390,11 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 	PAD_Field(mp, px, height, lines, soot, spell);
 	if (mat < 0.5 && h0.x > 0.01)
 	{	// on what is grey and shines only: a steel armour has leather and fur in the same texture
-		const float hi_ = max(baseColor.r, max(baseColor.g, baseColor.b)), lo_ = min(baseColor.r, min(baseColor.g, baseColor.b));
+		const float hi_ = max(base_.r, max(base_.g, base_.b)), lo_ = min(base_.r, min(base_.g, base_.b));
 		const float bare = (1.0 - smoothstep(0.16, 0.34, (hi_ - lo_) / max(hi_, 0.04))) * smoothstep(0.03, 0.14, normalColor.a);
 		const float close_ = saturate((0.42 - px) / 0.14);  // finer than a pixel farther away
 		[branch] if (bare * close_ > 0.01)
-			lines.x = max(lines.x, 0.85 * bare * close_ * PAD_Scuffs(mp, facing, px, saturate(h0.x), h0.z));
+			lines.x = max(lines.x, 0.50 * bare * close_ * PAD_Scuffs(mp, facing, px, saturate(h0.x), h0.z));  // 0.28.1: fainter (0.85)
 	}
 	const float scratch = saturate(lines.x * h1.z);  // on metal, wood: the matter laid bare
 	const float cut = saturate(lines.y * 1.15);      // on leather, cloth, fur: a dark line
@@ -322,7 +423,7 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 	}
 #	endif
 
-	float3 c = baseColor.rgb;
+	float3 c = base_;
 	// the soot and the hollow's shade, by the piece's own matter
 	if (mat < 0.5) {
 		const float dentShade = saturate(-height / max(h1.y, 0.01));
@@ -334,27 +435,41 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 	}
 	// rust: patches that spread from the hollows and the scratches, on the greys only (the metal of a piece that also has
 	// leather and cloth in the same texture)
-	const float rust = PADWear[2].x;
+	const float rust = PADWear[2].x * (mat < 0.5 ? mt.rust : 1.0);  // 0.29.0: glass, bone, ebony never rust; iron more
 	if (rust > 0.01) {
 		const float hi = max(c.r, max(c.g, c.b));
 		const float lo = min(c.r, min(c.g, c.b));
 		const float grey = 1.0 - smoothstep(0.22, 0.50, (hi - lo) / max(hi, 0.02));
 		const float patch_ = PAD_Fbm(mp * h1.x * 0.9 + h0.z) + 0.22 * soot;
-		const float m = grey * smoothstep(0.78 - 0.50 * rust, 0.98 - 0.50 * rust, patch_) * (0.45 + 0.45 * rust);
-		const float3 brown = lerp(float3(0.16, 0.065, 0.03), float3(0.34, 0.15, 0.06), PAD_Noise(mp * h1.x * 6.0 + 3.7));
-		c = lerp(c, brown * (0.55 + 0.9 * hi), m);
+		const float m = grey * smoothstep(0.84 - 0.36 * rust, 1.00 - 0.36 * rust, patch_) * (0.40 + 0.40 * rust);  // 0.28.1 (renders: acid turned a whole armour orange): 0.78 - 0.50, 0.98 - 0.50, 0.45 + 0.45 up to the 0.28.0
+		float3 brown = lerp(float3(0.16, 0.065, 0.03), float3(0.34, 0.15, 0.06), PAD_Noise(mp * h1.x * 6.0 + 3.7));
+		if (mat < 0.5)
+			brown = lerp(brown, mt.rustCol * (0.75 + 0.5 * PAD_Noise(mp * h1.x * 6.0 + 3.7)), saturate(mt.grade - 4.5) > 0.0 ? 1.0 : 0.0);  // verdigris, tarnish
+		c = lerp(c, brown * (0.55 + 0.9 * hi), saturate(m));
 		normalColor.a *= 1.0 - 0.8 * m;
 	}
 	// 0.24.0 (his wish: more kinds of effects): what wear itself does, by matter, from a third of it on. h1.w (fGrime): how strongly
 	const float tired = smoothstep(0.30, 1.0, h0.x) * saturate(h1.w * 1.5);
 	if (tired > 0.01) {
 		const float big_ = PAD_Fbm(mp * 0.42 + h0.z + 71.0);
-		if (mat < 0.5) {
+		if (mat < 0.5 && mt.crack > 0.5) {
+			// 0.29.0: glass, bone, stalhrim: a net of fine cracks that spreads, pale where each one runs
+			const float net = 1.0 - smoothstep(0.008, 0.030, PAD_Net(mp * 1.8 + 11.0));
+			const float spread = smoothstep(0.70 - 0.35 * tired, 0.86 - 0.35 * tired, big_ + 0.08);
+			c = lerp(c, lerp(c * 0.45, mt.bare, 0.55), 0.70 * net * spread);
+			normalColor.a *= 1.0 - 0.35 * tired;
+		} else if (mat < 0.5 && mt.fibre > 0.5) {
+			// 0.29.0: wood: it greys and splits along its grain
+			const float grain = 1.0 - smoothstep(0.02, 0.09, abs(PAD_Noise(float3(mp.x * 0.35, mp.y * 0.35, mp.z * 4.0) + 5.0) - 0.5));
+			c = lerp(c, dot(c, float3(0.3, 0.59, 0.11)).xxx * 1.1, 0.40 * tired * smoothstep(0.45, 0.65, big_));
+			c = lerp(c, c * 0.30, 0.60 * grain * smoothstep(0.55, 0.75, big_) * tired);
+			normalColor.a *= 1.0 - 0.5 * tired;
+		} else if (mat < 0.5) {
 			// metal: its finish flakes off in plates with sharp edges, a bright line where each one broke; here and there a dark stain
 			const float f_ = big_ + 0.16 * PAD_Noise(mp * 2.4 + 3.0), from = 0.86 - 0.24 * tired;
 			const float flake = smoothstep(from, from + 0.015, f_), lip = flake * (1.0 - smoothstep(from + 0.02, from + 0.05, f_));
 			c = lerp(c, c * 0.62, 0.75 * flake);
-			c = lerp(c, min(c * 2.0 + 0.10, max(c, 0.55)), 0.65 * lip);
+			c = lerp(c, lerp(min(c * 2.0 + 0.10, max(c, 0.55)), mt.bare, mt.tint * 0.8), 0.65 * lip);
 			normalColor.a *= 1.0 - 0.55 * flake;
 			c *= 1.0 - 0.30 * tired * smoothstep(0.56, 0.74, PAD_Fbm(float3(mp.xy * 0.7, mp.z * 0.16) + 29.0));  // streaks, downwards
 		} else if (mat < 1.5) {
@@ -392,28 +507,35 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 		normalColor.a *= 1.0 - 0.6 * m;
 	}
 	// 0.18.0: no more near-white lines with a full shine (a helmet covered with them turned pale)
-	c = lerp(c, min(c * 2.2 + 0.14, max(c, 0.62)), 0.88 * scratch);  // 1.7, 0.06, 0.42 up to the 0.22.0; 1.9, 0.10, 0.52 up to the 0.23.0
+	// 0.29.0: what is laid bare, by matter: steel grey, iron darker, gold on elven, bronze on dwarven, ivory on bone, milky green glass...
+	const float3 lit_ = min(c * 1.75 + 0.07, max(c, 0.50));
+	c = lerp(c, lerp(lit_, mt.bare * (0.75 + 0.5 * dot(base_, float3(0.3, 0.59, 0.11))), mat < 0.5 ? mt.tint : 0.0), 0.80 * scratch);  // 0.28.1 (his video: chalk lines): 2.2, 0.14, 0.62, 0.88 up to the 0.28.0
 	normalColor.a = lerp(normalColor.a, max(normalColor.a, 0.55), 0.35 * scratch);
 	c = lerp(c, c * 0.10 + 0.004, 0.90 * groove);
 	normalColor.a *= 1.0 - 0.8 * groove;
-	c = lerp(c, c * 1.30 + float3(0.040, 0.032, 0.024), 0.55 * fray);
+	c = lerp(c, mat < 0.5 ? mt.bare * (0.80 + 0.4 * PAD_Noise(mp * 5.0)) : c * 1.30 + float3(0.040, 0.032, 0.024), 0.55 * fray);
 	c = lerp(c, c * 0.28 + float3(0.008, 0.005, 0.003), 0.85 * cut);
 	normalColor.a *= 1.0 - 0.4 * cut;
 	// 0.23.0: what each spell left, until it is mended
 	if (spell.fire > 0.01) {
 		// fire: black soot in the middle; on metal the colours of heat around it (straw, purple, blue), on the rest a brown burnt edge
-		const float f = spell.fire, black = smoothstep(0.42, 0.75, f);
+		const float f = spell.fire * (mat < 0.5 && mt.grade > 6.5 && mt.grade < 7.5 ? 0.25 : 1.0), black = smoothstep(0.42, 0.75, f);  // 0.29.1: stalhrim hardly takes it
 		const float l = dot(c, float3(0.3, 0.59, 0.11));
-		const float3 heat = f < 0.18 ? float3(0.62, 0.44, 0.16) : lerp(lerp(float3(0.62, 0.44, 0.16), float3(0.42, 0.14, 0.34), smoothstep(0.16, 0.27, f)), float3(0.10, 0.16, 0.42), smoothstep(0.27, 0.40, f));
-		const float3 edge = mat < 0.5 ? heat * (0.55 + 1.5 * l) : c * float3(0.42, 0.27, 0.16);
-		c = lerp(c, edge, 0.70 * smoothstep(0.04, 0.16, f));
+		// 0.28.1 (his video: rims of violet and blue like a neon): the colours of heat tint the steel itself, half as strong, by wide soft bands
+		const float3 heat0 = f < 0.18 ? float3(0.62, 0.44, 0.16) : lerp(lerp(float3(0.62, 0.44, 0.16), float3(0.42, 0.14, 0.34), smoothstep(0.12, 0.34, f)), float3(0.10, 0.16, 0.42), smoothstep(0.30, 0.52, f));
+		const float3 heat = lerp(dot(heat0, float3(0.3, 0.59, 0.11)).xxx, heat0, 0.55);
+		const bool   steel_ = mat < 0.5 && mt.chars < 0.5;  // 0.29.0: wood and bone char as leather does
+		const float3 edge = steel_ ? c * 0.55 + heat * (0.30 + 0.9 * l) : c * float3(0.42, 0.27, 0.16);
+		c = lerp(c, edge, 0.55 * smoothstep(0.04, 0.20, f));
 		// 0.24.0 (seen on whole armours: a black shape with nothing in it; his wish: fire chars the outfit)
 		const float ash = smoothstep(0.54, 0.72, PAD_Fbm(mp * 1.3 + 61.0));
-		if (mat < 0.5) {
+		if (steel_) {
 			// past blue, steel goes grey: a dull scale, the soot on it in patches only
 			const float  l = dot(c, float3(0.3, 0.59, 0.11)), soot_ = smoothstep(0.36, 0.60, PAD_Fbm(mp * 0.8 + 83.0) + 0.25 * (f - 0.6));
 			const float3 scaled = float3(0.205, 0.198, 0.200) * (0.60 + 1.6 * l + 0.50 * ash);
-			c = lerp(c, lerp(scaled, c * 0.16 + float3(0.012, 0.010, 0.009), 0.72 * soot_), 0.92 * black);
+			// 0.28.1 (renders: round black blots): the soot brown-black and broken, the steel seen through it
+			const float3 sooty = c * 0.22 + float3(0.022, 0.016, 0.011) * (0.6 + 0.8 * PAD_Noise(mp * 3.3 + 12.0));
+			c = lerp(c, lerp(scaled, sooty, 0.62 * soot_), 0.80 * black * (0.75 + 0.25 * PAD_Noise(mp * 1.9 + 4.0)));
 		} else {
 			// leather, fur, cloth: burnt to charcoal that split into scales as it shrank, grey on their backs, black between; white ash in the middle
 			const float scale = smoothstep(0.012, 0.085, PAD_Net(mp * 1.05 + 19.0)), l = dot(c, float3(0.3, 0.59, 0.11));
@@ -428,9 +550,14 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 		const float3 q = mp * 1.5;
 		const float  needles = max(max(1.0 - abs(2.0 * PAD_Noise(q * float3(0.5, 2.6, 2.6)) - 1.0) * 5.0, 1.0 - abs(2.0 * PAD_Noise(q * float3(2.6, 0.5, 2.6) + 7.0) - 1.0) * 5.0),
 			1.0 - abs(2.0 * PAD_Noise(q * float3(2.6, 2.6, 0.5) + 13.0) - 1.0) * 5.0);
-		c = lerp(c, float3(0.40, 0.53, 0.68), 0.36 * smoothstep(0.05, 0.7, f));
-		c = lerp(c, float3(0.74, 0.84, 0.94), 0.62 * saturate(needles) * smoothstep(0.12, 0.60, f));
+		// 0.28.1 (renders: the whole armour painted pale blue, its leather too): a faint bloom, the steel's own colour turned cold; needles sparser,
+		// white rather than blue; leather, fur and cloth hold less of it
+		const float on_ = mat < 0.5 ? 1.0 : 0.55, l_ = dot(c, float3(0.3, 0.59, 0.11));
+		c = lerp(c, lerp(l_.xxx, float3(0.40, 0.53, 0.68), 0.45) * 1.25 + 0.03, 0.22 * on_ * smoothstep(0.10, 0.75, f));
+		c = lerp(c, float3(0.78, 0.84, 0.90), 0.50 * on_ * saturate(needles * 1.4 - 0.4) * smoothstep(0.20, 0.70, f));
 		normalColor.a = lerp(normalColor.a, 0.75, 0.35 * f);
+		if (mt.crack > 0.5)  // 0.29.0: glass, bone, stalhrim craze in the cold: fine white cracks
+			c = lerp(c, float3(0.86, 0.90, 0.94), 0.55 * (1.0 - smoothstep(0.006, 0.022, PAD_Net(mp * 2.4 + 37.0))) * smoothstep(0.25, 0.75, f));
 	}
 	if (spell.halo > 0.01) {
 		// lightning: crooked black branches, the metal turned violet along them
@@ -456,16 +583,18 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 			c = lerp(c, float3(0.010, 0.012, 0.006), 0.88 * smoothstep(0.66, 0.76, PAD_Noise(mp * 3.6 + 31.0)) * smoothstep(0.20, 0.55, a_) * (1.0 - mould));
 			normalColor.a = lerp(normalColor.a, 0.22 * (1.0 - mould), 0.7 * smoothstep(0.1, 0.5, a_));
 		} else {
-		c = lerp(c, float3(0.33, 0.39, 0.17) * (0.25 + 1.0 * l), 0.72 * smoothstep(0.25, 0.60, e));
+		// 0.28.1 (renders: green moss on steel): eaten steel is a dull etched grey, a hint of olive only
+		c = lerp(c, float3(0.29, 0.29, 0.28) * (0.35 + 1.0 * l), 0.60 * smoothstep(0.25, 0.60, e));
 		c *= 1.0 - 0.65 * smoothstep(0.06, 0.22, e) * (1.0 - smoothstep(0.24, 0.42, e));
 		c = lerp(c, c * 0.14, 0.85 * smoothstep(0.64, 0.74, PAD_Noise(mp * 3.1 + 23.0)) * smoothstep(0.25, 0.55, spell.acid));  // pits
 		normalColor.a *= 1.0 - 0.85 * e;
 		}
 	}
 	// 0.24.0 (his wish: acid should leave rust on the armour too): orange brown around its patches and in streaks under them
-	if (spell.rust > 0.01 && mat < 0.5) {
+	if (spell.rust > 0.01 && mat < 0.5 && mt.rust > 0.01) {
 		const float  l = dot(c, float3(0.3, 0.59, 0.11));
-		const float  m = smoothstep(0.34, 0.62, 0.62 * spell.rust + 0.55 * PAD_Fbm(mp * 0.95 + 17.0)) * saturate(spell.rust * 2.2);
+		// 0.28.1 (renders: a whole armour gone orange): in patches and runs only
+		const float  m = smoothstep(0.50, 0.72, 0.55 * spell.rust + 0.55 * PAD_Fbm(mp * 0.95 + 17.0)) * saturate(spell.rust * 1.6) * 0.80;
 		const float3 brown = lerp(float3(0.15, 0.055, 0.022), float3(0.40, 0.165, 0.05), PAD_Noise(mp * 2.3 + 3.7));
 		c = lerp(c, brown * (0.55 + 1.1 * l), 0.85 * m * (1.0 - 0.85 * smoothstep(0.35, 0.85, spell.acid)));
 		normalColor.a *= 1.0 - 0.8 * m;
@@ -496,7 +625,7 @@ void PAD_Apply(float3 mp, float2 uv, inout float4 baseColor, inout float4 normal
 	if (mat < 0.5)
 		normalColor.a *= 1.0 - 0.35 * saturate(h0.x * 2.0 - 1.0);
 	c *= 1.0 - 0.35 * grime;
-	baseColor.rgb = c;
+	baseColor.rgb = PAD_FromGamma(c);
 }
 
 #endif  // PAD_WEAR_HLSLI

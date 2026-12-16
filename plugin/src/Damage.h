@@ -46,6 +46,7 @@ namespace PAD::Damage
 		float chunkScale = 1.0f;   // size of what comes off
 		float bulge = 1.0f;        // 0.18.0: x the wide shallow hollow around a blow on metal, mail, wood
 		float toughness = 1.0f;    // x the energy a site takes before a piece comes off
+		float melt = 1.0f;         // 0.29.1: x the heat before metal runs and melts through (Material::TemperOf)
 		int   maxVertices = 60000; // of the result
 		int   maxNew = 16000;      // vertices added to one mesh
 		bool  flaps = true;        // 0.17.4: on cloth, leather and fur, the top of a big hole hangs down as a flap instead of falling
@@ -472,12 +473,12 @@ namespace PAD::Damage
 				}
 			}
 			// 0.19.0 (his wish: fire that melts armour, frost and lightning that damage it too)
-			if (s.heat > 0.4f) {
-				o.melt = 1.0 - std::exp(-(s.heat - 0.4) * 0.20);
+			if (s.heat > 0.4f * p.melt) {
+				o.melt = 1.0 - std::exp(-(s.heat - 0.4 * p.melt) * 0.20 / p.melt);
 				o.shallow = (std::max)(o.shallow, p.dentDepth * 0.62 * o.melt);
 				o.wide = (std::max)(o.wide, 5.0 + 2.5 * o.melt);
 				o.size = o.size > 0 ? (std::min)(o.size, 0.55) : 0.55;
-				const double from = (s.material == Material::kMail ? 4.0 : 6.5) * p.toughness;
+				const double from = (s.material == Material::kMail ? 4.0 : 6.5) * p.toughness * p.melt;
 				if (s.heat >= from) {
 					const double r = grow(1.0, 5.0, (s.heat - from) * 0.13) * p.chunkScale;
 					if (r * r > 0.8 * o.cutLong * o.cutWide) {
@@ -507,7 +508,7 @@ namespace PAD::Damage
 					o.burnt = true;
 				}
 			}
-			if (s.burn > 0) {
+			if (s.burn > 0 && !(s.material == Material::kBone && p.melt > 50.0f)) {  // 0.29.1: stalhrim neither burns nor is eaten
 				// only acid gets here on metal, mail and wood
 				const double from = (s.material == Material::kMetal ? 3.4 : s.material == Material::kWood ? 3.0 : s.material == Material::kLeather ? 2.6 : s.material == Material::kMail || s.material == Material::kBone ? 2.2 :
 									 s.material == Material::kFur ? 0.9 : 1.2) * p.toughness;

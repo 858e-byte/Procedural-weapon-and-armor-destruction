@@ -98,7 +98,7 @@ namespace PAD::ShaderHook
 
 		// 0.18.0: the layout of the marks changed, and "compiled 0 times" is also what a normal session says once Community Shaders
 		// has our code in its cache: a small file next to the log keeps which layout was last compiled
-		constexpr std::string_view kLayout = "PADWear 0.26.0";  // 0.26.0: a weapon's blood in [3].x
+		constexpr std::string_view kLayout = "PADWear 0.29.0";  // 0.26.0: a weapon's blood in [3].x; 0.29.0: the finer matter in [0].y
 
 		std::filesystem::path StampPath()
 		{
@@ -146,6 +146,7 @@ namespace PAD::ShaderHook
 				++g_skipped;
 				return std::nullopt;
 			}
+			LogOnce("shader: Lighting.hlsl read as " + r.form);  // 0.27.6
 			++g_injected;
 			Stamp();
 			return std::move(r.text);

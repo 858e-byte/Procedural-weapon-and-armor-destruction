@@ -38,6 +38,7 @@ namespace PAD
 		float cutDistance = 1800.0f;     // enemies farther than this are cut when they come closer (0 = always)
 		int   maxCutActors = 8;          // at most this many enemies cut at once (player and followers always; 0 = no limit)
 		float frameBudgetMs = 4.0f;      // cuts shown again each second: at most this much work, the rest waits a second
+		bool  easeUnderLoad = true;      // 0.27.9: under 45 frames a second in a fight, less detail on the enemies (Watch::Strained)
 		bool  excludeHairJewellery = true;  // hair, amulets, rings, circlets, ears never wear down or break
 		bool  preloadWorn = true;           // the worn meshes of the player and followers are read in advance
 		bool  firstPersonFollows = true;  // first person takes off only the zones that came off in third person
@@ -71,6 +72,7 @@ namespace PAD
 		int   who = 2;                   // 0.25.0 (his wish): 0 the player only, 1 followers too, 2 everyone
 		float helmetSplitAt = 97.0f;     // 0.24.0: ... from this wear; at 100 what is left of it falls
 		bool  helmetSplit = true;        // 0.17.0: a helmet in ruins splits in two, the struck half falls
+		bool  chestSplit = true;         // 0.28.2: a cuirass of plates in ruins splits down the front, the struck half of the breastplate falls
 		bool  helmetHair = true;         // 0.17.6; 0.17.7 on: under a split helmet, the face and hair shown again (the game hid them)
 		bool  hairFit = true;            // 0.22.0: the whole hair shows, tucked under what is left of the helmet
 		bool  hairHold = true;           // ... and hair with physics follows the head where the metal covers it
@@ -262,6 +264,7 @@ namespace PAD
 				{ "Pieces", "iWho", T::kInt, &who, 0, 2, "Who wears armour down", "0 = you only, 1 = you and your followers, 2 = everyone. Fewer people, more frames a second in big fights. Takes effect at once" },
 				{ "Pieces", "fHelmetSplitAt", T::kFloat, &helmetSplitAt, 50, 100, "Helmets split at", "From this wear, a half falls; at 100 the other half falls too and the helmet is taken off, kept in the bag until a forge mends it" },
 				{ "Pieces", "bHelmetSplit", T::kBool, &helmetSplit, 0, 1, "Helmets split in two", "In ruins, a helmet splits; the half on the struck side falls, the other stays on (under it, the head: the game hides the hair under a helmet)" },
+				{ "Pieces", "bChestSplit", T::kBool, &chestSplit, 0, 1, "Breastplates split", "In ruins, a cuirass of metal or leather splits down the front; the half of the breastplate on the struck side falls, the back and the other half stay on" },
 				{ "Pieces", "bRuin", T::kBool, &ruin, 0, 1, "Destroyed pieces stay on, in ruins", "The parts fall, big holes open all over, straps and rims stay; it protects almost nothing until a forge mends it. Off: it falls off as before. Shields still break and fall" },
 				{ "Pieces", "iRuinSites", T::kInt, &ruinSites, 2, 30, "Ruin: places torn open", "How many places of the piece get a big hole" },
 				{ "Pieces", "fRuinEnergy", T::kFloat, &ruinEnergy, 1, 20, "Ruin: strength of its blows", "More: bigger holes" },
@@ -294,6 +297,7 @@ namespace PAD
 				{ "Break", "fCutDistance", T::kFloat, &cutDistance, 0, 10000, "Cut enemies within", "Game units. Farther, an enemy's pieces wear down but are cut when it comes closer; 0 = always" },
 				{ "Break", "iMaxCutActors", T::kInt, &maxCutActors, 0, 64, "Enemies cut at once, at most", "Player and followers always; 0 = no limit" },
 				{ "Break", "fFrameBudgetMs", T::kFloat, &frameBudgetMs, 0.5f, 50, "Work per second, at most (ms)", "Cuts shown again after a reload or a new dent: the rest waits for the next second" },
+				{ "Break", "bEaseUnderLoad", T::kBool, &easeUnderLoad, 0, 1, "Ease off when frames drop", "Under 45 frames a second in a fight: enemies get less detail, at most 3 of them are cut at once and their weapons wait; full detail again from 52" },
 				{ "Break", "bExcludeHairJewellery", T::kBool, &excludeHairJewellery, 0, 1, "Hair and jewellery never break", "Pieces worn only on hair, amulet, ring, circlet or ear slots: no wear, no cut, no tear, no chip" },
 				{ "Break", "bPreloadWorn", T::kBool, &preloadWorn, 0, 1, "Read worn meshes in advance", "What you and your followers wear is read outside combat, two meshes a second, so the first blow costs less" },
 				{ "Break", "bFirstPersonFollows", T::kBool, &firstPersonFollows, 0, 1, "First person follows third person", "In first person, a zone comes off only if it really came off on the third-person piece" },

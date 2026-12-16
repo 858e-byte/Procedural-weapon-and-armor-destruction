@@ -774,7 +774,7 @@ namespace
 			PAD::Copies::InstallPrice();
 			PAD::Cut::OnLocalReady(PAD::Wear::OnLocalReady);
 			PAD::Rigid::OnFell(PAD::Wear::OnRigidFell);
-			PAD::Render::SetRefreshTask([]() { PAD::Wear::Rebuild(); });
+			PAD::Render::SetRefreshTask([]() { PAD::Wear::RebuildDue(); });  // 0.27.8
 			ConnectCIF();
 			// other mods that work on the same blows or meshes
 			PAD::Settings::Get().locationalDamageFound = GetModuleHandleA("LocationalDamageAE.dll") != nullptr;
@@ -828,7 +828,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse, { .trampoline = true, .trampolineSize = 128 });  // 0.20.0: Copies.cpp InstallPrice
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction 0.27.5 loaded");
+	logger::info("Procedural Armor Destruction 0.29.2 loaded");
 	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

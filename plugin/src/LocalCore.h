@@ -17,6 +17,27 @@
 
 namespace PAD::Local
 {
+#ifdef PAD_LOCAL_PROFILE
+	// 0.27.9: the time of each step of Work, summed (tools\local_bench); nothing in the game
+	inline std::vector<std::pair<std::string, double>> g_stageMs;
+	inline std::chrono::steady_clock::time_point        g_stageAt;
+	inline void Stage(const char* a_name)
+	{
+		const auto now = std::chrono::steady_clock::now();
+		const double ms = std::chrono::duration<double, std::milli>(now - g_stageAt).count();
+		g_stageAt = now;
+		if (std::string_view(a_name) == "0 start")
+			return;
+		for (auto& [n, sum] : g_stageMs)
+			if (n == a_name) {
+				sum += ms;
+				return;
+			}
+		g_stageMs.emplace_back(a_name, ms);
+	}
+#else
+	inline void Stage(const char*) {}
+#endif
 	using Rule::D3;
 
 	// a 3D part as its file made it; shared by everyone who wears it. The materials are found the first time they are needed
@@ -30,6 +51,7 @@ namespace PAD::Local
 		std::once_flag            once;
 		std::string               madeOf;  // for the log
 		bool                      told = false;
+		std::atomic<bool>         warmAsked{ false };  // 0.28.1: its matter is judged ahead of the first blow (Cut::Preload)
 
 		// 0.18.1: on a piece made of bone, what was found hard is bone, each separate part of the mesh judged as one: a cold grey
 		// or blue one is not (bone is warm). It stays metal if it reflects (a belt, studs), else it is cloth (the blue scarf of
@@ -97,6 +119,10 @@ namespace PAD::Local
 				mesh.material = Material::Judge(uv, mesh.tris, Rule::Weld(p), t, Material::Prior(words, name, files[0]), Material::IsHard(words, name), &look);
 				if (Material::IsBone(words, name, files[0]))
 					Bones(Rule::Weld(p), look);
+				else if (Material::IsBrittle(words, name))  // 0.29.1: glass, stalhrim: their hard parts break as bone
+					for (auto& m : mesh.material)
+						if (m == Material::kMetal || m == Material::kMail)
+							m = Material::kBone;
 				if (std::ranges::count(mesh.material, static_cast<std::uint8_t>(Material::kWood)) > 0)
 					mesh.grain = Material::Grain(uv, mesh.tris, p, mesh.material, t.colour);
 				for (int k = 0; k < Material::kKinds; ++k)
@@ -115,6 +141,7 @@ namespace PAD::Local
 	};
 	struct Memory
 	{
+		std::vector<std::pair<const void*, std::shared_ptr<Source>>> shifted;  // 0.28.1: a part moved into the common rest pose, made once
 		std::uint64_t                                 off = 0;                 // what had come off then: a plate gone is no longer behind a hole
 		std::vector<std::pair<std::uint64_t, Landed>> landed;                  // a blow's print -> where
 		std::map<std::uint64_t, Rule::Behind>         behind;                  // a hole's print -> what is seen through it
@@ -133,6 +160,7 @@ namespace PAD::Local
 	{
 		std::shared_ptr<Source>   src;
 		std::vector<std::uint8_t> removed;  // per triangle: already off (zones, chips); empty = none
+		D3                        shift;    // 0.28.1 (ETUDE_ARMURES_0280, case 1): from this part's own rest pose to the common one
 	};
 	struct Ask
 	{
@@ -148,6 +176,8 @@ namespace PAD::Local
 		bool                              openAll = false;  // a shield: a hole may open on nothing
 		bool                              fillBody = true;  // 0.20.1: the lent body, whole around the holes (off: pictures before it)
 		bool                              fresh = false;  // the last blow is new: what comes off now falls
+		bool                              warmOnly = false;  // 0.28.1 (ETUDE_ARMURES_0280, case 2: a first blow of 1.4 to 4.2 s on armours of many
+		                                                     // parts, nearly all of it judging the matter of every part): only that, ahead of the fight
 		int                               rank = 2;       // 0.26.0 (idea 19): 0 the player, 1 a follower, 2 anyone else: the lower first
 	};
 
@@ -177,6 +207,7 @@ namespace PAD::Local
 		D3                        fallAt;        // where the newest piece came off
 		bool                      fell = false;
 		int                       fellOf = 0;    // its material
+		int                       shards = 1;    // 0.29.2: a weapon of glass or bone: its far end falls in so many pieces
 	};
 
 	inline std::uint64_t Print(const D3& p, int a_more = 0)
@@ -560,8 +591,9 @@ namespace PAD::Local
 	}
 
 	template <class Load>
-	Answer Work(Ask& a, Load&& a_load, const std::vector<Material::Fix>& a_fixes)
+	Answer WorkIn(Ask& a, Load&& a_load, const std::vector<Material::Fix>& a_fixes)
 	{
+		Stage("0 start");
 		Answer out;
 		out.parts.resize(a.parts.size());
 		if (a.weapon) {
@@ -580,10 +612,13 @@ namespace PAD::Local
 			}
 			out.fell = a.fresh && r.snapped;
 			out.fallAt = r.at;
+			out.shards = r.shards;
 			return out;
 		}
 		for (auto& p : a.parts)
 			p.src->Ready(a_load, a_fixes);
+		if (a.warmOnly)
+			return out;
 		// 0.26.0 (idea 18): splitting and pushing in on a few threads more, as the places of step 2 (the same result)
 		a.params.quiet = a.quiet;
 		a.params.helpers = static_cast<int>((std::min)(1u, std::thread::hardware_concurrency() / 8));  // 0.27.1: one at most (his frames in fights)
@@ -593,7 +628,7 @@ namespace PAD::Local
 			const Damage::Hit last = a.hits.back();
 			a.hits.pop_back();
 			a.fresh = false;
-			Work(a, a_load, a_fixes);
+			WorkIn(a, a_load, a_fixes);
 			a.fresh = true;
 			a.hits.push_back(last);
 		}
@@ -609,6 +644,7 @@ namespace PAD::Local
 			// a blow on what has come off since is asked again
 			std::erase_if(mem.landed, [&](auto& x) { return x.second.part >= 0 && (x.second.part >= static_cast<int>(a.parts.size()) || !a.parts[static_cast<std::size_t>(x.second.part)].removed.empty()); });
 		}
+		Stage("ready");  // 0.27.9: local_bench only
 		// 1. where each blow landed
 		std::vector<std::vector<Damage::Hit>> hits(a.parts.size());
 		std::vector<std::vector<Landed>>      on(a.parts.size());
@@ -667,6 +703,7 @@ namespace PAD::Local
 			});
 			Damage::Edges(m, s.pos, sites[i]);
 		}
+		Stage("1 landed");  // 0.27.9: local_bench only
 		// 2. which of them may open: something must be seen through the hole
 		for (std::size_t i = 0; i < a.parts.size(); ++i) {
 			if (sites[i].empty())
@@ -787,9 +824,11 @@ namespace PAD::Local
 				for (auto& x : more)
 					x.join();
 			}
+			Stage("2 may open");
 			// 3. the mesh as it is now
 			auto& o = out.parts[i];
 			o.r = Damage::Build(base[i], sites[i], a.params, may);
+			Stage("3 build");
 			o.touched = true;
 			const auto p = Damage::Positions(o.r.mesh);
 			gone += area(p, o.r.gone);
@@ -837,6 +876,7 @@ namespace PAD::Local
 				}
 			o.r.rim = o.r.mesh.tris.size();
 		};
+		Stage("holes listed");  // 0.27.9: local_bench only
 		// 0.23.0: where each spell touched, the places close together as one
 		{
 			std::vector<Damage::Tint> all;
@@ -887,6 +927,7 @@ namespace PAD::Local
 			if (Damage::AddColours(out.parts[j].r.mesh))
 				Damage::Paint(out.parts[j].r.mesh, tints);
 		}
+		Stage("spells");  // 0.27.9: local_bench only
 		// 0.18.1: the cracks of bone are dark lines
 		for (auto& o : out.parts) {
 			if (!o.touched || std::ranges::none_of(o.r.sites, [](auto& s) { return s.material == Material::kBone || s.cold > 0.0f; }))
@@ -927,6 +968,7 @@ namespace PAD::Local
 				Rule::WritePosition(&o.r.mesh.raw[v * o.r.mesh.stride], static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
 			}
 		}
+		Stage("bone cracks");  // 0.27.9: local_bench only
 		// 0.26.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: through the holes of 12 armours of his game, 22 % of the rays met
 		// the back of a layer, the body being behind it two times in three, most often less than 3 units behind the hole). Many armours are made of two
 		// sheets: the outside, and a lining turned to the body right behind it. A blow cut the outside only when the lining was another 3D part or another
@@ -993,6 +1035,7 @@ namespace PAD::Local
 					}
 				}
 		auto Lined = [](const Damage::Site& s) { return s.chunk > 0 && s.removed > 0 && (!s.burnt || s.material == Material::kCloth || (s.material == Material::kMetal && s.chunk > 3.2f)) && s.material != Material::kFur; };
+		Stage("insides 0.26.0");  // 0.27.9: local_bench only
 		// 0.20.1: cloth too (his capture: the world seen through a robe, between the legs), and as far as the other side of a skirt
 		// the inside of a plate is drawn where a piece went: through the hole one sees metal, not the world behind (0.13.0)
 		std::vector<std::size_t> linedFrom(out.parts.size(), SIZE_MAX);  // 0.27.0: where each part's insides begin
@@ -1063,6 +1106,7 @@ namespace PAD::Local
 			}
 		}
 		const auto seen = out.show;  // 0.24.0: what is right behind a hole
+		Stage("cloth");  // 0.27.9: local_bench only
 		// 0.20.1: the body lent under the holes, whole around them (Rule::FillBody)
 		// also where another layer was seen straight behind a hole: looked at from the side, one saw past it
 		if (a.body && a.fillBody && (std::ranges::any_of(out.show, [](auto v) { return v != 0; }) ||
@@ -1093,12 +1137,14 @@ namespace PAD::Local
 			}
 			Rule::FillBody(in, sel, *a.body, out.show);
 		}
+		Stage("body: FillBody");
 		// the body lent under the holes goes in with the dents: it must not come out through them
 		if (a.body) {
 			// 0.23.0: nor through the armour itself, when its shape is not quite the body's (Inside: worked out once)
 			if (mem.inside.size() != a.body->pos.size())
 				mem.inside = Inside(a.parts, *a.body, &mem.limit, &mem.outside, &mem.way);
 			out.sunk = mem.inside;
+			Stage("body: Inside");
 			// 0.24.0: what would still come out beside the armour is not drawn, but right behind a hole
 			// 0.25.0 (his test: some places empty): nor within five units of one, for it is looked at from the side too; and only what is outside by all
 			// its corners. Where the whole armour shows nothing (2), one corner is enough
@@ -1123,6 +1169,7 @@ namespace PAD::Local
 			}
 		}
 #ifndef PAD_NO_RIM_BODY
+		Stage("body: outside check");  // 0.27.9: local_bench only
 		// 0.27.5 (his test of the 0.27.4, Wind Ruler, front hole looked at from the side: "as if a part of the body did not exist"): the body was shown
 		// under the hole only; looked at slantwise, one sees past the hole's edge, between the plate left and the flesh, and there was the inside of the
 		// armour. The skin under the plate goes on for kRimBody units around what is shown (under the plate: hidden from the front), before the flesh
@@ -1213,6 +1260,7 @@ namespace PAD::Local
 							q.x *= may / l, q.y *= may / l, q.z *= may / l;
 				}
 		}
+		Stage("body under, 0.27.5");  // 0.27.9: local_bench only
 		// 0.27.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: nearly all the dark seen through the holes was these insides,
 		// often with the skin shown right behind them). An inside stands where the back of the armour would be seen through a hole, so that the world
 		// is not; where skin is shown behind it, the back of the armour is not drawn by the game and that skin is what one should see: it goes
@@ -1265,6 +1313,92 @@ namespace PAD::Local
 					h = (h ^ (f[0] | static_cast<std::uint64_t>(f[1]) << 21 | static_cast<std::uint64_t>(f[2]) << 42)) * 1099511628211ull, h ^= h >> 29;
 				o.print = h | 1;
 			}
+		Stage("before end (insides 0.27.0)");  // 0.27.9: local_bench only
+		return out;
+	}
+
+	// 0.28.1 (ETUDE_ARMURES_0280, case 1: 19 armours of 450, the Bonemold cuirass of Dragonborn among them): the parts of one piece are
+	// not always made in the same rest pose (one 120 units lower, as the game's own, another at the body's height). The blows and the
+	// body are in the pose of the first part, and Land looks no farther than 26 units: a part made elsewhere was never struck. Each part
+	// is moved into the common pose for the work (a copy, kept), and what comes out of it is moved back into its own
+	inline std::shared_ptr<Source> Shifted(const Source& a_src, const D3& a_by)
+	{
+		auto o = std::make_shared<Source>();
+		o->mesh = a_src.mesh;
+		o->pos = a_src.pos;
+		for (auto& q : o->pos)
+			q = q + a_by;
+		for (std::size_t v = 0; v < o->mesh.Count(); ++v) {
+			auto*      at = &o->mesh.raw[v * o->mesh.stride];
+			const auto q = Rule::ReadPosition(at);
+			Rule::WritePosition(at, static_cast<float>(q.x + a_by.x), static_cast<float>(q.y + a_by.y), static_cast<float>(q.z + a_by.z));
+		}
+		o->name = a_src.name, o->words = a_src.words;
+		for (int k = 0; k < 3; ++k)
+			o->files[k] = a_src.files[k];
+		o->skin = a_src.skin, o->twoSided = a_src.twoSided, o->madeOf = a_src.madeOf, o->told = true;
+		std::call_once(o->once, []() {});  // its matter is the source's, judged already
+		return o;
+	}
+
+	template <class Load>
+	Answer Work(Ask& a, Load&& a_load, const std::vector<Material::Fix>& a_fixes)
+	{
+		// 0.29.1: how the metal of this piece stands fire and blows (once here: WorkIn calls itself)
+		if (!a.weapon && !a.parts.empty() && a.parts[0].src) {
+			const auto t = Material::TemperOf(a.parts[0].src->words + " " + a.parts[0].src->name);
+			a.params.melt *= t.melt, a.params.toughness *= t.tough, a.params.chunkScale *= t.shard;
+		}
+		const auto moved = [](const Part& p) { return p.shift.Dot(p.shift) > 1e-6; };
+		if (a.warmOnly || std::ranges::none_of(a.parts, moved))
+			return WorkIn(a, a_load, a_fixes);
+		if (!a.memory)
+			a.memory = std::make_shared<Memory>();
+		std::vector<std::shared_ptr<Source>> own(a.parts.size());
+		std::vector<D3>                      by(a.parts.size());
+		for (std::size_t i = 0; i < a.parts.size(); ++i) {
+			auto& p = a.parts[i];
+			if (!moved(p))
+				continue;
+			p.src->Ready(a_load, a_fixes);
+			auto& kept = a.memory->shifted;
+			auto  it = std::ranges::find_if(kept, [&](auto& e) { return e.first == p.src.get(); });
+			if (it == kept.end()) {
+				kept.emplace_back(p.src.get(), Shifted(*p.src, p.shift));
+				it = kept.end() - 1;
+			}
+			own[i] = std::move(p.src);
+			by[i] = p.shift;
+			p.src = it->second;
+			p.shift = D3();
+		}
+		Answer out = WorkIn(a, a_load, a_fixes);
+		for (std::size_t i = 0; i < a.parts.size(); ++i) {
+			if (!own[i])
+				continue;
+			a.parts[i].src = std::move(own[i]);
+			a.parts[i].shift = by[i];
+			const D3 back = by[i] * -1.0;
+			if (i < out.parts.size() && out.parts[i].touched) {
+				auto& r = out.parts[i].r;
+				for (std::size_t v = 0; v < r.mesh.Count(); ++v) {
+					auto*      at = &r.mesh.raw[v * r.mesh.stride];
+					const auto q = Rule::ReadPosition(at);
+					Rule::WritePosition(at, static_cast<float>(q.x + back.x), static_cast<float>(q.y + back.y), static_cast<float>(q.z + back.z));
+				}
+				for (auto& site : r.sites) {
+					site.pos = site.pos + back;
+					for (auto& m : site.marks)
+						m.pos = m.pos + back;
+				}
+			}
+			if (i < out.spells.size())
+				for (auto& t : out.spells[i])
+					t.pos = t.pos + back;
+			for (auto& h : out.holes)
+				if (h.part == static_cast<int>(i))
+					h.pos = h.pos + back;
+		}
 		return out;
 	}
 }

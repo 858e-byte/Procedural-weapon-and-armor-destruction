@@ -1304,6 +1304,31 @@ namespace PAD::Rule
 					lo = { (std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z) };
 					hi = { (std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z) };
 				}
+		// 0.27.9 (tools\local_bench, Wind Ruler: this step was 80 % of a blow's work, and grew with every hole): each body triangle
+		// looked at every point of what went; now only those in the cells of a grid around it (the same answer)
+		const auto cellOf = [&](const D3& p) {
+			return std::array<std::int64_t, 3>{ static_cast<std::int64_t>(std::floor((p.x - lo.x) / kReach)), static_cast<std::int64_t>(std::floor((p.y - lo.y) / kReach)),
+				static_cast<std::int64_t>(std::floor((p.z - lo.z) / kReach)) };
+		};
+		const auto keyOf = [](std::int64_t a_x, std::int64_t a_y, std::int64_t a_z) {
+			return (static_cast<std::uint64_t>(a_x + (1 << 20)) << 42) ^ (static_cast<std::uint64_t>(a_y + (1 << 20)) << 21) ^ static_cast<std::uint64_t>(a_z + (1 << 20));
+		};
+		std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> cells;
+		for (std::size_t i = 0; i < went.size(); ++i) {
+			const auto c = cellOf(went[i]);
+			cells[keyOf(c[0], c[1], c[2])].push_back(static_cast<std::uint32_t>(i));
+		}
+		const auto closeToWent = [&](const D3& a_at) {
+			const auto c = cellOf(a_at);
+			for (std::int64_t x = c[0] - 1; x <= c[0] + 1; ++x)
+				for (std::int64_t y = c[1] - 1; y <= c[1] + 1; ++y)
+					for (std::int64_t z = c[2] - 1; z <= c[2] + 1; ++z)
+						if (auto it = cells.find(keyOf(x, y, z)); it != cells.end())
+							for (auto i : it->second)
+								if (const D3 d = went[i] - a_at; d.Dot(d) < kReach * kReach)
+									return true;
+			return false;
+		};
 		std::size_t added = 0;
 		io_show.resize(a_body.tris.size(), 0);
 		for (std::size_t t = 0; t < a_body.tris.size(); ++t) {
@@ -1312,7 +1337,7 @@ namespace PAD::Rule
 			const RayTri r = MakeRayTri(a_body, t);
 			if (r.flat || r.mid.x < lo.x - kReach || r.mid.y < lo.y - kReach || r.mid.z < lo.z - kReach || r.mid.x > hi.x + kReach || r.mid.y > hi.y + kReach || r.mid.z > hi.z + kReach)
 				continue;
-			if (std::ranges::none_of(went, [&](auto& p) { const D3 d = p - r.mid; return d.Dot(d) < kReach * kReach; }))
+			if (!closeToWent(r.mid))
 				continue;
 			if (grid.Cast(r.mid, r.unit, false, 0.0, kFar) || !grid.Cast(r.mid, r.unit * -1.0, false, -kOver, kUnder)) {
 				io_show[t] = 1;

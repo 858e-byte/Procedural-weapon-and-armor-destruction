@@ -29,6 +29,7 @@
 #include "HairFit.h"
 #include "Settings.h"
 #include "ShaderHook.h"
+#include "Watch.h"
 
 #include <bit>
 #include <numeric>
@@ -50,6 +51,7 @@ namespace PAD::Cut
 			bool                               marked = false;  // ... worked out
 			std::uint64_t                      drawn = 0;       // 0.25.0: the print of what shown holds (0: not known)
 			int                                tries = 0;       // 0.26.0 (idea 21): the local lists failed this many times in a row
+			std::chrono::steady_clock::time_point nextTry{};   // 0.27.7: ... and are not tried again before this
 			RE::NiPointer<RE::NiExtraData>     base;          // 0.18.0: RaceMenu's own copy of its vertices, set aside (KeepShapeData)
 		};
 		std::deque<Tracked> g_tracked;  // a deque: Apply keeps pointers into it while it adds
@@ -193,16 +195,52 @@ namespace PAD::Cut
 		// 0.16.0: our own partition to draw from. The engine's deep copy gives every partition new vertex and index lists
 		// and a new GPU index buffer; we only accept it when nothing of it is still shared with the source (changing a
 		// shared list would change every actor wearing the same armour).
+		// 0.27.7 (his log of the 0.27.6: a bandit chief's Nordic Armor, its four shapes refused at once): which check refused
+		// the last copy, for the log
+		std::string g_copyWhy;
+
+		// 0.27.8: a partition of the source with no GPU triangle list: the game draws nothing from it (its armour's empty
+		// partitions; Reduce leaves them alone too)
+		bool Unused(const RE::BSGraphics::TriShape* a_source)
+		{
+			return a_source && !a_source->indexBuffer;
+		}
+
 		bool SharesNothing(const RE::NiSkinPartition* a_copy, const RE::NiSkinPartition* a_src)
 		{
-			if (a_copy == a_src || a_copy->numPartitions != a_src->numPartitions || a_copy->vertexCount != a_src->vertexCount)
+			if (a_copy == a_src) {
+				g_copyWhy = "the copy is the source itself";
 				return false;
+			}
+			if (a_copy->numPartitions != a_src->numPartitions) {
+				g_copyWhy = std::format("{} partition(s) instead of {}", a_copy->numPartitions, a_src->numPartitions);
+				return false;
+			}
+			if (a_copy->vertexCount != a_src->vertexCount) {
+				g_copyWhy = std::format("{} vertices instead of {}", a_copy->vertexCount, a_src->vertexCount);
+				return false;
+			}
 			for (std::uint32_t j = 0; j < a_copy->numPartitions; ++j) {
 				const auto* mine = a_copy->partitions[j].buffData;
 				const auto* source = a_src->partitions[j].buffData;
-				const bool  sameCount = a_copy->partitions[j].triangles == a_src->partitions[j].triangles;
-				if (!sameCount || !mine || mine == source || !mine->rawIndexData || !mine->indexBuffer || (source && mine->indexBuffer == source->indexBuffer))
-					return false;
+				const auto  where = std::format("partition {} of {}", j + 1, a_copy->numPartitions);
+				if (a_copy->partitions[j].triangles != a_src->partitions[j].triangles)
+					g_copyWhy = std::format("{}: {} triangles instead of {}", where, a_copy->partitions[j].triangles, a_src->partitions[j].triangles);
+				else if (!mine)
+					g_copyWhy = std::format("{}: no lists at all{}", where, source ? "" : " (nor in the source)");
+				else if (mine == source)
+					g_copyWhy = std::format("{}: the same lists as the source", where);
+				else if (Unused(source) && !mine->indexBuffer)
+					continue;  // 0.27.8 (his log of the 0.27.7: a Nordic Armor and a kilt): a partition the game draws nothing from, and nor do we
+				else if (!mine->rawIndexData)
+					g_copyWhy = std::format("{}: no triangle list on the CPU (source: {})", where, source && source->rawIndexData ? "has one" : "none either");
+				else if (!mine->indexBuffer)
+					g_copyWhy = std::format("{}: no triangle list on the GPU (source: {})", where, source && source->indexBuffer ? "has one" : "none either");
+				else if (source && mine->indexBuffer == source->indexBuffer)
+					g_copyWhy = std::format("{}: the same GPU triangle list as the source", where);
+				else
+					continue;
+				return false;
 			}
 			return true;
 		}
@@ -212,7 +250,43 @@ namespace PAD::Cut
 			RE::NiPointer<RE::NiObject> object;
 			a_src->CreateDeepCopy(object);
 			RE::NiPointer<RE::NiSkinPartition> ours(object ? netimmerse_cast<RE::NiSkinPartition*>(object.get()) : nullptr);
-			return ours && SharesNothing(ours.get(), a_src) ? ours : nullptr;
+			if (!ours) {
+				g_copyWhy = object ? "the engine's copy is not a skin partition" : "the engine gave no copy";
+				return nullptr;
+			}
+			// 0.28.0 (his log of the 0.27.9: the Nordic Armor's empty partitions, "the copy shares its triangle list"): the engine's copy of a
+			// partition it draws nothing from keeps the source's own lists. Freed with the copy, they would be freed under the source too: they
+			// get lists of their own, the same triangles
+			if (ours.get() != a_src && ours->numPartitions == a_src->numPartitions)
+				for (std::uint32_t j = 0; j < ours->numPartitions; ++j) {
+					auto&       part = ours->partitions[j];
+					const auto& theirs = a_src->partitions[j];
+					auto*       mine = part.buffData;
+					if (!mine || !Unused(theirs.buffData) || mine == theirs.buffData)
+						continue;
+					const std::size_t count = (std::max)(std::size_t{ 3 }, static_cast<std::size_t>(part.triangles) * 3), have = static_cast<std::size_t>(part.triangles) * 3;
+					if (mine->rawIndexData && mine->rawIndexData == theirs.buffData->rawIndexData) {
+						auto* own = static_cast<std::uint16_t*>(RE::malloc(count * sizeof(std::uint16_t)));
+						if (!own) {
+							mine->rawIndexData = nullptr;  // never freed twice; the check below refuses the copy
+							continue;
+						}
+						std::fill_n(own, count, std::uint16_t{ 0 });
+						std::copy_n(theirs.buffData->rawIndexData, have, own);
+						mine->rawIndexData = own;
+					}
+					if (part.triList && part.triList == theirs.triList) {
+						auto* own = static_cast<std::uint16_t*>(RE::NiMalloc(count * sizeof(std::uint16_t)));
+						if (!own) {
+							part.triList = nullptr;
+							continue;
+						}
+						std::fill_n(own, count, std::uint16_t{ 0 });
+						std::copy_n(theirs.triList, have, own);
+						part.triList = own;
+					}
+				}
+			return SharesNothing(ours.get(), a_src) ? ours : nullptr;
 		}
 
 		bool HasColours(RE::NiSkinPartition* a_p)
@@ -334,6 +408,8 @@ namespace PAD::Cut
 				if (list.empty())
 					list.assign(3, 0);
 				auto& part = a_copy->partitions[j];
+				if (Unused(part.buffData) || !part.buffData->rawIndexData)
+					continue;  // 0.27.8: the game draws nothing from it: neither do we
 				std::ranges::copy(list, part.buffData->rawIndexData);
 				if (part.triList)
 					std::ranges::copy(list, part.triList);
@@ -395,7 +471,10 @@ namespace PAD::Cut
 			return false;
 		}
 
-		std::uint32_t ZoneKey(const Look& a_look) { return (a_look.zones & 0xFF) | ((a_look.hang & 0xFF) << 8) | ((a_look.hangMore & 0xFF) << 16); }
+		std::uint32_t ZoneKey(const Look& a_look)
+		{
+			return (a_look.zones & 0xFF) | ((a_look.hang & 0xFF) << 8) | ((a_look.hangMore & 0xFF) << 16) | (a_look.chest ? (a_look.chest < 0 ? 1u : 2u) << 24 : 0u);  // 0.28.2: a split breastplate
+		}
 
 		bool UpToDate(const Tracked* a_tr, RE::NiSkinInstance* a_skin, const Look& a_look)
 		{
@@ -1475,14 +1554,32 @@ namespace PAD::Cut
 				}
 			}
 			auto copy = PrivateCopy(a_src);
-			if (!copy)
-				return No("the engine made no private copy");
+			if (!copy) {
+				static std::string text;  // 0.27.7: which check refused it
+				text = "the engine made no private copy: " + g_copyWhy;
+				return No(text.c_str());
+			}
 			std::unordered_set<const void*> seen;
 			for (std::uint32_t j = 0; j < copy->numPartitions; ++j) {
 				auto *mine = copy->partitions[j].buffData, *theirs = a_src->partitions[j].buffData;
-				if (lists[j].size() / 3 > 65535 || !mine->rawVertexData || mine->rawVertexData == theirs->rawVertexData || mine->rawIndexData == theirs->rawIndexData ||
-					(mine->vertexDesc.GetSize() != a_stride && mine->vertexDesc.GetSize() + 4 != a_stride) || (a_desc & 0xF) * 4 != a_stride || !seen.insert(mine).second || !seen.insert(mine->rawIndexData).second)
-					return No("the copy shares its lists, or another vertex size");  // only lists that are ours alone are replaced
+				// only lists that are ours alone are replaced (0.27.7: each refusal says which check, and a source with no lists is no crash)
+				const char* why = nullptr;
+				if (lists[j].size() / 3 > 65535)
+					why = "the copy: too many triangles in one partition";
+				else if (!mine->rawVertexData)
+					why = "the copy: no vertex list on the CPU";
+				else if (theirs && mine->rawVertexData == theirs->rawVertexData)
+					why = "the copy shares its vertex list";
+				else if (theirs && mine->rawIndexData && mine->rawIndexData == theirs->rawIndexData)
+					why = "the copy shares its triangle list";
+				else if (Unused(theirs) && !lists[j].empty())
+					why = "the copy: triangles in a partition the game does not draw";
+				else if ((mine->vertexDesc.GetSize() != a_stride && mine->vertexDesc.GetSize() + 4 != a_stride) || (a_desc & 0xF) * 4 != a_stride)
+					why = "the copy: another vertex size";
+				else if (!seen.insert(mine).second || (mine->rawIndexData && !seen.insert(mine->rawIndexData).second))
+					why = "the copy: two partitions share their lists";
+				if (why)
+					return No(why);
 			}
 			ID3D11Buffer* vertices = nullptr;
 			{
@@ -1532,6 +1629,8 @@ namespace PAD::Cut
 				auto& part = copy->partitions[j];
 				auto* shape = part.buffData;
 				auto& l = lists[j];
+				if (Unused(a_src->partitions[j].buffData))
+					continue;  // 0.27.8: left as the game has it, drawing nothing
 				if (l.empty())
 					l.assign(3, 0);  // an emptied partition keeps one empty triangle
 				const std::size_t bytes = l.size() * sizeof(std::uint16_t);
@@ -1598,7 +1697,31 @@ namespace PAD::Cut
 		}
 
 		// the blows of a_look in the rest pose of a piece (a_first: first person, where only the arms are)
-		std::vector<Damage::Hit> HitsOf(const Look& a_look, const std::vector<RE::NiSkinInstance*>& a_skins, bool a_first)
+		// 0.28.1 (ETUDE_ARMURES_0280, case 1): where a part's own rest pose sits in a_ref's, by a bone both are bound to. Only a move is
+		// taken (the parts seen were 57 to 120 units apart, never turned); a turned or scaled one is left as it was (false)
+		bool ShiftTo(RE::NiSkinInstance* a_ref, RE::NiSkinInstance* a_part, Rule::D3& o_by)
+		{
+			o_by = {};
+			if (!a_ref || !a_part || a_ref == a_part || !a_ref->skinData || !a_part->skinData || !a_ref->bones || !a_part->bones)
+				return true;
+			for (std::uint32_t i = 0; i < a_part->skinData->GetBoneCount(); ++i)
+				for (std::uint32_t j = 0; j < a_ref->skinData->GetBoneCount(); ++j)
+					if (a_part->bones[i] && a_part->bones[i] == a_ref->bones[j]) {
+						const RE::NiTransform t = a_ref->skinData->GetBoneData()[j].skinToBone.Invert() * a_part->skinData->GetBoneData()[i].skinToBone;
+						bool                  plain = std::fabs(t.scale - 1.0f) < 1e-3f;
+						for (int r = 0; r < 3; ++r)
+							for (int c = 0; c < 3; ++c)
+								plain = plain && std::fabs(t.rotate.entry[r][c] - (r == c ? 1.0f : 0.0f)) < 1e-3f;
+						if (!plain)
+							return false;
+						if (t.translate.Length() > 0.05f)
+							o_by = Rule::D3(t.translate);
+						return true;
+					}
+			return true;  // no bone in common: nothing known
+		}
+
+		std::vector<Damage::Hit> HitsOf(const Look& a_look, const std::vector<RE::NiSkinInstance*>& a_skins, bool a_first, const std::vector<Rule::D3>* a_shifts = nullptr)
 		{
 			std::vector<Damage::Hit> out;
 			for (auto& b : *a_look.blows) {
@@ -1606,11 +1729,13 @@ namespace PAD::Cut
 				if (a_first && (z < 0 || z > 3))
 					continue;
 				bool found = false;
-				for (auto* skin : a_skins) {
+				for (std::size_t k = 0; k < a_skins.size(); ++k) {
+					auto* skin = a_skins[k];
 					for (std::uint32_t i = 0; i < skin->skinData->GetBoneCount() && !found; ++i)
 						if (skin->bones[i] && skin->bones[i]->name == b.bone) {
 							const auto toMesh = skin->skinData->GetBoneData()[i].skinToBone.Invert();
-							out.push_back({ Rule::D3(toMesh * b.local), Rule::D3(toMesh.rotate * b.dirLocal), b.strength,
+							const auto by = a_shifts && k < a_shifts->size() ? (*a_shifts)[k] : Rule::D3();  // 0.28.1: into the common rest pose
+							out.push_back({ Rule::D3(toMesh * b.local) + by, Rule::D3(toMesh.rotate * b.dirLocal), b.strength,
 								static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)) });
 							found = true;
 						}
@@ -1710,7 +1835,9 @@ namespace PAD::Cut
 				auto player = RE::PlayerCharacter::GetSingleton();
 				if (player && s.cutDistance > 0.0f && a_actor->GetPosition().GetDistance(player->GetPosition()) > s.cutDistance)
 					return false;
-				if (s.maxCutActors > 0 && !g_cutActors.contains(a_actor->GetFormID()) && static_cast<int>(g_cutActors.size()) >= s.maxCutActors)
+				// 0.27.9: under strain (Watch::Strained), 3 at most: those already cut stay, a new one waits
+				const int most = Watch::Strained() ? (s.maxCutActors > 0 ? (std::min)(s.maxCutActors, 3) : 3) : s.maxCutActors;
+				if (most > 0 && !g_cutActors.contains(a_actor->GetFormID()) && static_cast<int>(g_cutActors.size()) >= most)
 					return false;
 			}
 		}
@@ -1824,11 +1951,33 @@ namespace PAD::Cut
 			std::vector<const char*>  extraWhat;
 			std::vector<int>          extraChip;  // the chip's index in the look's list, -1 for a tear
 			std::vector<std::uint8_t> remove;
+			std::vector<std::uint8_t> chest;  // 0.28.2: the half of the breastplate that goes, once the body can be shown under it
 			std::vector<std::uint8_t> hang[kZoneCount];  // triangles of a part that hangs
 			int                       local = -1;  // its place in the local damage's answer
 		};
 		std::vector<Geo> geos;
 		bool             allUpToDate = true;
+		// 0.28.2: where the breastplate splits, in the rest pose of the part it was found on (the body under it is put there too)
+		struct ChestCut
+		{
+			RE::NiSkinInstance* skin = nullptr;  // the part whose rest pose this is; null: no split
+			RE::NiPoint3        mid;
+			float               top = 0.0f, bottom = 0.0f, wide = 0.0f, seed = 0.0f, side = 0.0f;
+			bool                shortTop = false;  // a short top (a bikini, a bra): a smaller piece of it, not its half
+			// a_more: a little wider (the body under it, so that no gap shows at the ragged edge)
+			bool Takes(const RE::NiPoint3& m, float a_more = 0.0f) const
+			{
+				const float wave = 1.6f * std::sin(m.z * 0.55f + seed) + 0.8f * std::sin(m.z * 1.9f + 2.0f * seed) - a_more;
+				const float rim = 1.2f * std::sin(m.x * 0.8f + seed);
+				const float s = (m.x - mid.x) * side;
+				if (shortTop) {
+					const float h = top - bottom;
+					return m.y > mid.y + 2.0f - a_more && m.z < top - 0.15f * h + rim + a_more && m.z > bottom + 0.35f * h + rim - a_more && s > wave &&
+					       s < 0.55f * wide + 0.6f * wave + 2.0f * a_more;
+				}
+				return m.y > mid.y + 2.0f - a_more && m.z < top + rim + a_more && m.z > bottom + rim - a_more && s > wave && s < wide + 0.6f * wave + 2.0f * a_more;
+			}
+		} chestCut;
 		ForEachArmorGeometry(a_actor, a_armor, [&](RE::BSGeometry* g) {
 			auto skin = g->GetGeometryRuntimeData().skinInstance.get();
 			if (!skin || !skin->skinData || !skin->bones || !skin->skinPartition || IsCollision(g))
@@ -1993,6 +2142,76 @@ namespace PAD::Cut
 					}
 				}
 			}
+			// 0.28.2 (his test of the 0.28.1): a cuirass in ruins, its breastplate split down the front. In the rest pose: before the
+			// spine (+y), from the bottom of the ribs (Spine) to below the neck, on one side of a ragged line down the middle. Its back,
+			// the skirt under it, the collar and the arms stay
+			if (a_look.chest && !a_firstPerson && !geo.skinBody) {
+				// the spine's points in this part's rest pose; a part not bound to them (a breastplate on Spine1 only) takes those of
+				// another part of the piece (their rest poses are the same but in the rare case 1 of ETUDE_ARMURES_0280)
+				// (most cuirasses have no neck bone: the collarbones then; no Spine either: Spine1 or the pelvis, a little moved)
+				auto at = [&](const char* a_bone, RE::NiPoint3& o_p) {
+					if (ToRest(geo.skin, Dent{ a_bone, {}, {}, 0.0f, 0.0f }, o_p))
+						return true;
+					for (auto& other : geos)
+						if (&other != &geo && !other.skinBody && ToRest(other.skin, Dent{ a_bone, {}, {}, 0.0f, 0.0f }, o_p))
+							return true;
+					return false;
+				};
+				// 0.28.2 (all of his 450): any bone of the torso says where Spine2 is (the skeleton's rest pose: Spine 18.5 under it,
+				// Spine1 9.8, the pelvis 22.3, the neck 21.9 over it, the collarbones 18.5 over it and 8.4 before it)
+				static constexpr struct
+				{
+					const char* bone;
+					float       dy, dz;
+				} kToSpine2[]{ { "NPC Spine2 [Spn2]", 0.0f, 0.0f }, { "NPC Spine1 [Spn1]", -1.0f, 9.8f }, { "NPC Spine [Spn0]", -0.7f, 18.5f },
+					{ "NPC Neck [Neck]", -2.9f, -21.9f }, { "NPC Pelvis [Pelv]", -5.9f, 22.3f } };
+				RE::NiPoint3 mid, low, high, l, r;
+				bool         known = false;
+				for (const auto& k : kToSpine2)
+					if (!known && at(k.bone, mid)) {
+						mid.y += k.dy, mid.z += k.dz;
+						known = true;
+					}
+				const bool collar = at("NPC L Clavicle [LClv]", l) && at("NPC R Clavicle [RClv]", r);
+				if (!known && collar) {
+					mid = (l + r) * 0.5f;
+					mid.y -= 8.4f, mid.z -= 18.5f;
+					known = true;
+				}
+				if (!at("NPC Spine [Spn0]", low))
+					low = { mid.x, mid.y, mid.z - 18.5f };
+				if (at("NPC Neck [Neck]", high)) {
+				} else if (collar) {
+					high = (l + r) * 0.5f;
+					high.z += 3.0f;
+				} else {
+					high = { mid.x, mid.y, mid.z + 21.9f };
+				}
+				// the arms stay: no further out than the chest, a little past the upper arm's bone
+				float wide = 15.0f;
+				if (RE::NiPoint3 arm; at(a_look.chest < 0 ? "NPC L UpperArm [LUar]" : "NPC R UpperArm [RUar]", arm))
+					wide = 1.15f * std::fabs(arm.x - mid.x);  // the bone sits 13 units out, the chest is 15 wide (arms hang beside it)
+				if (known && high.z - low.z > 8.0f) {
+					ChestCut c;
+					c.skin = geo.skin;
+					c.mid = mid;
+					c.top = high.z - 0.12f * (high.z - low.z);
+					c.bottom = low.z - 0.05f * (high.z - low.z);
+					c.wide = wide;
+					c.seed = static_cast<float>(a_armor->GetFormID() % 89) * 0.41f;
+					c.side = static_cast<float>(a_look.chest);
+					std::vector<std::uint8_t> sel(geo.m->tris.size(), 0);
+					for (std::size_t t = 0; t < geo.m->tris.size(); ++t) {
+						const auto& tri = geo.m->tris[t];
+						sel[t] = c.Takes((geo.m->pos[tri[0]] + geo.m->pos[tri[1]] + geo.m->pos[tri[2]]) / 3.0f) ? 1 : 0;
+					}
+					if (std::ranges::any_of(sel, [](auto v) { return v != 0; })) {
+						geo.chest = std::move(sel);  // taken off below, once the body under it is shown
+						if (!chestCut.skin)
+							chestCut = c;
+					}
+				}
+			}
 			for (auto& sel : geo.extra)
 				for (std::size_t t = 0; t < sel.size(); ++t)
 					geo.remove[t] |= sel[t];
@@ -2119,6 +2338,63 @@ namespace PAD::Cut
 						of[i]->remove[t] |= sel[i][t];
 				}
 			}
+		}
+
+		// 0.28.2: the split breastplate: the wearer's own body under it (an armour with its own skin inside needs none). If it cannot
+		// be shown, the breastplate stays whole (no hole on nothing)
+		if (chestCut.skin) {
+			// a short top (bikinis, bras: a third or more of the piece would go): a smaller piece of it falls
+			double all = 0.0, taken = 0.0;
+			auto   area = [](const Mesh& a_m, std::size_t a_t) { return static_cast<double>((a_m.pos[a_m.tris[a_t][1]] - a_m.pos[a_m.tris[a_t][0]]).Cross(a_m.pos[a_m.tris[a_t][2]] - a_m.pos[a_m.tris[a_t][0]]).Length()); };
+			for (auto& geo : geos)
+				if (geo.read && !geo.skinBody)
+					for (std::size_t t = 0; t < geo.m->tris.size(); ++t) {
+						const double a = area(*geo.m, t);
+						all += a;
+						if (t < geo.chest.size() && geo.chest[t])
+							taken += a;
+					}
+			if (all > 0.0 && taken > 0.22 * all) {
+				chestCut.shortTop = true;
+				for (auto& geo : geos)
+					for (std::size_t t = 0; t < geo.chest.size(); ++t)
+						if (geo.chest[t] && !chestCut.Takes((geo.m->pos[geo.m->tris[t][0]] + geo.m->pos[geo.m->tris[t][1]] + geo.m->pos[geo.m->tris[t][2]]) / 3.0f))
+							geo.chest[t] = 0;
+			}
+			bool shown = std::ranges::any_of(geos, [](const Geo& g) { return g.read && g.skinBody; });
+			if (!shown && s.ownBody) {
+				if (!body)
+					body = BodyFor(a_actor, a_armor);
+				RE::NiTransform t;
+				if (body && BodyToArmour(*body, chestCut.skin, t)) {
+					const auto& bm = body->mesh;
+					if (bodyShow.size() < bm.tris.size())
+						bodyShow.resize(bm.tris.size(), 0);
+					std::size_t n = 0;
+					for (std::size_t k = 0; k < bm.tris.size(); ++k)
+						if (chestCut.Takes(t * ((bm.pos[bm.tris[k][0]] + bm.pos[bm.tris[k][1]] + bm.pos[bm.tris[k][2]]) / 3.0f), 1.5f))
+							bodyShow[k] = 1, ++n;
+					if (!with)
+						for (auto& geo : geos)
+							if (!with && geo.read && !geo.skinBody && !geo.chest.empty())
+								with = &geo;
+					shown = n && with && ShowBody(a_actor, a_armor, *body, bodyShow, with->g->parent, wornSkin, SunkOf(*body), false);
+				}
+			}
+			for (auto& geo : geos) {
+				if (geo.chest.empty())
+					continue;
+				if (shown) {
+					for (std::size_t t = 0; t < geo.chest.size(); ++t)
+						geo.remove[t] |= geo.chest[t];
+					geo.extra.push_back(std::move(geo.chest));
+					geo.extraWhat.push_back("breastplate half");
+					geo.extraChip.push_back(-3);
+				}
+				geo.chest.clear();
+			}
+			if (!shown && log)
+				logger::info("cut: {}: the body cannot be shown under the split breastplate - it stays whole", a_armor->GetName());
 		}
 
 		// 0.9.3: a tear opens only where a surface is seen behind it; a chip never opens on the inside of the piece
@@ -2316,6 +2592,23 @@ namespace PAD::Cut
 					skins.push_back(geo.skin);
 					ask.parts.push_back({ src, geo.remove });
 				}
+			// 0.28.1 (ETUDE_ARMURES_0280, case 1): the common rest pose is that of the first part that is not the wearer's own skin (the body
+			// is put in it, BodyIn below); each part says how far its own is from it
+			std::vector<Rule::D3> shifts(of.size());
+			{
+				RE::NiSkinInstance* ref = nullptr;
+				for (auto* g : of)
+					if (!g->skinBody && !ref)
+						ref = g->skin;
+				static std::unordered_set<RE::FormID> told;
+				for (std::size_t i = 0; i < of.size(); ++i) {
+					if (!ShiftTo(ref, of[i]->skin, shifts[i]) && told.insert(a_armor->GetFormID()).second)
+						logger::info("local: {} / '{}': its rest pose is turned from the others' - left in its own", a_armor->GetName(), of[i]->g->name.c_str());
+					ask.parts[i].shift = shifts[i];
+					if (shifts[i].Len() > 0.05 && Settings::Get().debugLog && told.insert(a_armor->GetFormID() ^ 0x80000000u).second)
+						logger::info("local: {} / '{}': made {:.1f} units from the first part - moved into its rest pose for the work", a_armor->GetName(), of[i]->g->name.c_str(), shifts[i].Len());
+				}
+			}
 			const bool lend = s.ownBody && !ls->noBody;
 			if (!body && lend)
 				body = BodyFor(a_actor, a_armor, a_firstPerson);
@@ -2359,7 +2652,7 @@ namespace PAD::Cut
 			if (ls->ready != print) {
 				waiting = true;
 				if (!ls->busy) {
-					ask.hits = HitsOf(a_look, skins, a_firstPerson);
+					ask.hits = HitsOf(a_look, skins, a_firstPerson, &shifts);
 					ask.body = ls->bodyMesh;
 					ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
 					// 0.27.3 (his test: "the head really flattened" under a much struck helmet): a helmet is small; dents as deep as a cuirass's crushed it
@@ -2367,7 +2660,7 @@ namespace PAD::Cut
 						ask.params.dentDepth *= 0.5f, ask.params.bulge *= 0.5f;
 					ask.params.chunkScale = s.localChunk;
 					ask.params.toughness = s.localToughness;
-					ask.params.maxNew = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 16000 : 6000;  // enemies: less detail
+					ask.params.maxNew = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 16000 : Watch::Strained() ? 3000 : 6000;  // enemies: less detail (0.27.9: less still under strain)
 					ask.memory = ls->memory;
 					ask.scorch = scorch;
 					ask.grime = grime;
@@ -2564,17 +2857,25 @@ namespace PAD::Cut
 					damaged = Hung(src->mesh, tags);
 				}
 			}
+			// 0.27.7 (his log of the 0.27.6: three tries in one second, all refused): the next try waits its turn; meanwhile what
+			// is shown stays, and Apply comes back to it
+			constexpr auto kTryGap = std::chrono::seconds(2);
+			if (out && out->touched && tr->tries > 0 && std::chrono::steady_clock::now() < tr->nextTry) {
+				tr->dentKey = kWaiting;
+				continue;
+			}
 			if (out && out->touched) {
 				const auto& mesh = out->r.mesh;
 				damaged = hangs ? Hung(mesh, mesh.part) : NewLists(tr->original.get(), *geo.m, mesh.raw, mesh.stride, mesh.tris, mesh.part, &geo.remove, mesh.desc);
 				if (!damaged) {
 					// 0.26.0 (idea 21; his log of the 0.25.0: a bandit's kilt, once, then left as it was): tried again at the next rounds
-					// (about once a second) before it counts as a failure. Meanwhile the shader's marks, which need no copy, stay on it
+					// (0.27.7: two seconds apart) before it counts as a failure. Meanwhile the shader's marks, which need no copy, stay on it
 					constexpr int kTries = 3;
 					++tr->tries;
 					retry = tr->tries < kTries;
+					tr->nextTry = std::chrono::steady_clock::now() + kTryGap;
 					logger::warn("local: '{}': its lists could not be made: {} ({} vertices, {} triangles){}", geo.g->name.c_str(), g_why, mesh.Count(), mesh.tris.size(),
-						retry ? std::format(" - tried again ({} of {})", tr->tries, kTries - 1) :
+						retry ? std::format(" - tried again in {} s ({} of {})", kTryGap.count(), tr->tries, kTries - 1) :
 						ShaderHook::Installed() ? std::string(" - given up; the marks of Community Shaders stay on it") : std::string(" - given up"));
 					if (!retry) {
 						tr->tries = 0;
@@ -2598,7 +2899,7 @@ namespace PAD::Cut
 			}
 			auto copy = damaged ? damaged : PrivateCopy(tr->original.get());
 			if (!copy || (removed && !damaged && !Reduce(copy.get(), *geo.m, geo.remove, false))) {
-				logger::warn("cut: '{}': the private copy could not be made - left whole", geo.g->name.c_str());
+				logger::warn("cut: '{}': the private copy could not be made ({}) - left whole", geo.g->name.c_str(), copy ? "its parts could not be taken off" : g_copyWhy);
 				Fail(a_armor, "private copy failed");
 				settleWhole();
 				continue;
@@ -2634,9 +2935,9 @@ namespace PAD::Cut
 				}
 			}
 			// 0.17.0: the helmet's half that just went, falls
-			if (o_pieces && a_look.splitFresh)
+			if (o_pieces && (a_look.splitFresh || a_look.chestFresh))
 				for (std::size_t e = 0; e < geo.extra.size(); ++e)
-					if (geo.extraChip[e] == -2 && std::ranges::any_of(geo.extra[e], [](auto v) { return v != 0; }))
+					if (geo.extraChip[e] == (a_look.chestFresh ? -3 : -2) && std::ranges::any_of(geo.extra[e], [](auto v) { return v != 0; }))
 						if (auto half = PrivateCopy(tr->original.get()); half && Reduce(half.get(), *geo.m, geo.extra[e], true))
 							o_pieces->push_back({ RE::NiPointer<RE::BSGeometry>(geo.g), half });
 			const int nz = Index(a_newZone);
@@ -2668,6 +2969,29 @@ namespace PAD::Cut
 				out.push_back({ RE::NiPointer<RE::BSGeometry>(g), copy });
 		});
 		return out;
+	}
+
+	bool LocalRefused(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+	{
+		int refused = 0, fine = 0;
+		ForEachArmorGeometry(
+			a_actor, a_armor, [&](RE::BSGeometry* g) {
+				auto skin = g->GetGeometryRuntimeData().skinInstance.get();
+				if (!skin || !skin->skinPartition || IsSkin(g) || IsCollision(g))
+					return;
+				const Tracked* tr = Find(g);
+				if (!tr) {
+					++fine;  // never cut yet: nothing known against it
+					return;
+				}
+				const auto it = g_sources.find({ tr->original.get(), a_armor->GetFormID() });
+				if ((it != g_sources.end() && !it->second) || tr->tries >= 3)
+					++refused;
+				else
+					++fine;
+			},
+			false);
+		return refused > 0 && fine == 0;
 	}
 
 	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look)
@@ -2965,6 +3289,32 @@ namespace PAD::Cut
 			if (fresh)
 				return 1;
 		}
+		// 0.28.1 (ETUDE_ARMURES_0280, case 2): out of a fight, the matter of each part is judged on the thread of the local damage, a few
+		// parts each second, so that the first blow does not wait for it (Bladedancer's Edge, 51 parts: 4.2 s, nearly all of it this)
+		if (Settings::Get().localDamage && !a_actor->IsInCombat()) {
+			Local::Ask warm;
+			warm.warmOnly = true;
+			warm.rank = 3;  // after any real blow
+			ForEachArmorGeometry(a_actor, a_armor, [&](RE::BSGeometry* g) {
+				auto skin = g->GetGeometryRuntimeData().skinInstance.get();
+				if (warm.parts.size() >= 6 || !skin || !skin->skinData || !skin->bones || !skin->skinPartition || IsSkin(g) || IsCollision(g))
+					return;
+				auto*       tr = Find(g);
+				auto*       parts = tr ? tr->original.get() : skin->skinPartition.get();
+				const char* why = nullptr;
+				const auto  m = MeshOf(g, skin, parts, true, why);
+				if (!m)
+					return;
+				if (auto src = SourceOf(g, parts, *m, false, a_armor); src && !src->warmAsked.exchange(true))
+					warm.parts.push_back({ src, {} });
+			});
+			if (!warm.parts.empty()) {
+				if (Settings::Get().debugLog)
+					logger::info("preload: {} on {}: the matter of {} part(s) judged ahead", a_armor->GetName(), a_actor->GetDisplayFullName(), warm.parts.size());
+				Local::Submit(std::move(warm), [](std::shared_ptr<Local::Answer>, double) {});
+				return 1;
+			}
+		}
 		return 0;
 	}
 
@@ -2994,6 +3344,37 @@ namespace PAD::Cut
 		std::erase_if(g_decisions, gone);
 		std::erase_if(g_tears, gone);
 		std::erase_if(g_patches, [](const auto& e) { return !e.second.geom || !e.second.geom->parent || !e.second.geom->parent->parent; });
+
+		// 0.27.8 (his F10 of the 0.27.7: the card's memory went from 4.9 to 6.5 GB of 6.8 in a fight): what our own copies
+		// hold on the card, every 30 s, for the log (each GPU list counted once)
+		static auto told = now;
+		if (Settings::Get().debugLog && now - told > 30s) {
+			told = now;
+			std::unordered_set<const void*> seen;
+			std::size_t                     bytes = 0;
+			const auto count = [&](const RE::NiSkinPartition* a_p) {
+				if (!a_p)
+					return;
+				for (std::uint32_t j = 0; j < a_p->numPartitions; ++j) {
+					auto* b = a_p->partitions[j].buffData;  // (GetSize is not const)
+					if (!b)
+						continue;
+					if (b->vertexBuffer && seen.insert(b->vertexBuffer).second)
+						bytes += static_cast<std::size_t>(a_p->vertexCount) * b->vertexDesc.GetSize();
+					if (b->indexBuffer && seen.insert(b->indexBuffer).second)
+						bytes += static_cast<std::size_t>(a_p->partitions[j].triangles) * 3 * sizeof(std::uint16_t);
+				}
+			};
+			std::size_t shown = 0;
+			for (const auto& t : g_tracked)
+				if (t.shown) {
+					++shown;
+					count(t.shown.get());
+				}
+			for (const auto& r : g_retired)
+				count(r.partition.get());
+			logger::info("gpu: our copies: {} shown, {} put aside, {:.1f} MB on the card", shown, g_retired.size(), bytes / (1024.0 * 1024.0));
+		}
 	}
 
 	// ------------------------------------------------------------------------------------------------ 0.16.3: a bow's string

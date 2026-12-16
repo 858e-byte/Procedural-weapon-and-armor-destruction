@@ -47,6 +47,7 @@ namespace PAD::Wear
 	int CountOfItem(RE::Actor* a_actor, RE::TESBoundObject* a_item);
 	std::pair<RE::TESBoundObject*, int> MaterialOfItem(RE::TESForm* a_item);  // 0.12.0: what tempering (else forging) it takes
 	void Rebuild();  // the render snapshot, from the state and the loaded 3D
+	void RebuildDue();  // 0.27.8: Rebuild, unless one ran less than a quarter of a second ago (then it is asked again soon)
 	void OnCopyRenamed(RE::FormID a_oldBase, std::uint16_t a_old, RE::FormID a_newBase, std::uint16_t a_new);  // 0.20.0: the game gave a copy another number. Main thread
 	void Clear();
 	bool Salvage();  // 0.18.0: the player picks up a broken piece lying in front of them. False: none there

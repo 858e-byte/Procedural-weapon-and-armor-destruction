@@ -300,6 +300,8 @@ int main(int argc, char** argv)
 		o->pos = Damage::Positions(m);
 		o->mesh = std::move(m);
 		o->name = Lab::Lower(s.name), o->words = piece.kind, o->skin = s.skin;
+		if (getenv("PAD_PLAIN"))  // 0.29.1: nameless steel, as the 0.29.0 saw glass, elven, ebony (the texture still tells bone)
+			o->name = "shape", o->words = "steel";
 		for (int k = 0; k < 3; ++k)
 			o->files[k] = s.files[k];
 		from.push_back(static_cast<int>(&s - piece.shapes.data()));
@@ -381,6 +383,11 @@ int main(int argc, char** argv)
 		for (auto& q : p.src->pos)
 			lo = (std::min)(lo, q.z), hi = (std::max)(hi, q.z);
 	std::fprintf(stderr, "height %.1f to %.1f, %zu hits\n", lo, hi, ask.hits.size());
+	if (getenv("PAD_OPENALL"))  // 0.29.1: a shield, as Rigid.cpp asks it: a hole may open on nothing
+		ask.openAll = true;
+	if (const char* e = getenv("PAD_ENERGY"))  // 0.29.1: stronger blows
+		for (auto& h : ask.hits)
+			h.energy *= static_cast<float>(std::atof(e));
 	auto answer = Local::Work(ask, Load, {});
 
 		holes += static_cast<int>(answer.holes.size()), lastEnergy = energy;
@@ -416,7 +423,7 @@ int main(int argc, char** argv)
 			put(t.pos, std::clamp(4.2f + 2.2f * std::sqrt(t.energy), 4.0f, 11.0f), D3(1, 0, 0), std::clamp(0.60f + 0.25f * t.energy, 0.6f, 1.0f), t.normal, 4 + t.element);
 		}
 		marks += n;
-		d[0] = weapon ? (std::max)(wear, 0.001f) : 0.0f, d[1] = static_cast<float>(cls), d[2] = 91.3f, d[3] = static_cast<float>(n);
+		d[0] = getenv("PAD_WORN") ? static_cast<float>(std::atof(getenv("PAD_WORN"))) : weapon ? (std::max)(wear, 0.001f) : 0.0f, d[1] = static_cast<float>(cls) + (getenv("PAD_GRADE") ? 0.03f * static_cast<float>(std::atoi(getenv("PAD_GRADE"))) : 0.0f), d[2] = 91.3f, d[3] = static_cast<float>(n);
 		d[4] = 0.35f, d[5] = 1.1f, d[6] = 2.4f, d[7] = 0.6f;
 		if (cls == 0 && (kind == "acid" || kind == "poison"))
 			d[8] = (std::min)(0.8f, 0.10f + 0.01f * energy * static_cast<float>(count));

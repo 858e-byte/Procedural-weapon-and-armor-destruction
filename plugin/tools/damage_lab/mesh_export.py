@@ -58,6 +58,9 @@ def pack_rigid(s):
     import numpy as np
     n = len(s.verts)
     v, uv, nr = np.array(s.verts, '<f4').reshape(-1, 3), np.array(s.uvs, '<f2').reshape(-1, 2), np.array(s.normals, float).reshape(-1, 3)
+    if os.environ.get('PAD_STAND'):  # 0.29.0: a shield lying flat, its face down (-z), stood up facing the eye (+y) for armour_view
+        v = np.ascontiguousarray(np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).astype('<f4'))
+        nr = np.stack([nr[:, 0], -nr[:, 2], nr[:, 1]], 1)
     raw = np.zeros((n, 28), np.uint8)
     raw[:, 0:12] = v.view(np.uint8).reshape(n, 12)
     raw[:, 16:20] = uv.view(np.uint8).reshape(n, 4)

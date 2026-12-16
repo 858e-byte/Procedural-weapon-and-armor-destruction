@@ -110,6 +110,30 @@ def main():
                            f'en attente {m[7]}, attente la plus longue {m[8]} ms')
             else:
                 out.append(f'  [{fmt(s % 86400)}] {t[5:][:150]}')
+    # 0.27.8: what the mod costs the game's thread (the check after the blows) and holds on the card
+    slow = [t for _, _, t in rows if t.startswith('slow: the check')]
+    gpu = [t for _, _, t in rows if t.startswith('gpu: our copies')]
+    strain = [t for _, _, t in rows if t.startswith('strain:')]  # 0.27.9
+    if slow or gpu or strain:
+        out.append('')
+        out.append('Ce que le mod coûte au jeu :')
+        if slow:
+            ms = sorted(float(m[1]) for t in slow if (m := re.search(r'took ([\d.]+) ms', t)))
+            parts = collections.Counter()
+            for t in slow:
+                if (m := re.search(r'\(most: (.*)\)$', t)):
+                    for name, v in re.findall(r'([^,]+?) ([\d.]+)(?:,|$)', m[1]):
+                        parts[name.strip()] += float(v)
+            out.append(f'  vérification de plus de 6 ms : {len(ms)} fois, médiane {ms[len(ms) // 2]:.0f} ms, pire {ms[-1]:.0f} ms' if ms else f'  vérification lente : {len(slow)} fois')
+            if parts:
+                out.append('  où va ce temps (total) : ' + ', '.join(f'{n} {v:.0f} ms' for n, v in parts.most_common(6)))
+        if gpu:
+            mb = [float(m[1]) for t in gpu if (m := re.search(r'([\d.]+) MB', t))]
+            if mb:
+                out.append(f'  mémoire de la carte prise par nos copies : {mb[-1]:.1f} Mo à la fin, {max(mb):.1f} Mo au plus')
+        if strain:
+            on = sum(1 for t in strain if 'less detail' in t)
+            out.append(f'  allégé sous 45 images : {on} fois')
     # 0.26.0 (idea 23): what was found by hand in the log of the 0.25.0, put first
     sus = []
     for s, _, t in rows:
@@ -119,7 +143,9 @@ def main():
         elif 'out of bounds brought back' in t:
             sus.append((s, 'au chargement, une valeur hors limites ramenée : ' + t))
         elif 'the engine made no private copy' in t:
-            sus.append((s, 'pas de copie privée : ' + t[:120]))
+            # 0.27.7: the piece and the check that refused it, whole (the rest of the line is counts)
+            m = re.search(r"'([^']*)'.*the engine made no private copy(?:: (.*?))? \(\d+ vertices", t)
+            sus.append((s, f"pas de copie privée : '{m[1]}' - {m[2] or 'raison non dite (avant la 0.27.7)'}" if m else 'pas de copie privée : ' + t[:120]))
         elif (m := re.search(r'fps: .* (\d+) in the worst second', t)) and int(m[1]) < 30:
             sus.append((s, f'moins de 30 images dans une seconde de combat ({m[1]})'))
         elif 'came back impossible' in t:

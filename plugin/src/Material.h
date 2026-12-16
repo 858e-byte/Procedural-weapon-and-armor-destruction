@@ -216,6 +216,46 @@ namespace PAD::Material
 		return false;
 	}
 
+	// 0.29.1 (his wish: "can it shatter on impact and melt in fire?"): glass and stalhrim break as bone does (small pieces, cracks,
+	// nothing bends), whatever their colour
+	inline bool IsBrittle(std::string_view a_piece, std::string_view a_shape)
+	{
+		for (auto w : { "glass", "stalhrim" })
+			if (a_piece.find(w) != std::string_view::npos || a_shape.find(w) != std::string_view::npos)
+				return true;
+		return false;
+	}
+
+	// 0.29.1: how its metal stands fire and blows, by its name. melt: x the heat before it runs and melts through (stalhrim never: ice that
+	// does not melt; ebony and daedric late; gold, silver, elven soon). tough: x the force before a piece comes off. shard: x the size of what comes off
+	struct Temper
+	{
+		float melt = 1.0f, tough = 1.0f, shard = 1.0f;
+	};
+	inline Temper TemperOf(std::string_view a_words)
+	{
+		const auto has = [&](std::string_view w) { return a_words.find(w) != std::string_view::npos; };
+		if (has("stalhrim"))
+			return { 100.0f, 1.0f, 0.75f };
+		if (has("glass"))
+			return { 1.6f, 0.85f, 0.65f };
+		if (has("daedric"))
+			return { 2.2f, 1.45f, 1.0f };
+		if (has("ebony") || has("nightingale"))
+			return { 1.9f, 1.35f, 1.0f };
+		if (has("dwarven") || has("dwemer"))
+			return { 0.85f, 1.1f, 1.0f };
+		if (has("elven") || has("gilded") || has("golden") || has("gold"))
+			return { 0.65f, 0.9f, 1.0f };
+		if (has("silver"))
+			return { 0.6f, 0.9f, 1.0f };
+		if (has("orcish"))
+			return { 1.2f, 1.15f, 1.0f };
+		if (has("iron") || has("banded"))
+			return { 0.95f, 0.9f, 1.0f };
+		return {};
+	}
+
 	// bone, scales and chitin are hard: they dent, crack and chip as metal does, without reflecting
 	inline bool IsHard(std::string_view a_piece, std::string_view a_shape)
 	{

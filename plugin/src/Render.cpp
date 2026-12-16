@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // After BSLightingShader::SetupGeometry has set a draw up, a damaged armour piece gets its data in a small typed buffer
-// (float4 x kFloat4s) bound to pixel shader slot t121; every other draw gets the slot emptied, so the shader reads 0
-// there and does nothing. Community Shaders 1.9.1 uses texture slots up to t100: t121 is free.
+// (float4 x kFloat4s) bound to pixel shader slot t121; on the next other draw the slot gets back what it held (none with
+// Community Shaders), so the shader reads 0 there and does nothing. Community Shaders 1.9.1, 2.0.6 and Lite use texture slots up to t100: t121 is free. Bottled Shaders uses
+// t120 and t121 for its landscape seams (0.27.6): what was there is given back after ours, never emptied.
 #include "Render.h"
 
 #include "Noise.h"
@@ -21,9 +22,11 @@ namespace PAD::Render
 		ID3D11ShaderResourceView* g_noise = nullptr;  // 0.25.0: the random numbers the shader reads (Noise.h)
 		bool                      g_d3dFailed = false;
 		bool                      g_bound = false;  // render thread only
+		ID3D11ShaderResourceView* g_before[2]{};  // 0.27.6: what t120 and t121 held before ours (render thread only)
 
 		std::atomic<std::uint64_t> g_markedDraws{ 0 }, g_allDraws{ 0 };
 		void (*g_refreshTask)() = nullptr;
+		std::atomic<bool> g_refreshWanted{ false };  // 0.27.8: the check was put off: asked again within a quarter of a second
 		std::chrono::steady_clock::time_point g_lastRefresh{};
 
 		bool EnsureBuffer()
@@ -76,8 +79,9 @@ namespace PAD::Render
 				func(a_this, a_pass, a_flags);
 
 				const auto now = std::chrono::steady_clock::now();
-				if (now - g_lastRefresh > 1s) {
+				if (now - g_lastRefresh > 1s || (g_refreshWanted.load(std::memory_order_relaxed) && now - g_lastRefresh > 250ms)) {
 					g_lastRefresh = now;
+					g_refreshWanted.store(false, std::memory_order_relaxed);
 					if (g_refreshTask)
 						if (auto tasks = SKSE::GetTaskInterface())
 							tasks->AddTask(g_refreshTask);
@@ -100,6 +104,8 @@ namespace PAD::Render
 						std::memcpy(ms.pData, data->data(), sizeof(WearData));
 						ctx->Unmap(g_buffer, 0);
 						ID3D11ShaderResourceView* both[2]{ g_noise, g_srv };
+						if (!g_bound)  // 0.27.6: kept, to be given back (another shader pack may use these slots: Bottled Shaders, its landscape seams)
+							ctx->PSGetShaderResources(kNoiseSlot, 2, g_before);
 						ctx->PSSetShaderResources(kNoiseSlot, 2, both);
 						g_bound = true;
 						g_markedDraws.fetch_add(1, std::memory_order_relaxed);
@@ -107,8 +113,19 @@ namespace PAD::Render
 					}
 				}
 				if (g_bound) {
-					ID3D11ShaderResourceView* none = nullptr;
-					ctx->PSSetShaderResources(kSlot, 1, &none);
+					// 0.27.6: what was there is given back, where ours still is (if the shader pack bound its own since, it stays)
+					ID3D11ShaderResourceView* held[2]{};
+					ctx->PSGetShaderResources(kNoiseSlot, 2, held);
+					if (held[0] == g_noise)
+						ctx->PSSetShaderResources(kNoiseSlot, 1, &g_before[0]);
+					if (held[1] == g_srv)
+						ctx->PSSetShaderResources(kSlot, 1, &g_before[1]);
+					for (auto*& v : held)
+						if (v)
+							v->Release(), v = nullptr;
+					for (auto*& v : g_before)
+						if (v)
+							v->Release(), v = nullptr;
 					g_bound = false;
 				}
 			}
@@ -119,6 +136,8 @@ namespace PAD::Render
 	void Publish(std::shared_ptr<const Snapshot> a_snapshot) { g_snapshot.store(std::move(a_snapshot), std::memory_order_release); }
 
 	void SetRefreshTask(void (*a_task)()) { g_refreshTask = a_task; }
+
+	void RequestRefresh() { g_refreshWanted.store(true, std::memory_order_relaxed); }
 
 	void InstallHooks()
 	{

@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.27.5 — version de test
+# Procedural Armor Destruction 0.29.2 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,79 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.29.2 — chaque matière casse à sa façon
+Écraser l'INI (le shader ne change pas depuis la 0.29.1 : si tu as déjà vidé le cache pour elle, inutile de recommencer). Le journal dit « 0.29.2 loaded ». Contient la 0.29.1, la 0.29.0 et la 0.28.2, jamais essayées. Cases : `LISTE_DE_TESTS.md`.
+- Armes de verre, de stalhrim ou d'os : une fois et demie plus d'ébréchures, plus petites ; elles ne se tordent jamais ; à 100 la cassure est déchiquetée et le bout tombe en 3 éclats.
+- Armes de bois : à 100 une cassure longue et en biais, avec des échardes.
+- Ébonite, daédrique : un tiers d'ébréchures en moins, la lame ne se tord qu'à partir de 80 d'usure (55 pour l'acier).
+- Elfique, argent, or : la lame se tord dès 35 d'usure, et plus fort.
+- Boucliers de verre, de stalhrim ou d'os : à 100 ils volent en 4 ou 5 éclats autour du point brisé, chacun part de son côté ; les autres se fendent toujours en deux. Le journal dit « shattered ».
+- Vérifié hors du jeu : les 11 épées vanilla passent les contrôles de `weapon --check` avec chacune des 5 façons de casser (rien de perdu, la poignée reste en main, même résultat à chaque fois) ; les éclats des boucliers : `plugin\work\v029\eclats_0292.png`.
+
+## Essai 0.29.1 — se briser et fondre selon la matière
+Écraser l'INI, **puis vider le cache de Community Shaders** (le shader change un peu). Le journal dit « 0.29.1 loaded ». Contient la 0.29.0 et la 0.28.2, jamais essayées. Cases : `LISTE_DE_TESTS.md`.
+- La forme des dégâts suit maintenant la matière, plus seulement leur dessin. Le verre et le stalhrim éclatent comme l'os : des morceaux plus petits et plus nombreux, des fissures, rien qui plie. Un bouclier de verre frappé à la masse perd une fois et demie plus d'éclats que s'il était d'acier.
+- Fonte au feu : l'elfique, l'or et l'argent s'affaissent et fondent plus tôt que l'acier ; l'ébonite (près de 2 fois plus tard) et le daédrique (plus de 2 fois) résistent ; le stalhrim ne fond jamais, ne brûle pas, et le feu le noircit à peine.
+- Sous les coups, l'ébonite et le daédrique perdent bien moins de morceaux (deux à trois fois moins dans l'essai) ; le fer et l'elfique un peu plus que l'acier.
+- Un mot-clé « dragon plate » posé par l'auteur sur une armure d'acier (pour la trempe) ne la fait plus passer pour de l'os.
+- Vu hors du jeu sur 6 boucliers vanilla, chacun comparé à lui-même traité comme de l'acier (`plugin\work\v029\casse_fonte_0291.png`, coups 2,5 fois plus forts que d'habitude pour bien voir).
+- Pas encore : une arme de verre ou d'os qui se brise en plusieurs éclats (elle casse en deux comme une autre), un bouclier de verre à 100 qui vole en éclats (il se fend en deux).
+- D'après des sources réelles : le verre se fissure d'abord en rayons, puis en anneaux entre eux ; la foudre fait fondre le métal en petits cratères ; le froid rend l'acier cassant (déjà fait depuis la 0.19.0).
+
+## Essai 0.29.0 — chaque matière s'abîme à sa façon
+Écraser l'INI, **puis vider le cache de Community Shaders** (le shader change). Le journal dit « 0.29.0 loaded ». Contient la 0.28.2, jamais essayée. Cases : `LISTE_DE_TESTS.md`.
+- Armures, boucliers et armes savent maintenant de quoi ils sont faits : fer, acier, ébonite, daédrique, verre, dwemer, os (os de dragon, ossature, chitine, Falmer), stalhrim, bois, elfique, argent, orque, nordique ancien ; et pour le cuir : cuir, fourrure, écailles. Le journal le dit une fois par pièce (« matter: »).
+- Ce qui apparaît sous une rayure : gris clair sur l'acier, plus sombre sur le fer, doré sur l'elfique, bronze sur le dwemer, ivoire sur l'os, vert laiteux sur le verre, blanc bleuté sur le stalhrim, rouge braise très sombre sur le daédrique, bois clair sur le bois.
+- Comment ça cède : l'acier et le fer se cabossent (le fer davantage) ; le verre, l'os et le stalhrim se cabossent à peine et se fissurent en étoile sous une masse ; le bois et la fourrure s'effilochent le long d'une entaille.
+- Ce qui ronge : le fer et le nordique ancien rouillent le plus ; le dwemer prend du vert-de-gris, l'elfique et l'argent se ternissent ; le verre, l'os, le stalhrim, l'ébonite et le daédrique ne rouillent jamais. L'usure fait craqueler le verre et l'os, et grisonner et fendre le bois.
+- Feu : l'os et le bois charbonnent comme le cuir au lieu de prendre les couleurs de chauffe de l'acier. Givre : le verre, l'os et le stalhrim se craquellent de fines lignes blanches.
+- Vu hors du jeu sur 11 boucliers et 11 épées vanilla (`plugin\work\v029\boucliers_0290.png`, `epees_0290.png`). Sur les armes, la différence se voit moins : une arme ne garde pas chaque coup, seulement son usure.
+
+## Essai 0.28.2 — le plastron se fend
+Écraser l'INI (nouveau réglage `bChestSplit`, pas de cache à vider). Le journal dit « 0.28.2 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Une cuirasse de métal ou de cuir arrivée en ruine (usure 100) se fend maintenant sur le devant : la moitié du plastron du côté frappé tombe, avec un bord déchiqueté au milieu. Le dos, l'autre moitié, la jupe, le col et les bras restent. Dessous, le vrai corps de celui qui la porte. Si le corps ne peut pas être montré, le plastron reste entier (pas de trou sur du vide). Le journal le dit dans la ligne « ruin: ». Réglage : « Les plastrons se fendent ».
+- Ça marche sur toutes les cuirasses de métal et de cuir de ton modlist (vérifié hors du jeu sur les 499 fichiers de l'étude), même celles sans os du cou ou du dos. Sur un haut court (bikini, brassière, harnais), c'est un morceau plus petit qui tombe, pas la moitié.
+- Tout peut se détruire : une pièce où rien ne peut casser là où elle est portée (aucune partie qui tombe, pas de fente, pas de trou possible : la Fluted Armor, faite à une autre taille) tombe entière au lieu de rester intacte. Le journal dit « it falls whole ».
+- Ton essai de la 0.28.1 : sur l'armure nordique du chef bandit, l'épaulière gauche et la tassette droite sont bien tombées. Les trous étaient minuscules parce que 104 de tes 125 coups étaient donnés à la pioche (5 de dégâts). Hors du jeu, la même cuirasse a 32 trous après 40 coups d'arme ordinaire.
+
+## Essai 0.28.1 — des effets plus naturels, et l'étude de 450 armures
+Écraser l'INI, **puis vider le cache de Community Shaders** (le shader change). Le journal dit « 0.28.1 loaded ». Cases : `LISTE_DE_TESTS.md`. Contient aussi la 0.28.0, jamais essayée.
+- Feu sur l'acier : une suie brun-noir irrégulière où l'acier se voit, et des couleurs de chauffe douces (plus de bords violets et bleus de néon).
+- Givre : un voile froid léger et quelques aiguilles blanches ; moins sur le cuir, la fourrure et le tissu.
+- Acide sur l'acier : un gris terne rongé (plus de vert) ; la rouille vient par plaques et coulures, sans couvrir toute l'armure.
+- Rayures : moins nombreuses, un peu plus claires que le métal (plus de traits blanc craie).
+- Le premier coup sur une armure faite de beaucoup de parties (jusqu'à 4 s dans l'étude) est préparé à l'avance, hors combat, pour toi et tes compagnons.
+- `log_read.py` dit, dans « Ce que le mod coûte au jeu », laquelle des quatre sous-étapes de la vérification coûte.
+- Les armures dont une partie est faite dans un autre repère que les autres (19 sur 450 dans l'étude, dont la cuirasse Bonemold de Dragonborn et les Chevaliers des Neuf) : cette partie n'était jamais touchée. Elle est maintenant ramenée dans le repère commun pour le calcul, puis remise à sa place. Vérifié hors du jeu : une partie de la Wind Ruler décalée de 120 unités donne les mêmes trous, la même part arrachée et les mêmes sommets (à 0,0003 unité près) ; sans la correction, elle n'était presque jamais touchée (1 % arraché au lieu de 6,6 %).
+- L'étude de 450 armures (225 d'homme, 225 de femme) : `ETUDE_ARMURES_0280.md`.
+
+## Essai 0.28.0 — les vraies couleurs avec Linear Lighting
+Écraser l'INI, **puis vider le cache de Community Shaders** (le shader change). Le journal dit « 0.28.0 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Avec le Linear Lighting de Community Shaders 2, les marques étaient dessinées sur une couleur déjà linéaire : rayures blanc craie, acier blanchi, rouille orange plate, givre bleu néon, armes rouge vif. Elles sont maintenant dessinées comme le jeu les voit, puis rendues : les mêmes couleurs avec ou sans Linear Lighting.
+- L'armure nordique (et toute armure avec des parties vides) : sa copie partageait encore la liste de triangles de l'original. Elle a la sienne : l'armure se découpe, et plus de risque de mémoire libérée deux fois.
+
+## Essai 0.27.9 — les trous à temps
+Écraser l'INI (nouveau réglage `bEaseUnderLoad`, pas de cache à vider). Le journal dit « 0.27.9 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Le calcul des trous d'une pièce très frappée est 3 à 4 fois plus rapide (même résultat, vérifié hors du jeu sur ta Wind Ruler) : les trous arrivent moins en retard.
+- Les armes des ennemis sont recalculées par paliers plus grands : moins d'attente pour les trous.
+- Sous 45 images par seconde en combat, le mod s'allège tout seul : moins de détail sur les ennemis, 3 ennemis découpés à la fois au plus, leurs armes attendent. Retour au plein détail dès 52. Le journal le dit (« strain »). Réglage : « Alléger quand les images chutent ».
+
+## Essai 0.27.8 — les images en combat
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.8 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Moins de saccades dans les gros combats : le mod ne refait plus sa vérification après chaque coup (5 à 10 fois par seconde, 12 à 21 ms chaque fois), mais au plus 4 fois par seconde. Une partie qui casse ou une pièce détruite se voit toujours tout de suite.
+- L'armure nordique et le pagne de fourrure se découpent : leurs parties vides ne bloquent plus la copie.
+- `log_read.py` dit ce que le mod coûte au jeu, où va ce temps, et la mémoire de la carte prise par ses copies.
+
+## Essai 0.27.7 — tes retours de la 0.27.6
+Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.7 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Quand une armure refuse d'être découpée (l'armure nordique d'un chef bandit, dans ton essai), le journal dit maintenant pourquoi.
+- Les nouveaux essais sont espacés de 2 secondes : la 0.27.6 en faisait trois dans la même seconde, puis abandonnait.
+
+## Essai 0.27.6 — tes shaders
+Écraser l'INI, **puis vider le cache de Community Shaders** (son menu, ou supprimer `Data\ShaderCache`). Le journal dit « 0.27.6 loaded ». Cases : `LISTE_DE_TESTS.md`.
+- Les marques fines (rayures, rouille, sang, brûlures) reviennent avec ton Community Shaders 2.0.6 : la 0.27.5 n'y arrivait plus.
+- Marche aussi avec Community Shaders Lite et Bottled Shaders (vérifié hors du jeu).
 
 ## Essai 0.27.5 — tes retours de la 0.27.4
 Écraser l'INI (pas de cache à vider). Le journal dit « 0.27.5 loaded ». Cases : `LISTE_DE_TESTS.md`.

@@ -79,6 +79,17 @@ namespace PAD::Watch
 		int               g_mostCut = 0;    // enemies cut at once, at the most
 		std::size_t       g_mostWaiting = 0;
 		bool              g_fighting = false;
+		bool              g_strained = false;  // 0.27.9
+		constexpr int     kStrainBelow = 45, kStrainEnds = 52;
+
+		void Strain(bool a_on, int a_frames)
+		{
+			if (a_on == g_strained)
+				return;
+			g_strained = a_on;
+			logger::info("strain: {} frames in the last second - {}", a_frames,
+				a_on ? "less detail on the enemies, and at most 3 of them cut at once" : "back to full detail");
+		}
 
 		void Write(const char* a_why)
 		{
@@ -103,8 +114,10 @@ namespace PAD::Watch
 			const double dt = std::chrono::duration<double>(a_now - g_last).count();
 			g_last = a_now;
 			if (fighting != g_fighting) {
-				if (!fighting)
+				if (!fighting) {
 					Write("end of a fight,");
+					Strain(false, 0);
+				}
 				Reset();
 				g_fighting = fighting;
 				g_secondFrom = a_now;
@@ -119,6 +132,10 @@ namespace PAD::Watch
 			if (a_now - g_secondFrom >= 1s) {
 				if (g_lowest == 0 || g_secondFrames < g_lowest)
 					g_lowest = g_secondFrames;
+				if (Settings::Get().easeUnderLoad && g_secondFrames < kStrainBelow)
+					Strain(true, g_secondFrames);
+				else if (!Settings::Get().easeUnderLoad || g_secondFrames >= kStrainEnds)
+					Strain(false, g_secondFrames);
 				g_secondFrom = a_now;
 				g_secondFrames = 0;
 				g_mostCut = (std::max)(g_mostCut, static_cast<int>(Cut::ActorsCut()));
@@ -130,6 +147,8 @@ namespace PAD::Watch
 			}
 		}
 	}
+
+	bool Strained() { return g_strained; }
 
 	void Tick()
 	{

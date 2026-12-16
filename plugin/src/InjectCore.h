@@ -6,6 +6,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace PAD::Inject
@@ -18,6 +19,7 @@ namespace PAD::Inject
 		bool        already = false;  // the source has our code already
 		std::string text;
 		std::string note;  // why not
+		std::string form;  // 0.27.6: which shader pack's form was found
 	};
 
 	inline bool IsLighting(std::string_view a_path)
@@ -109,11 +111,15 @@ namespace PAD::Inject
 			return true;
 		}
 
+		// where the marks go (and, 0.27.6, where our resources are declared: Bottled Shaders uses t120 and t121 for its landscape seams)
+		inline const std::string kWhere =
+			"#\tif !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP) && !defined(FACEGEN) && !defined(FACEGEN_RGB_TINT) && !defined(HAIR) && !defined(EYE) && !defined(TREE_ANIM)\n";
+
 		inline const std::string kInclude =
-			"\n#\tinclude \"PAD/Wear.hlsli\"  // Procedural Armor Destruction\n";
+			"\n" + kWhere + "#\tinclude \"PAD/Wear.hlsli\"  // Procedural Armor Destruction\n#\tendif\n";
 
 		inline const std::string kApply =
-			"#\tif !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP) && !defined(FACEGEN) && !defined(FACEGEN_RGB_TINT) && !defined(HAIR) && !defined(EYE) && !defined(TREE_ANIM)\n"
+			kWhere +
 			"\t[branch] if (PADWear[0].x > 0.0)  // Procedural Armor Destruction: wear marks on worn armour\n"
 			"\t{\n"
 			"\t\tPAD_Apply(input.ModelPosition.xyz, uv, baseColor, normalColor);\n"
@@ -131,15 +137,31 @@ namespace PAD::Inject
 		}
 		std::string t = detail::Unix(a_src);
 		std::string note;
-		const bool  ok =
-			detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n",
-				detail::kInclude, "include", note) &&
-			detail::InsertAfter(t,
-				"baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n\tfloat4 normalColor;\n"
-				"\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv);\n",
-				detail::kApply, "apply", note);
-		if (!ok) {
+		if (!detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n", detail::kInclude, "include", note)) {
 			r.note = note;
+			return r;
+		}
+		// 0.27.6: the place where the base colour and the normal map are read, as each shader pack writes it (the first one found)
+		static constexpr std::pair<const char*, const char*> kForms[]{
+			{ "Community Shaders 1.9",  // the base colour, then the normal map read by the macro
+				"baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n\tfloat4 normalColor;\n"
+				"\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv);\n" },
+			{ "Community Shaders 2 / Bottled Shaders",  // the base colour in the working colour space, then the albedo
+				"baseColor.rgb = Color::Albedo(baseColor.rgb);\n\tfloat4 normalColor;\n"
+				"\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv);\n" },
+			{ "Community Shaders Lite / GitHub",  // the normal map read where it is declared
+				"baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n"
+				"\tfloat4 normalColor = TexNormalSampler.SampleBias(SampNormalSampler, uv, SharedData::MipBias);\n" },
+		};
+		for (auto& [name, anchor] : kForms) {
+			std::string n;
+			if (detail::FindEnds(t, anchor).size() == 1 && detail::InsertAfter(t, anchor, detail::kApply, "apply", n)) {
+				r.form = name;
+				break;
+			}
+		}
+		if (r.form.empty()) {
+			r.note = "apply: none of the known forms found";
 			return r;
 		}
 		r.injected = true;

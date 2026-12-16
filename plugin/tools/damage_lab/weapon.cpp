@@ -62,6 +62,8 @@ int main(int argc, char** argv)
 				a.broken = stage == 7;
 				a.seed = static_cast<std::uint32_t>(weapons * 977);
 				a.kind = KindOf(p.kind);
+				if (const char* t_ = std::getenv("PAD_TEMPER"))  // 0.29.2
+					a.temper = std::atoi(t_);
 				if (stage % 2)  // 0.21.0: with what spells left
 					a.heat = 6.0f * static_cast<float>(stage % 5), a.eaten = 4.0f * static_cast<float>(stage % 4), a.arc = 3.0f * static_cast<float>(stage % 3);
 				const auto t0 = std::chrono::steady_clock::now();
@@ -132,6 +134,8 @@ int main(int argc, char** argv)
 	a.broken = std::atoi(argv[4]) != 0;
 	a.seed = 4711;
 	a.kind = KindOf(p.kind);
+	if (const char* t_ = std::getenv("PAD_TEMPER"))  // 0.29.2
+		a.temper = std::atoi(t_);
 	for (int k = 5; k < argc; ++k)  // 0.20.1: --grip=x,y,z: where the hand is, for a file whose origin is elsewhere
 		if (std::string_view(argv[k]).starts_with("--grip="))
 			sscanf_s(argv[k] + 7, "%lf,%lf,%lf", &a.grip.x, &a.grip.y, &a.grip.z);

@@ -8,6 +8,7 @@
 
 #include "Copies.h"
 #include "Cut.h"
+#include "Grade.h"
 #include "Rigid.h"
 #include "Settings.h"
 #include "Text.h"
@@ -215,6 +216,19 @@ namespace PAD::Weapons
 			ask.broken = Settings::Get().weaponWear && a_st.broken;
 			ask.seed = (a_w->GetFormID() & 0xFFFFFF) * 31u + a_actor->GetFormID() % 1009u + 1u;
 			ask.kind = KindOf(a_w);
+			{
+				// 0.29.2: how its matter breaks
+				static std::unordered_map<RE::FormID, int> known;
+				auto [t, fresh] = known.try_emplace(a_w->GetFormID(), Weapon::kTough);
+				if (fresh) {
+					const int g = Grade::OfForm(a_w, 0);
+					t->second = g == Grade::kGlass || g == Grade::kStalhrim || g == Grade::kBone ? Weapon::kBrittle : g == Grade::kWood ? Weapon::kWoody :
+					            g == Grade::kEbony || g == Grade::kDaedric                         ? Weapon::kHard :
+					            g == Grade::kElven || g == Grade::kSilver                          ? Weapon::kSoft :
+					                                                                                 Weapon::kTough;
+				}
+				ask.temper = t->second;
+			}
 			if (Settings::Get().weaponWear)
 				ask.heat = a_st.heat, ask.eaten = a_st.eaten, ask.arc = a_st.arc;
 			if (Rigid::ShowWeapon(a_actor, a_w, ask, a_st.fresh, a_left))
@@ -410,6 +424,17 @@ namespace PAD::Weapons
 				// the flaking begins at 0.30 and was 2 % of itself there; a weapon is seen close and small, it shows its wear sooner
 				d[0] = look ? std::clamp(0.25f + 1.1f * st.wear / 100.0f, 0.001f, 1.0f) : 0.001f;
 				d[2] = static_cast<float>(w->GetFormID() % 997) * 0.731f;
+				{
+					// 0.29.0 (his wish: dragon bone weapons are not steel): its finer matter, the class stays metal
+					static std::unordered_map<RE::FormID, int> known;
+					auto [g_, fresh] = known.try_emplace(w->GetFormID(), 0);
+					if (fresh) {
+						g_->second = Grade::OfForm(w, 0);
+						if (s.debugLog)
+							logger::info("matter: {}: {}", w->GetName(), Grade::Name(0, g_->second));
+					}
+					d[1] = Grade::kStep * static_cast<float>(g_->second);
+				}
 				d[4] = s.noiseScale;
 				d[5] = s.dentDepth;
 				d[6] = look ? s.scratch : 0.0f;

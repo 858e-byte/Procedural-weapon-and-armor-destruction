@@ -10,6 +10,7 @@
 #include "Armor3D.h"
 #include "Exclusions.h"
 #include "Cut.h"
+#include "Grade.h"
 #include "Element.h"
 #include "Copies.h"
 #include "EnchantFade.h"
@@ -81,6 +82,8 @@ namespace PAD::Wear
 
 		PieceKind KindOf(RE::TESObjectARMO* a_armor);
 
+		constexpr std::uint32_t kChestLeft = 0x400u, kChestRight = 0x800u;  // 0.28.2: PieceState::broken, a cuirass's breastplate split
+
 		// a_actor, a_armor: for the body shown under a broken gauntlet or boot (option)
 		Cut::Look LookOf(const PieceState& a_st, RE::Actor* a_actor = nullptr, RE::TESObjectARMO* a_armor = nullptr)
 		{
@@ -94,6 +97,7 @@ namespace PAD::Wear
 			}
 			l.zones = a_st.broken & 0xFFu;
 			l.split = (a_st.broken & 0x100u) ? -1 : (a_st.broken & 0x200u) ? 1 : 0;  // 0.17.0: a split helmet
+			l.chest = (a_st.broken & kChestLeft) ? -1 : (a_st.broken & kChestRight) ? 1 : 0;  // 0.28.2: a split breastplate
 			// 0.14.0: pauldrons and tassets hang askew before they fall
 			if (s.hangingParts)
 				for (const int z : { 0, 1, 4, 5 })
@@ -443,7 +447,22 @@ namespace PAD::Wear
 
 		const char* MaterialName(float a_m) { return a_m < 0.5f ? "metal" : a_m < 1.5f ? "leather" : "cloth"; }
 
-		void FillData(const PieceState& a_st, RE::BSGeometry* a_geom, Render::WearData& o_data, std::uint32_t& o_used)
+		// 0.29.0: the finer matter of a piece (Grade.h), once per piece and class
+		float GradeOf(RE::TESObjectARMO* a_armor, float a_material)
+		{
+			static std::unordered_map<std::uint64_t, int> known;
+			const int     cls = a_material < 0.5f ? 0 : a_material < 1.5f ? 1 : 2;
+			const auto    key = (static_cast<std::uint64_t>(a_armor ? a_armor->GetFormID() : 0) << 2) | static_cast<std::uint64_t>(cls);
+			auto [it, fresh] = known.try_emplace(key, 0);
+			if (fresh) {
+				it->second = Grade::OfForm(a_armor, cls);
+				if (Settings::Get().debugLog && a_armor)
+					logger::info("matter: {}: {}", a_armor->GetName(), Grade::Name(cls, it->second));
+			}
+			return Grade::kStep * static_cast<float>(it->second);
+		}
+
+		void FillData(const PieceState& a_st, RE::BSGeometry* a_geom, Render::WearData& o_data, std::uint32_t& o_used, float a_grade = 0.0f)
 		{
 			const auto& s = Settings::Get();
 			o_data.fill(0.0f);
@@ -480,7 +499,7 @@ namespace PAD::Wear
 			}
 			// overall wear shows even where no single blow landed on this part
 			o_data[0] = (std::max)(a_st.wear, 0.001f);
-			o_data[1] = a_st.material;
+			o_data[1] = a_st.material + a_grade;  // 0.29.0: and its finer matter
 			o_data[2] = a_st.seed;
 			o_data[3] = static_cast<float>(o_used);
 			o_data[4] = s.noiseScale;
@@ -499,7 +518,7 @@ namespace PAD::Wear
 	{
 		// the piece falls off: a clone of it drops, the piece is unworn. The player's and followers' stay in the inventory,
 		// unusable until repaired; an enemy's is gone (setting)
-		void Ruin(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, PieceState& a_st, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_dir);
+		bool Ruin(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, PieceState& a_st, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_dir);  // 0.28.2: false: nothing of it could be seen to break
 		bool Ruinable(RE::Actor* a_victim, RE::TESObjectARMO* a_armor);
 
 		constexpr std::uint32_t kSplit = 0x300u;  // PieceState::broken: a half of the helmet is gone
@@ -539,10 +558,10 @@ namespace PAD::Wear
 				}
 			}
 			// 0.17.0 (plan 2, point 43; his wish: "the ejection is not immersive"): the piece stays on, in ruins
-			if (s.ruin && !half && Ruinable(a_victim, a_armor)) {
-				Ruin(a_victim, a_armor, a_st, a_centre, a_dir);
+			// 0.28.2 (his wish: "everything must be able to be destroyed"): a piece in which nothing can break (no part comes off, no split,
+			// no hole can open) falls whole instead of staying on unchanged
+			if (s.ruin && !half && Ruinable(a_victim, a_armor) && Ruin(a_victim, a_armor, a_st, a_centre, a_dir))
 				return;
-			}
 			a_st.destroyed = true;
 			a_st.ruined = false;  // else it would be saved as still worn
 			const bool keep = Keep(a_victim);
@@ -650,7 +669,7 @@ namespace PAD::Wear
 		// over the piece open big holes (the local damage engine: a hole opens only where something shows behind it, the
 		// wearer's own body for a cuirass). Straps, belts, rims and collars stay: the engine opens plates, and a hole needs
 		// room. The piece stays worn; it no longer protects (Rating), and a forge mends it as a destroyed one.
-		void Ruin(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, PieceState& a_st, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_dir)
+		bool Ruin(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, PieceState& a_st, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_dir)
 		{
 			const auto& s = Settings::Get();
 			const float was = a_st.damage;
@@ -674,7 +693,7 @@ namespace PAD::Wear
 				if (s.debugLog)
 					logger::info("ruin: {} / {}: split, the {} half {}", a_victim->GetDisplayFullName(), a_armor->GetName(), rightSide ? "right" : "left",
 						parts.empty() ? "could not be taken off" : "falls");
-				return;
+				return true;
 			}
 			// 1. the parts
 			int fell = 0;
@@ -696,6 +715,33 @@ namespace PAD::Wear
 				a_st.zoneDamage[z] = 100.0f;
 				Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
 				++fell;
+			}
+			// 1b. 0.28.2 (his test of the 0.28.1: "the breastplate itself never came off"): a cuirass of plates (metal, leather) splits
+			// down the front; the half on the struck side falls, the back, the straps and the other half stay on
+			const char* chest = "";
+			if (s.chestSplit && KindOf(a_armor) == kKindBody && a_st.material < 1.5f && !(a_st.broken & (kChestLeft | kChestRight))) {
+				auto*              root = a_victim->Get3D(false);
+				const RE::NiPoint3 right = root ? RE::NiPoint3(root->world.rotate.entry[0][0], root->world.rotate.entry[1][0], root->world.rotate.entry[2][0]) : RE::NiPoint3(1, 0, 0);
+				const bool         rightSide = (a_dir * -1.0f).Dot(right) > 0.0f;
+				a_st.broken |= rightSide ? kChestRight : kChestLeft;
+				Cut::Look look = LookOf(a_st, a_victim, a_armor);
+				look.chestFresh = true;
+				std::vector<Cut::FallenPart> parts;
+				Cut::Apply(a_victim, a_armor, look, Cut::kNone, &parts);
+				if (parts.empty()) {
+					a_st.broken &= ~(kChestLeft | kChestRight);
+					chest = ", the breastplate could not be split";
+				} else {
+					Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
+					chest = rightSide ? ", the right half of the breastplate falls" : ", the left half of the breastplate falls";
+				}
+			}
+			if (fell == 0 && !(a_st.broken & (kChestLeft | kChestRight)) && Cut::LocalRefused(a_victim, a_armor)) {
+				a_st.ruined = false;
+				a_st.damage = was;
+				if (s.debugLog)
+					logger::info("ruin: {} / {}: nothing of it can break where it is worn - it falls whole", a_victim->GetDisplayFullName(), a_armor->GetName());
+				return false;
 			}
 			// 2. the holes: strong blows all around, on the piece only
 			int  holes = 0;
@@ -735,7 +781,8 @@ namespace PAD::Wear
 			TellPiece(a_victim, "Ruined", a_armor->GetName());
 			BreakFeel(a_victim, a_armor, KindOfClass(a_st.material), a_centre);
 			if (s.debugLog)
-				logger::info("ruin: {} / {}: stays on in ruins, {} part(s) fell, {} hole site(s)", a_victim->GetDisplayFullName(), a_armor->GetName(), fell, holes);
+				logger::info("ruin: {} / {}: stays on in ruins, {} part(s) fell, {} hole site(s){}", a_victim->GetDisplayFullName(), a_armor->GetName(), fell, holes, chest);
+			return true;
 		}
 	}
 
@@ -746,7 +793,23 @@ namespace PAD::Wear
 		{
 			return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 		}
+
+		// 0.27.8 (his log of the 0.27.7: in a fight of five, the check ran five to ten times a second, 12 to 21 ms each, all on
+		// the game's thread): after an ordinary blow it runs at most four times a second; what asked meanwhile is done at the
+		// next turn (Render asks again). A part that breaks, comes loose or a piece destroyed is still shown at once
+		constexpr std::int64_t kRebuildGapMs = 250;
+		std::int64_t           g_lastRebuildMs = 0;
+
+		void RebuildSoon()
+		{
+			if (NowMs() - g_lastRebuildMs >= kRebuildGapMs)
+				Rebuild();
+			else
+				Render::RequestRefresh();
+		}
 	}
+
+	void RebuildDue() { RebuildSoon(); }
 
 	bool Counts(RE::Actor* a_actor)
 	{
@@ -1078,6 +1141,7 @@ namespace PAD::Wear
 		const std::uint32_t zone = a_blow.zone ? a_blow.zone : bestShoulder && bestShoulderD <= 15.0f ? Cut::ZoneOfBone(bestShoulder->name.c_str()) : Cut::kNone;
 		const int           z = Cut::Index(zone);
 		bool                loose = false;  // 0.14.0: a strap has just given
+		const std::uint32_t brokenBefore = st.broken;  // 0.27.8: a part broken by this blow is shown at once
 		if (z >= 0 && !creature && !((st.broken | st.solid) & zone)) {
 			const float before = st.zoneDamage[z];
 			st.zoneDamage[z] = (std::min)(100.0f,
@@ -1185,7 +1249,10 @@ namespace PAD::Wear
 		const auto victim = a_blow.victim;
 		const auto armor = a_blow.armor;
 		const bool destroyed = st.destroyed;
-		Rebuild();  // st may be gone after it
+		if (loose || destroyed || st.broken != brokenBefore)
+			Rebuild();  // st may be gone after it
+		else
+			RebuildSoon();  // 0.27.8
 		if (loose && !destroyed && (Cut::Hanging(victim, armor) & zone)) {
 			TellPiece(victim, "Loose", Text::Zone(z));
 			Feel::Play(Feel::Event::kBreak, Material::kLeather, bestShoulder ? bestShoulder->world.translate : a_blow.position);
@@ -1350,7 +1417,7 @@ namespace PAD::Wear
 				TellPiece(a_victim, "Damaged", armor->GetName());
 			if (st.damage >= 100.0f && s.destroyPieces)
 				Destroy(a_victim, armor, st, a_victim->GetPosition(), a_dir);
-			Rebuild();
+			st.destroyed ? Rebuild() : RebuildSoon();  // 0.27.8
 			return true;
 		}
 	}
@@ -1545,7 +1612,7 @@ namespace PAD::Wear
 			st.damage = 100.0f;
 			Destroy(actor, armor, st, at, dir);
 		}
-		Rebuild();
+		st.destroyed ? Rebuild() : RebuildSoon();  // 0.27.8: a worked-out blow
 	}
 
 	// step 22: "Iron Cuirass (damaged)" / "(destroyed)" on the item itself (its instance), the player's and followers'
@@ -1734,9 +1801,42 @@ namespace PAD::Wear
 		return true;
 	}
 
+	namespace
+	{
+		// 0.27.8 (his log of the 0.27.7: the check took 16 to 20 ms of the game's thread, after every blow): where it goes,
+		// step by step, for the log
+		struct Laps
+		{
+			std::chrono::steady_clock::time_point        t = std::chrono::steady_clock::now();
+			std::vector<std::pair<const char*, double>> v;
+			void operator()(const char* a_name)
+			{
+				const auto now = std::chrono::steady_clock::now();
+				const double ms = std::chrono::duration<double, std::milli>(now - t).count();
+				t = now;
+				for (auto& [n, sum] : v)
+					if (std::strcmp(n, a_name) == 0) {
+						sum += ms;
+						return;
+					}
+				v.emplace_back(a_name, ms);
+			}
+			std::string Most(std::size_t a_count)
+			{
+				std::ranges::sort(v, [](const auto& a, const auto& b) { return a.second > b.second; });
+				std::string out;
+				for (std::size_t i = 0; i < v.size() && i < a_count; ++i)
+					out += std::format("{}{} {:.1f}", i ? ", " : "", v[i].first, v[i].second);
+				return out;
+			}
+		};
+	}
+
 	void Rebuild()
 	{
 		const auto rebuildStart = std::chrono::steady_clock::now();
+		Laps       lap;
+		g_lastRebuildMs = NowMs();
 		// 0.9.4: what could not come off is asked again when the options that decide it change
 		static int options = -1;
 		if (const int now = (Settings::Get().ownBody ? 1 : 0) | (Settings::Get().weldedPlates ? 2 : 0); now != options) {
@@ -1760,8 +1860,11 @@ namespace PAD::Wear
 				it->second.destroyed ? ", put back on" : "");
 			it = g_state.erase(it);
 		}
+		lap("body objects");
 		Rusting();
+		lap("rust");
 		EnchantFade::Tick();
+		lap("enchantment fade");
 		if (Settings::Get().perCopy) {
 			// another copy put on without a word (a script, a follower's framework): looked at for those whose state is kept
 			std::vector<std::pair<RE::Actor*, RE::TESObjectARMO*>> look;
@@ -1774,10 +1877,12 @@ namespace PAD::Wear
 			std::erase_if(g_bag.bag, [](const auto& e) { return Nothing(e.second.state); });  // mended since
 			g_bag.Trim(400, [](Copies::Id a_id) { return CopyBook::Base(a_id) == 0x14; });
 		}
+		lap("copies");
 		auto snap = std::make_shared<Render::Snapshot>();
 		std::unordered_map<RE::FormID, Prot> bare;
 		std::unordered_map<RE::FormID, std::pair<int, RE::TESObjectARMO*>> hairSide;  // 0.17.6: per person, the half of a worn split helmet that is gone
 		for (auto it = g_state.begin(); it != g_state.end();) {
+			lap("pieces: the rest");
 			auto actor = RE::TESForm::LookupByID<RE::Actor>(it->first.first);
 			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(it->first.second);
 			if (!actor || !armor) {
@@ -1808,17 +1913,27 @@ namespace PAD::Wear
 			if (actor->Is3DLoaded()) {
 				if (!(it->second.broken & (Cut::kLeftArm | Cut::kRightArm | Cut::kLeftLeg | Cut::kRightLeg)) || it->second.destroyed)
 					UnderBody::Hide(actor, armor);
+				lap("body under");
 				if (Settings::Get().dullWorn && !actor->IsDead())  // step 8 (trial): less shine past 50
 					Cut::Dull(actor, armor, it->second.destroyed ? 0.0f : std::clamp((it->second.damage - 50.0f) / 50.0f, 0.0f, 1.0f));
+				lap("dull");
 				if ((it->second.broken || it->second.dentKey) && !it->second.destroyed && !actor->IsDead()) {
 					const auto look = LookOf(it->second, actor, armor);
+					lap("cuts: look");  // 0.28.1: the step of the 0.28.0 cut in four, for the log
 					// step 17: at most fFrameBudgetMs of this per second; what is left waits for the next second
-					if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - rebuildStart).count() < Settings::Get().frameBudgetMs &&
-						(Cut::BodyChanged(actor, armor) || !Cut::IsShown(actor, armor, look)))
-						Cut::Apply(actor, armor, look, Cut::kNone, nullptr);  // a new dent, or the 3D was rebuilt: show it again
+					if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - rebuildStart).count() < Settings::Get().frameBudgetMs) {
+						const bool body = Cut::BodyChanged(actor, armor);
+						lap("cuts: body changed?");
+						const bool again = body || !Cut::IsShown(actor, armor, look);
+						lap("cuts: shown?");
+						if (again)
+							Cut::Apply(actor, armor, look, Cut::kNone, nullptr);  // a new dent, or the 3D was rebuilt: show it again
+					}
 				}
+				lap("cuts shown again");
 				if (KindOf(armor) == kKindShield && !actor->IsDead() && !it->second.destroyed)
 					Rigid::Show(actor, armor, LookOf(it->second));
+				lap("shields");
 				// 0.17.6 (plan 2, points 47-48, trial): the hair under a split helmet, while it is worn split
 				// (one call per person, after the loop: a helmet and a circlet would otherwise undo each other)
 				if (KindOf(armor) == kKindHead && !actor->IsDead()) {
@@ -1834,10 +1949,11 @@ namespace PAD::Wear
 						return;  // 0.21.0: the wearer's arms were frosted with the armour
 					Render::WearData d;
 					std::uint32_t    used = 0;
-					FillData(it->second, g, d, used);
+					FillData(it->second, g, d, used, GradeOf(armor, it->second.material));
 					snap->map[g] = d;
 					snap->keep.emplace_back(g);
 				});
+				lap("shader data");
 				if (worn && (it->second.broken || it->second.damage > 0.0f) && !it->second.destroyed) {
 					auto& pr = bare[it->first.first];
 					pr.bare |= it->second.broken;
@@ -1847,9 +1963,11 @@ namespace PAD::Wear
 						for (auto& h : Cut::LocalOf(actor, armor, false).holes)
 							pr.holes.push_back(h);
 				}
+				lap("holes");
 			}
 			++it;
 		}
+		lap("pieces: the rest");
 		{
 			std::scoped_lock l(g_bareLock);
 			g_bare = std::move(bare);
@@ -1857,6 +1975,7 @@ namespace PAD::Wear
 		for (auto& [id, side] : hairSide)
 			if (auto a = RE::TESForm::LookupByID<RE::Actor>(id))
 				Hair::Sync(a, side.first, side.second);
+		lap("hair");
 		// 0.15.0: the armour rating of what is worn goes down with it
 		{
 			std::unordered_map<RE::FormID, float> left;
@@ -1892,6 +2011,7 @@ namespace PAD::Wear
 			}
 			Rating::Publish(std::move(left));
 		}
+		lap("armour rating");
 		// the menu's view of the player
 		if (auto player = RE::PlayerCharacter::GetSingleton()) {
 			std::vector<PieceView> view;
@@ -1942,6 +2062,7 @@ namespace PAD::Wear
 			std::scoped_lock l(g_viewLock);
 			g_view = std::move(view);
 		}
+		lap("menu");
 		{
 			// 0.20.0: what each worn copy is worth
 			std::unordered_map<Copies::Id, Copies::Worth> worth;
@@ -1959,6 +2080,7 @@ namespace PAD::Wear
 			}
 			Copies::Publish(0, std::move(worth));
 		}
+		lap("prices");
 		// 0.23.0 (his test: mended parts stayed invisible until the piece was taken off and put on again): the game makes their 3D again, as it does then
 		if (!g_refit.empty())
 			if (auto* ui = RE::UI::GetSingleton(); ui && !ui->IsMenuOpen("Crafting Menu") && !ui->GameIsPaused()) {
@@ -1972,16 +2094,21 @@ namespace PAD::Wear
 						logger::info("repair: {} dressed again", actor->GetDisplayFullName());
 					}
 			}
+		lap("dressed again");
 		Weapons::Paint(*snap);  // 0.21.0: burnt, rusted, frosted weapons
+		lap("weapons painted");
 		Render::Publish(std::move(snap));
 		Weapons::Refresh();
+		lap("weapons");
 		Cut::Housekeeping();
+		lap("cut housekeeping");
 		UnderBody::Housekeeping();
 		Hair::Housekeeping();
 		Rigid::Housekeeping();
+		lap("other housekeeping");
 		// 0.25.0: what this costs the game's own thread, for the log
 		if (const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - rebuildStart).count(); Settings::Get().debugLog && ms > 6.0)
-			logger::info("slow: the check of {} piece(s) took {:.1f} ms", g_state.size(), ms);
+			logger::info("slow: the check of {} piece(s) took {:.1f} ms (most: {})", g_state.size(), ms, lap.Most(4));
 
 		SyncNames();
 		Weapons::SyncNames();  // 0.27.5
@@ -3019,7 +3146,7 @@ namespace PAD::Wear
 				dir = RE::NiPoint3(0, 0, -1);
 			Destroy(a_victim, armor, st, a_victim->GetPosition(), dir);
 		}
-		Rebuild();
+		st.destroyed ? Rebuild() : RebuildSoon();  // 0.27.8
 	}
 
 	// ---------------------------------------------------------------- 0.7: destroyed pieces picked up from the ground

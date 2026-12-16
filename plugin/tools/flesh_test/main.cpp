@@ -49,10 +49,10 @@ int main(int argc, char** argv)
 		}
 		if (!ask.body || ask.parts.empty())
 			continue;
-		if (top < 60.0) {  // the game's own are built 120 units lower than its body
+		if (const auto sh = Lab::BodyShift(top); ask.body && (sh.x != 0.0f || sh.y != 0.0f || sh.z != 0.0f)) {  // 0.28.0: as the game places it, when told
 			auto b = std::make_shared<Rule::Mesh>(*ask.body);
 			for (auto& q : b->pos)
-				q.z -= 120.3436f;
+				q.x += sh.x, q.y += sh.y, q.z += sh.z;
 			ask.body = b;
 		}
 		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.85f;
@@ -70,7 +70,7 @@ int main(int argc, char** argv)
 		const auto a = Local::Work(ask, load, {});
 		ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 		++pieces;
-		const float off = top < 60.0 ? -120.3436f : 0.0f;
+		const float off = Lab::BodyShift(top).z;
 		std::size_t here = 0;
 		{  // nothing of it outside of where the body has it (a limb pushed from its other side)
 			std::vector<D3>           way(ask.body->pos.size());
