@@ -127,7 +127,9 @@ namespace PAD::Inject
 			"#\tendif\n";
 	}
 
-	inline Result Run(std::string_view a_src)
+	// a_llRuntime (0.29.2): Community Shaders Lite, where ENABLE_LL is the in-game switch of Linear Lighting, always defined: the marks
+	// are told so (PAD_LL_RUNTIME), else they would take every colour for linear
+	inline Result Run(std::string_view a_src, bool a_llRuntime = false)
 	{
 		Result r;
 		if (a_src.find(kMark) != std::string_view::npos) {
@@ -137,7 +139,8 @@ namespace PAD::Inject
 		}
 		std::string t = detail::Unix(a_src);
 		std::string note;
-		if (!detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n", detail::kInclude, "include", note)) {
+		if (!detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n",
+				a_llRuntime ? "\n#define PAD_LL_RUNTIME 1  // Procedural Armor Destruction: Linear Lighting is switched in game" + detail::kInclude : detail::kInclude, "include", note)) {
 			r.note = note;
 			return r;
 		}

@@ -1,7 +1,7 @@
 ﻿# Procedural Armor Destruction - builds the test zip in plugin\dist (install it with Vortex)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$ver = '0.29.2'
+$ver = '0.29.3'
 $stage = Join-Path $root "dist\stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\SKSE\Plugins", "$stage\Shaders\PAD", "$stage\ProceduralArmorDestruction\Source" | Out-Null

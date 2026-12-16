@@ -4,6 +4,7 @@
 #include "../src/InjectCore.h"
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -15,7 +16,10 @@ int main(int argc, char** argv)
 	}
 	std::ifstream     in(argv[1], std::ios::binary);
 	const std::string src((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	auto              r = PAD::Inject::Run(src);
+	// 0.29.2: as ShaderHook.cpp Prepare: Community Shaders Lite switches Linear Lighting in game
+	std::ifstream color(std::filesystem::path(argv[1]).parent_path() / "Common" / "Color.hlsli", std::ios::binary);
+	const std::string colorText{ std::istreambuf_iterator<char>(color), std::istreambuf_iterator<char>() };
+	auto              r = PAD::Inject::Run(src, colorText.find("#define ENABLE_LL SharedData::") != std::string::npos);
 	if (!r.injected) {
 		std::printf("NOT injected: %s\n", r.note.c_str());
 		return 1;

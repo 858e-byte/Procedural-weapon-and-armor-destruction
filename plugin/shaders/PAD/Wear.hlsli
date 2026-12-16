@@ -351,7 +351,17 @@ float PAD_Scuffs(float3 mp, float3 n, float a_px, float a_wear, float a_seed)
 // colour below was made for the game's gamma. It is turned to gamma for the marks, then back: the same look with either lighting
 float3 PAD_ToGamma(float3 c)
 {
-#	if defined(ENABLE_LL)
+#	if defined(PAD_LL_RUNTIME)
+	// 0.29.2: Community Shaders Lite: Linear Lighting is its in-game switch; its own Color::Diffuse undone
+	if (SharedData::linearLightingSettings.enableLinearLighting) {
+#		if defined(TRUE_PBR)
+		c = pow(max(c, 0.0), 1.0 / 2.2);
+#		else
+		c = pow(max(c / max(SharedData::linearLightingSettings.vanillaDiffuseColorMult, 1e-4), 0.0), 1.0 / max(SharedData::linearLightingSettings.colorGamma, 0.1));
+#		endif
+	}
+	return c;
+#	elif defined(ENABLE_LL)
 #		if defined(ENABLE_ACESCG)
 	c = AP1TosRGB(c);
 #		endif
@@ -362,7 +372,16 @@ float3 PAD_ToGamma(float3 c)
 }
 float3 PAD_FromGamma(float3 c)
 {
-#	if defined(ENABLE_LL)
+#	if defined(PAD_LL_RUNTIME)
+	if (SharedData::linearLightingSettings.enableLinearLighting) {
+#		if defined(TRUE_PBR)
+		c = pow(max(c, 0.0), 2.2);
+#		else
+		c = pow(max(c, 0.0), SharedData::linearLightingSettings.colorGamma) * SharedData::linearLightingSettings.vanillaDiffuseColorMult;
+#		endif
+	}
+	return c;
+#	elif defined(ENABLE_LL)
 	c = pow(max(c, 0.0), 2.2);
 #		if defined(ENABLE_ACESCG)
 	c = sRGBToAP1(c);

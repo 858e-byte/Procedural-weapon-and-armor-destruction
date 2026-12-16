@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.29.2 — version de test
+# Procedural Armor Destruction 0.29.3 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,11 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.29.3 — Bottled Shaders et Community Shaders Lite revérifiés
+Rien à essayer de ton côté avec Community Shaders 2.0.6 : il ne change rien chez toi. Écraser l'INI si tu l'installes ; le journal dit « 0.29.3 loaded ».
+- Community Shaders Lite : son Linear Lighting est un interrupteur du jeu, toujours « défini » pour le shader. La conversion des couleurs de la 0.28.0 s'y faisait donc toujours, même Linear Lighting éteint (marques trop claires dans ce cas). Elle suit maintenant son interrupteur, avec ses propres réglages (`colorGamma`, `vanillaDiffuseColorMult`). Le journal dit « Linear Lighting switched in game » sur Lite.
+- Compilé hors du jeu sur Community Shaders 2.0.6, Bottled Shaders 2.0.14 et Community Shaders Lite : 12 variantes chacun, 36 sur 36, marques dans toutes les variantes d'armure, aucune dans le terrain et le visage.
 
 ## Essai 0.29.2 — chaque matière casse à sa façon
 Écraser l'INI (le shader ne change pas depuis la 0.29.1 : si tu as déjà vidé le cache pour elle, inutile de recommencer). Le journal dit « 0.29.2 loaded ». Contient la 0.29.1, la 0.29.0 et la 0.28.2, jamais essayées. Cases : `LISTE_DE_TESTS.md`.
