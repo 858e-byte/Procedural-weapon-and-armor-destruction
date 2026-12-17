@@ -761,7 +761,7 @@ namespace
 			PAD::BodyShape::Connect();
 			break;
 		case SKSE::MessagingInterface::kDataLoaded:
-			PAD::Text::Load();
+			PAD::Text::Load(PAD::Settings::Get().language);
 			PAD::Render::InstallHooks();
 			{
 				REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };
@@ -828,7 +828,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse, { .trampoline = true, .trampolineSize = 128 });  // 0.20.0: Copies.cpp InstallPrice
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction 0.29.3 loaded");
+	logger::info("Procedural Armor Destruction 0.29.4 loaded");
 	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

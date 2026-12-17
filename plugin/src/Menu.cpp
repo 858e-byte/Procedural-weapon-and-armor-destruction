@@ -242,7 +242,10 @@ namespace PAD::Menu
 			Help(Text::GetOr("MenuSaveHelp", "Boxes are saved as you tick them; sliders last until the game is closed unless saved here").c_str());
 			UI::SameLine();
 			if (UI::Button(Text::GetOr("MenuReload", "Reload the INI").c_str())) {
+				const std::string before = s.language;
 				s.Load();
+				if (s.language != before)
+					Text::Load(s.language);
 				Exclusions::Load();
 				g_saveNote = Text::GetOr("MenuReloaded", "INI read again");
 			}
@@ -272,11 +275,57 @@ namespace PAD::Menu
 			return pages;
 		}
 
+		// 0.29.4: the language of the mod's texts, the game's or one there is a file for. Asked for by a player: most Chinese
+		// players keep the game in English and add translation patches.
+		void LanguageChoice(Settings& s)
+		{
+			static std::vector<std::string> langs;
+			static bool                     listed = false;
+			if (!listed) {
+				langs = Text::Languages();
+				listed = true;
+			}
+			const std::string game = Text::GetOr("MenuLanguageGame", "The game's ({})");
+			std::string       gameLabel;
+			const std::string gameLang = Text::GameLanguage();
+			try {
+				gameLabel = std::vformat(game, std::make_format_args(gameLang));
+			} catch (...) {
+				gameLabel = game;
+			}
+			const std::string preview = s.language.empty() ? gameLabel : s.language;
+			if (UI::BeginCombo(Text::GetOr("MenuLanguage", "Language of the texts").c_str(), preview.c_str())) {
+				std::string pick;
+				bool        picked = false;
+				if (UI::Selectable(gameLabel.c_str(), s.language.empty())) {
+					pick.clear();
+					picked = true;
+				}
+				for (auto& l : langs)
+					if (UI::Selectable(l.c_str(), s.language == l)) {
+						pick = l;
+						picked = true;
+					}
+				UI::EndCombo();
+				if (picked && pick != s.language) {
+					s.language = pick;
+					Text::Load(s.language);
+					g_saveNote = (s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+					                         Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)")) +
+					             " - " + Text::GetOr("MenuLanguageNext", "the menu's page names change at the next start");
+				}
+			}
+			Help(Text::GetOr("MenuLanguageHelp", "Which ProceduralArmorDestruction_<LANGUAGE>.ini the texts come from. Choose one if your game stays in English with a translation patch. A text missing from the file stays in English").c_str());
+			UI::Separator();
+		}
+
 		void RenderPage(std::size_t a_page)
 		{
 			auto&       s = Settings::Get();
 			auto        table = s.Table();
 			const auto& page = Pages()[a_page];
+			if (a_page + 1 == Pages().size())  // "Settings: general"
+				LanguageChoice(s);
 			if (a_page == 0) {
 				// step 23: profiles (then "Save to the INI" keeps them)
 				UI::TextUnformatted(Text::GetOr("MenuProfiles", "Profile:").c_str());
@@ -324,14 +373,21 @@ namespace PAD::Menu
 			return;
 		}
 		SKSEMenuFramework::SetSection("Procedural Armor Destruction");
-		SKSEMenuFramework::AddSectionItem("Status", RenderStatus);
+		static std::string status = Text::GetOr("MenuPageStatus", "Status");  // 0.29.4: translated too (kept: the menu may keep the pointer)
+		std::ranges::replace(status, '/', '-');
+		SKSEMenuFramework::AddSectionItem(status.c_str(), RenderStatus);
 		// 0.27.1: one page per subject (Pages)
 		static constexpr void(__stdcall* kRender[])() = { RenderPageK<0>, RenderPageK<1>, RenderPageK<2>, RenderPageK<3>, RenderPageK<4>, RenderPageK<5> };
 		static_assert(std::size(kRender) == 6);
 		static std::vector<std::string> names;  // kept: the menu may keep the pointer
 		static constexpr const char* kKeys[]{ "MenuPage0", "MenuPage1", "MenuPage2", "MenuPage3", "MenuPage4", "MenuPage5" };  // their French titles
+		// 0.29.4 (seen in game with a test language): SKSE Menu Framework takes a "/" in a page's name for a sub-menu
+		const auto page = [](std::string a_name) {
+			std::ranges::replace(a_name, '/', '-');
+			return a_name;
+		};
 		for (std::size_t k = 0; k < Pages().size() && k < std::size(kRender); ++k)
-			names.push_back(Text::GetOr(kKeys[k], Pages()[k].name));
+			names.push_back(page(Text::GetOr(kKeys[k], Pages()[k].name)));
 		for (std::size_t k = 0; k < names.size(); ++k)
 			SKSEMenuFramework::AddSectionItem(names[k].c_str(), kRender[k]);
 		logger::info("menu: added to SKSE Menu Framework");

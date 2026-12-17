@@ -22,6 +22,7 @@ namespace PAD
 		int   testKey = 0x42;       // F8: a test blow on a shoulder of the player's body armour (0 = off)
 		int   repairKey = 0;        // a key of its own for the free repair (0 = none: Shift + the test key does it)
 		bool  debugLog = true;
+		std::string language;          // 0.29.4: [General] sLanguage, the language of our texts; "" = the game's (not in Table: a word, not a number)
 		bool  shaderInject = true;
 		bool  keepFollowers = true;      // co-save: the player's pieces always, followers' too if set
 		bool  notifyFollowers = true;    // a message when a follower's piece breaks
@@ -508,6 +509,11 @@ namespace PAD
 					break;
 				}
 			}
+			char lang[64]{};
+			GetPrivateProfileStringA("General", "sLanguage", "", lang, sizeof(lang), kPath);
+			language = lang;
+			while (!language.empty() && (language.back() == ' ' || language.back() == '\t'))
+				language.pop_back();
 		}
 
 		// the menu's values into the INI (comments in the file are kept: only the values change)
@@ -532,6 +538,7 @@ namespace PAD
 				}
 				ok = WritePrivateProfileStringA(e.section, e.key, v.c_str(), kPath) && ok;
 			}
+			ok = WritePrivateProfileStringA("General", "sLanguage", language.c_str(), kPath) && ok;
 			return ok;
 		}
 	};

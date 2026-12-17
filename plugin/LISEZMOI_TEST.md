@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.29.3 — version de test
+# Procedural Armor Destruction 0.29.4 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,15 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.29.4 — choisir la langue des textes
+Écraser l'INI et le fichier FRENCH (nouvelles lignes). Le journal dit « 0.29.4 loaded » puis « text: language ENGLISH (the game's) ».
+- Menu, page « Settings: general » : en haut, **« Language of the texts »**. Choisir **FRENCH** : les messages et les réglages passent en français tout de suite, et c'est enregistré (`sLanguage=FRENCH` dans l'INI). Les noms des pages changent au prochain lancement. Revenir à « The game's (ENGLISH) » remet l'anglais.
+- Sans le menu : `sLanguage=FRENCH` dans `[General]` de l'INI donne la même chose au lancement.
+- La première page du menu, « Status », se traduit aussi (« État »). Un « / » dans le nom d'une page devient « - » (SKSE Menu Framework en faisait un sous-menu).
+- Caractères non latins dans le menu : activer la police dans SKSE Menu Framework (`[Fonts]` de `SKSEMenuFramework.ini` : `EnableCyrillic`, `EnableChinese` + `PrimaryFont = Futura Condensed (CN)`). Essayé le 16/12 : russe et chinois affichés.
+- Demandé par un joueur chinois : la plupart gardent le jeu en anglais avec un patch de traduction, donc la langue du jeu ne dit pas quel fichier prendre.
+- Le fichier de langue est lu par le mod lui-même : il marche aussi enregistré avec une marque d'octets (BOM) sur la ligne `[Text]`, ou en UTF-16 (avant, il était ignoré ou les caractères non latins perdus).
 
 ## Essai 0.29.3 — Bottled Shaders et Community Shaders Lite revérifiés
 Rien à essayer de ton côté avec Community Shaders 2.0.6 : il ne change rien chez toi. Écraser l'INI si tu l'installes ; le journal dit « 0.29.3 loaded ».
