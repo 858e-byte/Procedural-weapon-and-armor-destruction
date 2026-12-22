@@ -3,27 +3,33 @@
 # of 500 meshes of his mods (every 16th of the survey). Verdict at the end; exit code 0 only if everything passed.
 # -Quick (plan 2, point 35): about 50 meshes instead of 500 and the light desk checks only - a few minutes, little memory, for
 # small versions while he plays; the full run before the zips of big versions.
-param([switch]$Quick)
+# 0.34.0: -Part <name>: one of the independent parts only; verify_parallel.ps1 runs them all at the same time (same checks)
+param([switch]$Quick, [string]$Part = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $work = Join-Path $root ($(if ($Quick) { 'work\verify_quick' } else { 'work\verify' }))
+if ($Part) { $work = Join-Path $work $Part }  # its own folder: the tests all compile to main.obj
 New-Item -ItemType Directory -Force $work | Out-Null
 $fail = @()
+function Want([string]$a_part) { return $Part -eq '' -or $Part -eq $a_part }
 
 Set-Location $root
+if (Want 'build') {
 $b = & .\build.cmd 2>&1 | Out-String
 # an incremental build does not print again the warnings of files already compiled: rebuild our target whole
-$env:XMAKE_GLOBALDIR = 'H:\sbx\CLAUDE\MODS-STUDY\toolchain\xmake-home'
-$env:XMAKE_PKG_CACHEDIR = 'H:\sbx\CLAUDE\MODS-STUDY\toolchain\xmake-home\cache'
-$env:XMAKE_PKG_INSTALLDIR = 'H:\sbx\CLAUDE\MODS-STUDY\toolchain\xmake-home\packages'
-$env:XMAKE_TMPDIR = 'H:\sbx\CLAUDE\MODS-STUDY\toolchain\xmake-home\tmp'
-$b += & 'H:\sbx\CLAUDE\MODS-STUDY\toolchain\xmake\xmake.exe' build -r -y ProceduralArmorDestruction 2>&1 | Out-String
+$env:XMAKE_GLOBALDIR = 'C:\skyrim-dev\toolchain\xmake-home'
+$env:XMAKE_PKG_CACHEDIR = 'C:\skyrim-dev\toolchain\xmake-home\cache'
+$env:XMAKE_PKG_INSTALLDIR = 'C:\skyrim-dev\toolchain\xmake-home\packages'
+$env:XMAKE_TMPDIR = 'C:\skyrim-dev\toolchain\xmake-home\tmp'
+$b += & 'C:\skyrim-dev\toolchain\xmake\xmake.exe' build -r -y ProceduralArmorDestruction 2>&1 | Out-String
 if ($b -notmatch 'build ok' -or $b -match 'error C') { $fail += 'plugin build' }
 if ($b -match '(?m)^(\x1b\[[0-9;]*m)*src\\[^\r\n]*warning C\d+') { $fail += 'plugin warnings' }  # our files only (CommonLib's own warnings are not ours)
 $t = & .\tools\rule_check\build.cmd 2>&1 | Out-String
 if ($t -match 'error|warning') { $fail += 'rule_check build' }
+}
 
-$vc = 'H:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+$vc = 'C:\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+if (Want 'desk') {
 foreach ($test in 'remorph_test', 'save_test', 'fall_test', 'copy_test') {  # fall_test: 0.18.0, the pieces that fall
     cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\$test\main.cpp`" /Fe:$test.exe > $test.log 2>&1"
     if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\$test.log" -Pattern 'warning|error' -Quiet)) { $fail += "$test build"; continue }
@@ -52,6 +58,8 @@ else {
     if ($o -notmatch 'ALL OK') { $fail += 'vertex_test' }
 }
 
+}
+if (Want 'lab') {
 # 0.10.0: local damage (tools\damage_lab): the meshes it makes (no crack, good weights), and whole fights through the plugin's own code
 $d = cmd /c "tools\damage_lab\build.cmd" 2>&1 | Out-String
 if ($d -match 'error|warning') { $fail += 'damage_lab build' }
@@ -61,6 +69,17 @@ foreach ($run in $runs) {
     $o = & (Join-Path $root "work\lab\$($run[0]).exe") (Join-Path $root "work\lab\$($run[1])") $run[2] $run[3] | Out-String
     "$($run[0]) :"; ($o -split "`n" | Select-Object -Last 6) -join "`n"
     if ($o -notmatch 'ALL OK') { $fail += "damage_lab $($run[0])" }
+}
+
+}
+if (Want 'mesh') {
+# 0.30.4: claws, flails and whips (src\BonedCore.h): nicks, the break, what falls (work\lab\boned.*: tools\boned_test\export.py on his 97 weapons)
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\boned_test\main.cpp`" /Fe:boned_test.exe > boned_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\boned_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'boned_test build' }
+else {
+    $o = & "$work\boned_test.exe" "$root\work\lab\boned.padm" "$root\work\lab\boned.txt" | Out-String
+    "boned_test :"; $o
+    if ($o -notmatch 'ALL OK') { $fail += 'boned_test' }
 }
 
 # 0.17.4: a shield split in two, the plugin's rule (src\Split.h) against the Python one, on 30 of his shields
@@ -83,16 +102,48 @@ else {
     if ($o -notmatch 'ALL OK') { $fail += 'hair_test' }
 }
 
+}
+if (Want 'body') {
 # 0.23.0: the lent body stays under the armour (LocalCore.h Inside); the wear shader drawn out of the game (picture: $work\shader.ppm)
 # 0.25.0: and the skin seen in the holes is not drawn out: men's armours, then women's (body30.py, femme30.py of work\lab)
-foreach ($one in @(@('flesh_test', (Join-Path $root 'work\lab\body30.padm'), ''), @('flesh_test', (Join-Path $root 'work\lab\femme30.padm'), ''), @('inside_test', (Join-Path $root 'work\lab\body30.padm'), ''), @('shader_view', (Join-Path $root 'shaders\PAD'), "$work\shader.ppm"))) {
+foreach ($one in @(@('flesh_test', (Join-Path $root 'work\lab\body30.padm'), ''), @('flesh_test', (Join-Path $root 'work\lab\femme30.padm'), ''), @('gap_test', (Join-Path $root 'work\lab\body30.padm'), '40 1'), @('gap_test', (Join-Path $root 'work\lab\femme30.padm'), '40 1'), @('inside_test', (Join-Path $root 'work\lab\body30.padm'), ''), @('shader_view', (Join-Path $root 'shaders\PAD'), "$work\shader.ppm"))) {
     $test = $one[0]
     cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 `"$root\tools\$test\main.cpp`" /Fe:$test.exe > $test.log 2>&1"
     if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\$test.log" -Pattern 'warning|error' -Quiet)) { $fail += "$test build"; continue }
-    $o = & "$work\$test.exe" $one[1] $one[2] | Out-String
+    $more = @($one[2] -split ' ')  # 0.30.8: gap_test: the body is there wherever one sees in (blows, half the breastplate gone)
+    $o = & "$work\$test.exe" $one[1] @more | Out-String
     "$test :"; ($o -split "`n" | Select-Object -Last 2) -join "`n"
     if ($o -notmatch 'ALL OK') { $fail += $test }
 }
+
+}
+if (Want 'text') {
+# 0.31.0: which line people say (src\ReactCore.h), on the real list; and the .esp holds that very list
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\react_test\main.cpp`" /Fe:react_test.exe > react_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\react_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'react_test build' }
+else {
+    $o = & "$work\react_test.exe" "$root\data\SKSE\Plugins\ProceduralArmorDestruction_Lines.tsv" | Out-String
+    "react_test :"; $o
+    if ($o -notmatch 'ALL OK') { $fail += 'react_test' }
+}
+# 0.35.0: the field repair kit (src\KitCore.h): the gestures, the moments of the blows, the clips and the .esp agree
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\kit_test\main.cpp`" /Fe:kit_test.exe > kit_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\kit_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'kit_test build' }
+else {
+    $o = & "$work\kit_test.exe" "$root" | Out-String
+    "kit_test :"; $o
+    if ($o -notmatch 'ALL OK') { $fail += 'kit_test' }
+}
+# 0.36.1: the lent body's own physics, plate by plate (src\BounceCore.h), on 60 of his torso armours (tools\bounce_test\export.py)
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\bounce_test\main.cpp`" /Fe:bounce_test.exe > bounce_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\bounce_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'bounce_test build' }
+else {
+    $o = & "$work\bounce_test.exe" "$root\work\lab\bounce.bin" | Out-String
+    "bounce_test :"; $o
+    if ($o -notmatch 'ALL OK' -or $o -match 'no armour') { $fail += 'bounce_test' }
+}
+py -X utf8 (Join-Path $root 'tools\make_powder_esp.py') "$work\check.esp" | Out-Null
+if ((Get-FileHash "$work\check.esp").Hash -ne (Get-FileHash "$root\data\ProceduralArmorDestruction.esp").Hash) { $fail += 'the .esp is older than the list of lines (make_powder_esp.py)' }
 
 # 0.17.2: every setting and message has its French line
 $o = py (Join-Path $root 'tools\fr_check.py') | Out-String
@@ -116,6 +167,8 @@ else {
     if ($o -notmatch 'ALL OK') { $fail += 'bow_test' }
 }
 
+}
+if (Want 'build') {
 $sample = Join-Path $work 'sample.jsonl'
 if (-not (Test-Path $sample)) {
     $i = 0
@@ -131,6 +184,7 @@ $c = py (Join-Path $root 'tools\rule_compare.py') $work 2>&1 | Out-String
 ($c -split "`n" | Select-Object -First 6) -join "`n"
 if ($c -notmatch 'identical \(same triangles, same verdict\): \d+ \(100\.00 %\)') { $fail += 'C++ / Python rule' }
 
-if ($fail.Count -eq 0) { if ($Quick) { "`nVERDICT: OK (quick: run it whole before a big zip)" } else { "`nVERDICT: OK - ready to pack" } ; exit 0 }
+}
+if ($fail.Count -eq 0) { if ($Quick) { "`nVERDICT: OK (quick$(if ($Part) { ", part $Part" }): run it whole before a big zip)" } else { "`nVERDICT: OK - ready to pack" } ; exit 0 }
 "`nVERDICT: NOT OK - " + ($fail -join ', ')
 exit 1

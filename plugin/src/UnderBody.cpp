@@ -191,7 +191,18 @@ namespace PAD::UnderBody
 	{
 		std::erase_if(g_shown, [](const auto& e) {
 			const auto& s = e.second;
-			return !s.node || !s.node->parent || !s.parent || !s.parent->parent;  // the actor's 3D went
+			if (!s.node || !s.node->parent || !s.parent || !s.parent->parent)
+				return true;  // the actor's 3D went
+			// 0.31.3 (Codex's review: Wind Ruler a minute after broken Black Hellebore Gloves): the hand hangs on the actor, not on the
+			// piece. Whatever way the piece left (taken off, dropped, given, its state forgotten), its hand or foot goes with it
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(e.first.first);
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(e.first.second);
+			if (actor && armor && IsWornPiece(actor, armor))
+				return false;
+			s.node->parent->DetachChild2(s.node.get());
+			if (Settings::Get().debugLog)
+				logger::info("under body: {:08X} no longer wears {:08X} - its hand or foot taken away", e.first.first, e.first.second);
+			return true;
 		});
 	}
 

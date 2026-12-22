@@ -40,6 +40,26 @@ namespace PAD::BodyShape
 
 		std::map<std::string, std::shared_ptr<const File>> g_files;  // null: not readable
 
+		// 0.31.1: the sliders' values, as they were last given while none has moved by more than kStill: a body that breathes, or grows by a hair
+		// each second, had the damage of the armour worked out again each time
+		constexpr float kStill = 0.03f;
+		template <class S>
+		std::vector<float> Values(RE::Actor* a_actor, const S& a_sliders)
+		{
+			static std::map<std::pair<RE::FormID, const void*>, std::vector<float>> held;  // a file's sliders stay where they are (g_files)
+			std::vector<float>                                                     now;
+			for (auto& s : a_sliders) {
+				const float by = g_morphs->GetBodyMorphs(a_actor, s.name.c_str());
+				now.push_back(std::isfinite(by) ? by : 0.0f);
+			}
+			if (held.size() > 512)
+				held.clear();
+			auto& was = held[{ a_actor->GetFormID(), &a_sliders }];
+			if (was.size() != now.size() || !std::ranges::equal(was, now, [](float a, float b) { return std::fabs(a - b) <= kStill; }))
+				was = std::move(now);
+			return was;
+		}
+
 		std::shared_ptr<const File> Read(const std::string& a_tri)
 		{
 			auto [it, fresh] = g_files.try_emplace(a_tri);
@@ -92,8 +112,9 @@ namespace PAD::BodyShape
 			return 0;
 		std::uint64_t print = 1469598103934665603ull;
 		bool          used = false;
+		const auto    values = Values(a_actor, it->second);
 		for (auto& s : it->second)
-			if (const float by = g_morphs->GetBodyMorphs(a_actor, s.name.c_str()); std::isfinite(by) && std::fabs(by) >= 1e-4f) {
+			if (const float by = values[static_cast<std::size_t>(&s - it->second.data())]; std::fabs(by) >= 1e-4f) {
 				print = (print ^ std::bit_cast<std::uint32_t>(by)) * 1099511628211ull;
 				print = (print ^ static_cast<std::uint64_t>(&s - it->second.data())) * 1099511628211ull;
 				used = true;
@@ -117,9 +138,10 @@ namespace PAD::BodyShape
 			return out;
 		std::uint64_t print = 1469598103934665603ull;
 		int           used = 0;
+		const auto    values = Values(a_actor, it->second);
 		for (auto& s : it->second) {
-			const float by = g_morphs->GetBodyMorphs(a_actor, s.name.c_str());
-			if (!std::isfinite(by) || std::fabs(by) < 1e-4f)
+			const float by = values[static_cast<std::size_t>(&s - it->second.data())];
+			if (std::fabs(by) < 1e-4f)
 				continue;
 			if (std::ranges::any_of(s.deltas, [&](auto& d) { return d.v >= a_count; }))
 				return {};  // of another body

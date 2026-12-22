@@ -9,6 +9,7 @@
 #include "Copies.h"
 #include "Cut.h"
 #include "Grade.h"
+#include "React.h"
 #include "Rigid.h"
 #include "Settings.h"
 #include "Text.h"
@@ -269,6 +270,7 @@ namespace PAD::Weapons
 						h.Play();
 					}
 				}
+				React::OnSnapped(a_actor, a_w);
 				logger::info("weapon: {} of {} has snapped", a_w->GetName(), a_actor->GetDisplayFullName());
 			}
 			// the look changes every 4 of wear only (6 up to the 0.20.0)
@@ -648,16 +650,16 @@ namespace PAD::Weapons
 		Publish();
 	}
 
-	std::set<RE::FormID> Mendable()
+	std::map<RE::FormID, std::set<std::uint64_t>> Mendable()
 	{
-		std::set<RE::FormID> out;
+		std::map<RE::FormID, std::set<std::uint64_t>> out;
 		for (auto& [key, st] : g_state)
 			if (std::get<0>(key) == 0x14 && (st.wear >= 1.0f || st.broken || st.heat + st.eaten + st.arc >= 0.5f || st.blood >= 0.02f))
-				out.insert(std::get<1>(key));
+				out[std::get<1>(key)].insert(std::get<2>(key));
 		return out;
 	}
 
-	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only, const std::set<RE::FormID>* a_skip)
+	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only, const std::set<RE::FormID>* a_skip, std::uint64_t a_copy)
 	{
 		const auto& s = Settings::Get();
 		auto        player = RE::PlayerCharacter::GetSingleton();
@@ -671,6 +673,8 @@ namespace PAD::Weapons
 			const bool mine = owner == player;
 			if (a_only && (!mine || w != a_only || mended))
 				continue;
+			if (a_only && a_copy && id != a_copy)
+				continue;  // 0.30.1: another copy than the line chosen
 			if (a_skip && mine && w && a_skip->contains(w->GetFormID()))
 				continue;  // 0.27.4: shown in the improve menu: Improve mends it
 			if (!owner || !w || (st.wear < 1.0f && st.heat + st.eaten + st.arc < 0.5f && st.blood < 0.02f) ||
@@ -706,6 +710,27 @@ namespace PAD::Weapons
 		}
 		Publish();
 		return mended;
+	}
+
+	KitCore::Worst Worst(RE::TESObjectWEAP*& o_weapon)
+	{
+		KitCore::Worst o;
+		auto           player = RE::PlayerCharacter::GetSingleton();
+		for (auto& [key, st] : g_state) {
+			if (std::get<0>(key) != 0x14 || !player || (st.wear < 1.0f && !st.broken))
+				continue;
+			auto w = RE::TESForm::LookupByID<RE::TESObjectWEAP>(std::get<1>(key));
+			const float how = st.broken ? 230.0f : 1.0f + st.wear;
+			if (!w || how <= o.how || Wear::CountOfItem(player, w) <= 0)
+				continue;
+			o.how = how;
+			o.snapped = st.broken;
+			const auto t = w->GetWeaponType();
+			o.bladed = t == RE::WEAPON_TYPE::kOneHandSword || t == RE::WEAPON_TYPE::kOneHandDagger || t == RE::WEAPON_TYPE::kOneHandAxe || t == RE::WEAPON_TYPE::kTwoHandSword ||
+			           (t == RE::WEAPON_TYPE::kTwoHandAxe && !w->HasKeywordString("WeapTypeWarhammer"));
+			o_weapon = w;
+		}
+		return o;
 	}
 
 	void RepairFree()

@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $v = Join-Path $PSScriptRoot '..\work\vanilla\meshes\armor'
 $o = Join-Path $PSScriptRoot '..\work\preview'
 New-Item -ItemType Directory -Force $o | Out-Null
-$blender = 'H:\blender5.2.2\blender.exe'
+$blender = 'C:\blender5.2.2\blender.exe'
 $script = Join-Path $PSScriptRoot 'preview_blender.py'
 $sets = [ordered]@{
     'jeu_fer_homme'     = @("$v\iron\male\cuirassheavy_1.nif", "$v\iron\male\gauntlets_1.nif", "$v\iron\male\boots_1.nif")

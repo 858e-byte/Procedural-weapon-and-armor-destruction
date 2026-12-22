@@ -6,6 +6,7 @@
 #include "../damage_lab/Lab.h"
 #include "../../src/LocalCore.h"
 
+#include <chrono>
 #include <random>
 
 using namespace PAD;
@@ -54,6 +55,11 @@ int main(int argc, char** argv)
 	if (argc < 2)
 		return 2;
 	const int blows = argc > 2 ? std::atoi(argv[2]) : 60;
+	bool      noBody = false;
+	if (_dupenv_s(&env, &envLen, "PAD_NOBODY") == 0 && env) {
+		noBody = true;
+		std::free(env);
+	}
 	auto      load = [](const std::string& f) {
         std::ifstream in(std::filesystem::path(std::u8string(f.begin(), f.end())), std::ios::binary);
         return std::vector<std::uint8_t>{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
@@ -86,15 +92,20 @@ int main(int argc, char** argv)
 				o->files[k] = s.files[k];
 			ask.parts.push_back({ o, {} });
 		}
-		if (!ask.body || ask.parts.empty())
+		// 0.30.8: PAD_NOBODY: gauntlets, boots, helmets: the game lends no body under them
+		if (ask.parts.empty() || (!ask.body && !noBody))
 			continue;
+		if (noBody)
+			ask.body = nullptr;
 		if (const auto sh = Lab::BodyShift(top); ask.body && (sh.x != 0.0f || sh.y != 0.0f || sh.z != 0.0f)) {  // 0.28.0: as the game places it, when told
 			auto b = std::make_shared<Rule::Mesh>(*ask.body);
 			for (auto& q : b->pos)
 				q.x += sh.x, q.y += sh.y, q.z += sh.z;
 			ask.body = b;
 		}
-		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.85f;
+		const Rule::Mesh  none;  // once the body is in its place: it may be another one by now
+		const Rule::Mesh& flesh = ask.body ? *ask.body : none;
+		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.85f; if (getenv("PAD_ISLANDS")) ask.params.islands = static_cast<float>(std::atof(getenv("PAD_ISLANDS")));  // 0.33.0
 		ask.memory = std::make_shared<Local::Memory>();
 		std::mt19937 rng(5);
 		for (int n = 0; n < blows; ++n) {
@@ -105,7 +116,22 @@ int main(int argc, char** argv)
 			const D3    w = Damage::Detail::Unit((src.pos[t[1]] - src.pos[t[0]]).Cross(src.pos[t[2]] - src.pos[t[0]]));
 			ask.hits.push_back({ (src.pos[t[0]] + src.pos[t[1]] + src.pos[t[2]]) * (1.0 / 3) + w * 2.0, w * -1.0, 3.5f, static_cast<std::uint8_t>(1 + rng() % 2) });
 		}
+		if (noBody && p.kind.find("helmet") != std::string::npos)
+			ask.params.dentDepth *= 0.5f, ask.params.bulge *= 0.5f;  // as Cut.cpp
+		const auto t0 = std::chrono::steady_clock::now();
 		const auto a = Local::Work(ask, load, {});
+		if (noBody) {
+			std::size_t odd = 0, left = 0, all = 0;
+			for (std::size_t j = 0; j < a.parts.size(); ++j) {
+				if (a.parts[j].touched)
+					for (auto& q : Damage::Positions(a.parts[j].r.mesh))
+						odd += std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::fabs(q.x) < 500 && std::fabs(q.z) < 500 ? 0 : 1;
+				const auto& src = *ask.parts[j].src;  // the half of a split helmet that goes (Cut.cpp): past the middle of the head
+				for (auto& t : src.mesh.tris)
+					++all, left += (src.pos[t[0]].x + src.pos[t[1]].x + src.pos[t[2]].x) < 0 ? 1 : 0;
+			}
+			std::printf("piece: %.0f ms, odd %zu, gone %.3f, left %zu of %zu\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), odd, a.gone, left, all);
+		}
 		// the scene as drawn: every part as it is now, and the lent body where it is shown
 		std::vector<Tri> scene;
 		for (std::size_t j = 0; j < ask.parts.size(); ++j) {
@@ -122,23 +148,23 @@ int main(int argc, char** argv)
 					scene.push_back({ src.pos[t[0]], src.pos[t[1]], src.pos[t[2]], static_cast<int>(j), src.skin ? 1 : 0 });
 		}
 		std::size_t shown = 0;
-		for (std::size_t t = 0; t < a.show.size() && t < ask.body->tris.size(); ++t)
+		for (std::size_t t = 0; t < a.show.size() && t < flesh.tris.size(); ++t)
 			if (a.show[t]) {
 				++shown;
 				D3 c[3];
 				for (int k = 0; k < 3; ++k) {
-					const auto v = ask.body->tris[t][k];
-					c[k] = D3(ask.body->pos[v]) + (v < a.sunk.size() ? D3(a.sunk[v]) : D3());
+					const auto v = flesh.tris[t][k];
+					c[k] = D3(flesh.pos[v]) + (v < a.sunk.size() ? D3(a.sunk[v]) : D3());
 				}
 				scene.push_back({ c[0], c[1], c[2], -1, 0 });
 			}
 		// the whole body, shown or not, as it lies under the armour (sunk where it is pushed in): would a ray that sees no skin have met it?
 		std::vector<Tri> whole;
-		for (std::size_t t = 0; t < ask.body->tris.size(); ++t) {
+		for (std::size_t t = 0; t < flesh.tris.size(); ++t) {
 			D3 c[3];
 			for (int k = 0; k < 3; ++k) {
-				const auto v = ask.body->tris[t][k];
-				c[k] = D3(ask.body->pos[v]) + (v < a.sunk.size() ? D3(a.sunk[v]) : D3());
+				const auto v = flesh.tris[t][k];
+				c[k] = D3(flesh.pos[v]) + (v < a.sunk.size() ? D3(a.sunk[v]) : D3());
 			}
 			whole.push_back({ c[0], c[1], c[2], -2, static_cast<int>(t) });
 		}
@@ -167,7 +193,7 @@ int main(int argc, char** argv)
 						if (x <= 0.01 || x >= best)
 							continue;
 						const bool both = t.what >= 0 && ask.parts[static_cast<std::size_t>(t.what)].src->twoSided;
-						if (!fr && !both && t.what >= 0)
+						if (!fr && !both)  // 0.30.1: the lent body too (a hole in a lining looks out from inside the body)
 							continue;  // culled
 						best = x;
 						byUs = t.ours;
@@ -194,7 +220,7 @@ int main(int argc, char** argv)
 						for (auto& t : whole) {
 							bool         fr = false;
 							const double x = Hit(o, d, t, fr);
-							if (x > 0.01 && x < best) {
+							if (fr && x > 0.01 && x < best) {
 								++wouldBody;
 								wouldShown += t.skin < static_cast<int>(a.show.size()) && a.show[static_cast<std::size_t>(t.skin)] ? 1 : 0;
 								break;

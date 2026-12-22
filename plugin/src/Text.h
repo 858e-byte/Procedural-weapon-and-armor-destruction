@@ -16,6 +16,30 @@ namespace PAD::Text
 		{
 			static const std::unordered_map<std::string, std::string> t{
 				{ "OwnerPlayer", "Your " },
+				{ "Shredded", "{}{} is torn to shreds!" },  // 0.30.0
+				{ "KitTitle", "Field Repair Kit" },  // 0.36.0: laid on the ground, activated
+				{ "KitDoMend", "Mend my gear" },
+				{ "KitDoMove", "Move it" },
+				{ "KitDoTake", "Take it back" },
+				{ "KitDoLeave", "Leave it" },
+				{ "KitLaid", "The repair kit is laid out: activate it to mend your gear" },
+				{ "KitMoving", "Look where it goes. Activate: put it there. Ready Weapon: leave it where it was" },
+				{ "KitPlacing", "Look where it goes. Activate: put it there. Ready Weapon: back in your bag" },  // 0.36.2
+				{ "KitTaken", "You take the repair kit back" },
+				{ "KitOld", "The repair kit is now a thing to lay on the ground: use it or drop it (Misc)" },
+				{ "KitUsed", "Your armour and weapons are mended" },  // 0.35.0
+				{ "KitNothing", "Nothing you carry needs mending" },
+				{ "KitMaterials", "The repair kit needs an iron ingot and leather strips" },
+				{ "KitCombat", "You cannot mend anything in a fight" },
+				{ "KitNotNow", "You cannot use the repair kit here" },
+				{ "KitNoRoom", "Something is in the way: the repair kit does not fit there" },
+				{ "KitSlope", "The ground is not flat enough there for the repair kit" },  // 0.35.5
+				{ "KitStopped", "You are interrupted: nothing is mended" },
+				{ "ReactSay", "{}: \"{}\"" },
+				{ "SmithAsk", "Can you mend my armour? ({} gold)" },
+				{ "SmithOffer", "Have {} mend your gear ({} gold)" },
+				{ "SmithOfferKey", "{} - press {}" },
+				{ "SmithKeyName", "G" },
 				{ "FieldRepaired", "{} patched up in the field{}" },
 				{ "NameDamaged", "{} (damaged)" },
 				{ "NameDestroyed", "{} (destroyed)" },

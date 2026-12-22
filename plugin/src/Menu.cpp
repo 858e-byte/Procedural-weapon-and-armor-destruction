@@ -101,8 +101,8 @@ namespace PAD::Menu
 			const auto view = Wear::PlayerView();
 			Silhouette(view);
 			if (Copies::SimpleFound())  // 0.20.0
-				UI::TextDisabled("%s", Copies::SimpleRules() ? Text::GetOr("MenuSimpleOn", "Simple Degradation is on: your armour rating and weapon damage are left to it").c_str() :
-																Text::GetOr("MenuSimpleOff", "Simple Degradation is off, or told to share: this mod lowers your armour rating and weapon damage").c_str());
+				UI::TextDisabled("%s: %s", Copies::RulerName(), Copies::SimpleRules() ? Text::GetOr("MenuSimpleOn", "it is on: your armour rating and weapon damage are left to it").c_str() :
+																Text::GetOr("MenuSimpleOff", "it is off, or told to share: this mod lowers your armour rating and weapon damage").c_str());
 			UI::SeparatorText(Text::Get("MenuYourArmour").c_str());
 			if (view.empty())
 				UI::TextDisabled("%s", Text::Get("MenuNothingWorn").c_str());
@@ -220,6 +220,23 @@ namespace PAD::Menu
 					                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
 				break;
 			case Settings::Type::kInt:
+				if (const bool under = std::string_view(e.key) == "iBodyUnder"; under || std::string_view(e.key) == "iBodyBounce") {  // 0.32.7: a choice by name, kept at once
+					auto&                          v = *static_cast<int*>(e.ptr);
+					const std::vector<std::string> names = under ?
+					                                           std::vector{ Text::GetOr("MenuBody1", "1 - where a part is gone"), Text::GetOr("MenuBody2", "2 - the whole body") } :
+					                                           std::vector{ Text::GetOr("MenuBounce1", "1 - as the armour is"), Text::GetOr("MenuBounce2", "2 - free everywhere"), Text::GetOr("MenuBounce3", "3 - plate by plate") };
+					const int                      count = static_cast<int>(names.size());
+					if (UI::BeginCombo(label.c_str(), names[v >= 1 && v <= count ? v - 1 : 0].c_str())) {
+						for (int i = 1; i <= count; ++i)
+							if (UI::Selectable(names[i - 1].c_str(), v == i) && v != i) {
+								v = i;
+								g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+								                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
+							}
+						UI::EndCombo();
+					}
+					break;
+				}
 				UI::SliderInt(label.c_str(), static_cast<int*>(e.ptr), static_cast<int>(e.min), static_cast<int>(e.max));
 				break;
 			case Settings::Type::kKey:
@@ -270,7 +287,7 @@ namespace PAD::Menu
 				{ "Settings: weapons", { { "WeaponWear", "Weapons wear down and snap" }, { "Weapons", "Weapons" } } },
 				{ "Settings: spells", { { "Magic", "Spells: fire, frost, lightning, acid, stone" } } },
 				{ "Settings: repair and wear", { { "Repair", "Repair" }, { "Wear", "Blows" } } },
-				{ "Settings: general", { { "General", "General" } } },
+				{ "Settings: general", { { "General", "General" }, { "React", "Reactions of the people around" } } },
 			};
 			return pages;
 		}

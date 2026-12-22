@@ -13,7 +13,7 @@ An SKSE plugin for Skyrim Special Edition / Anniversary Edition: armour, shields
 - Repair at the armour table or the forge with the armour's own material, in the field, or by a blacksmith.
 - In-game menu with SKSE Menu Framework (status, test buttons, every setting, profiles).
 
-**Status: in development, not released.** Built with CommonLibSSE-NG and xmake (`plugin\build.cmd`), packed by
+**Status: beta (0.36.2).** Built with CommonLibSSE-NG and xmake (`plugin\build.cmd`), packed by
 `plugin\pack.ps1`.
 
 ## Requirements

@@ -7,6 +7,10 @@ Built with (not included in the DLL as source, linked or used as headers):
 - Address Library for SKSE Plugins - addresses of the game's code (installed by the player).
 - SKSE Menu Framework by Thiago099 (Nexus 120352) - its public API header (extern\SKSEMenuFramework) is used to add the
   in-game menu; the framework itself is installed by the player.
+- Armour Zones API (Nexus 197505, GPL-3.0-or-later, extern\ArmourZonesAPI with its LICENSE) - its public header is compiled in (0.30.6),
+  so that both mods agree on what a blow met; Armour Zones itself is optional and installed by the player.
+- SkyPrompt API by Quantumyilmaz (A. Ege Yilmaz; Nexus 148703, header MIT, extern\SkyPromptAPI with its LICENSE) - its public
+  client header is compiled in (0.30.0), to show the blacksmith's offer; SkyPrompt itself is optional and installed by the player.
 - Core Impact Framework (Nexus 146873, GPL-3.0) - its public API header (extern\CoreImpactFramework\ModAPI.h) is compiled in, to
   be told of each blow when the framework is there; the framework itself is optional and installed by the player.
 
@@ -24,4 +28,4 @@ Credits and inspiration (no code of these is in this mod):
   (0.21.0). Only the order of that interface's functions was taken from its public sources; BodySlide's .tri format likewise.
 
 Works with (optional, installed by the player): RaceMenu / OBody, Core Impact Framework (recommended), Community Shaders
-(optional fine marks), FSMP, Flesh and Steel, NFF, CCOR.
+(optional fine marks), SkyPrompt (the blacksmith's offer), FSMP, Flesh and Steel, NFF, CCOR.

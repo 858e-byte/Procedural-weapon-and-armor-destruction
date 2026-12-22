@@ -265,6 +265,76 @@ namespace PAD::Piece
 		}
 	}
 
+	float GroundUnder(RE::Actor* a_actor, const RE::NiPoint3& a_at, float a_feet, const RE::TESObjectREFR* a_not)
+	{
+		auto cell = Settings::Get().groundRayCast && a_actor ? a_actor->GetParentCell() : nullptr;
+		auto world = cell ? cell->GetbhkWorld() : nullptr;
+		if (!world)
+			return a_feet;
+		const float scale = RE::bhkWorld::GetWorldScale(), low = a_feet - 400.0f;
+		RE::CFilter own;
+		a_actor->GetCollisionFilterInfo(own);
+		float z = a_feet + 60.0f;
+		for (int i = 0; i < 10 && z > low; ++i) {
+			RE::bhkPickData pick;
+			pick.rayInput.from = RE::hkVector4(a_at.x * scale, a_at.y * scale, z * scale, 0.0f);
+			pick.rayInput.to = RE::hkVector4(a_at.x * scale, a_at.y * scale, low * scale, 0.0f);
+			pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+			pick.rayInput.filterInfo.SetSystemGroup(own.GetSystemGroup());
+			bool through = false;
+			{
+				RE::BSReadLockGuard lock(world->worldLock);
+				if (!world->PickObject(pick) || !pick.rayOutput.HasHit())
+					return low;
+				const auto what = pick.rayOutput.rootCollidable->GetCollisionLayer();
+				through = what == RE::COL_LAYER::kBiped || what == RE::COL_LAYER::kBipedNoCC || what == RE::COL_LAYER::kDeadBip || what == RE::COL_LAYER::kCharController || what == RE::COL_LAYER::kWeapon ||
+				          (a_not && RE::TESHavokUtilities::FindCollidableRef(*pick.rayOutput.rootCollidable) == a_not);
+			}
+			const float hit = z + (low - z) * pick.rayOutput.hitFraction;
+			if (!through)
+				return hit;
+			z = hit - 2.0f;
+		}
+		return low;
+	}
+	bool  Wall(RE::Actor* a_actor, const RE::NiPoint3& a_from, const RE::NiPoint3& a_to)
+	{
+		// 0.35.5 (his first try of the kit: refused on flat ground, everywhere): the look starts inside the actor, and stopped on
+		// their own body. It now goes through every body, and says in the log what stops it
+		auto cell = Settings::Get().groundRayCast && a_actor ? a_actor->GetParentCell() : nullptr;
+		auto world = cell ? cell->GetbhkWorld() : nullptr;
+		if (!world)
+			return false;
+		const float scale = RE::bhkWorld::GetWorldScale(), whole = a_from.GetDistance(a_to);
+		RE::CFilter own;
+		a_actor->GetCollisionFilterInfo(own);
+		float gone = 0.0f;
+		for (int i = 0; i < 8 && gone < whole; ++i) {
+			const RE::NiPoint3 from = a_from + (a_to - a_from) * (gone / whole);
+			RE::bhkPickData    pick;
+			pick.rayInput.from = RE::hkVector4(from.x * scale, from.y * scale, from.z * scale, 0.0f);
+			pick.rayInput.to = RE::hkVector4(a_to.x * scale, a_to.y * scale, a_to.z * scale, 0.0f);
+			pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+			pick.rayInput.filterInfo.SetSystemGroup(own.GetSystemGroup());  // the game's way to leave out one's own body
+			RE::COL_LAYER what;
+			{
+				RE::BSReadLockGuard lock(world->worldLock);
+				if (!world->PickObject(pick) || !pick.rayOutput.HasHit())
+					return false;
+				what = pick.rayOutput.rootCollidable->GetCollisionLayer();
+			}
+			const float at = gone + (whole - gone) * pick.rayOutput.hitFraction;
+			const bool  body = what == RE::COL_LAYER::kBiped || what == RE::COL_LAYER::kBipedNoCC || what == RE::COL_LAYER::kDeadBip || what == RE::COL_LAYER::kCharController || what == RE::COL_LAYER::kWeapon;
+			alignas(16) float n[4];
+			_mm_store_ps(n, pick.rayOutput.normal.quad);
+			logger::info("room: something {:.0f} units ahead, layer {}, facing up {:.2f}{}", at, static_cast<int>(what), n[2], body ? ": a body, looked through" : "");
+			if (!body)
+				return std::fabs(n[2]) <= 0.6f;  // else ground or ceiling
+			gone = at + 3.0f;
+		}
+		return false;
+	}
+
 	void Drop(RE::Actor* a_actor, const std::vector<Cut::FallenPart>& a_parts, const RE::NiPoint3& a_centre, const RE::NiPoint3& a_push, int a_kind, RE::FormID a_of)
 	{
 		if (!Settings::Get().dropPiece || !a_actor || a_parts.empty())

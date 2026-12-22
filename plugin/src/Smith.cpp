@@ -8,6 +8,7 @@
 // and the game's function is not called. Every name is written to the log the first times it is called, so that a log tells which one improves.
 #include "Smith.h"
 
+#include "Copies.h"
 #include "Settings.h"
 #include "Text.h"
 #include "Weapons.h"
@@ -38,7 +39,7 @@ namespace PAD::Smith
 		// mended). The interface calls its buttons on its own threads: the pieces to mend are worked out on the game's thread (Refresh) and only
 		// read here; the mending itself is handed back to the game's thread
 		std::mutex           g_lock;
-		std::set<RE::FormID> g_mendable;
+		std::map<RE::FormID, std::set<std::uint64_t>> g_mendable;  // 0.30.1: and which copies
 
 		// 0.27.3 (his log of the 0.27.2: every line chosen had no name): what CommonLib calls the line's TESForm is, in the improve menu, the
 		// inventory's entry (InventoryEntryData: the object first, then its lists). Either is accepted, each checked against the game's own
@@ -56,6 +57,21 @@ namespace PAD::Smith
 			if (object && RE::TESForm::LookupByID(object->GetFormID()) == object)
 				return object;
 			return nullptr;
+		}
+
+		// 0.30.1 (idea 27: with two of the same, the worn one was mended whatever the line chosen): the numbers of the copies a line holds
+		std::vector<Copies::Id> CopiesAt(RE::CraftingSubMenus::SmithingMenu* a_menu, std::uint32_t a_at)
+		{
+			std::vector<Copies::Id> out;
+			auto*                   item = ItemAt(a_menu, a_at);
+			auto*                   raw = item ? a_menu->recipes[a_at].item : nullptr;
+			if (!raw || static_cast<RE::TESForm*>(raw) == item)
+				return out;  // the line is a kind of item, not an entry of the inventory: no copy to tell
+			if (auto* lists = reinterpret_cast<RE::InventoryEntryData*>(raw)->extraLists)
+				for (auto* l : *lists)
+					if (const auto id = l ? Copies::Of(l) : 0)
+						out.push_back(id);
+			return out;
 		}
 
 		// 0.27.4: the improve menu open now (main thread), or nothing
@@ -98,23 +114,40 @@ namespace PAD::Smith
 				logger::info("smith: {} on line {}: not read (neither a form nor an inventory entry)", a_name, at);
 				return false;
 			}
-			bool worn = false;
+			std::set<std::uint64_t> copies;
 			{
 				std::scoped_lock l(g_lock);
-				worn = g_mendable.contains(item->GetFormID());
+				if (auto it = g_mendable.find(item->GetFormID()); it != g_mendable.end())
+					copies = it->second;
 			}
-			logger::info("smith: {} on line {} of {} (looked at {}): {} - {}", a_name, at, menu->recipes.size(), menu->currentIndex, item->GetName(),
+			bool worn = !copies.empty();
+			// 0.30.1: which copy. The line's own when it is worn down; when it is not and another line of the same item holds a worn-down
+			// one, this one is whole: the game improves it. Where the lines do not tell, as before (the one worn first)
+			Copies::Id copy = 0;
+			if (worn) {
+				auto wornAt = [&](std::uint32_t a_line) -> Copies::Id {
+					for (const auto id : CopiesAt(menu, a_line))
+						if (copies.contains(id))
+							return id;
+					return 0;
+				};
+				copy = wornAt(at);
+				for (std::uint32_t i = 0; !copy && worn && i < menu->recipes.size(); ++i)
+					if (i != at && ItemAt(menu, i) == item && wornAt(i))
+						worn = false;
+			}
+			logger::info("smith: {} on line {} of {} (looked at {}): {} (copy {:X}) - {}", a_name, at, menu->recipes.size(), menu->currentIndex, item->GetName(), copy,
 				worn ? "worn down, mended instead of improved" : "whole, improved as the game does");
 			if (!worn)
 				return false;
 			const RE::FormID id = item->GetFormID();
-			SKSE::GetTaskInterface()->AddTask([id]() {
+			SKSE::GetTaskInterface()->AddTask([id, copy]() {
 				auto* form = RE::TESForm::LookupByID(id);
 				int   done = 0;
 				if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr)
-					done = Wear::RepairAtBench(false, armor);
+					done = Wear::RepairAtBench(false, armor, nullptr, copy);
 				else if (auto* weapon = form ? form->As<RE::TESObjectWEAP>() : nullptr)
-					done = Weapons::RepairAtBench(false, weapon);
+					done = Weapons::RepairAtBench(false, weapon, nullptr, copy);
 				logger::info("smith: {} {}", form ? form->GetName() : "?", done > 0 ? "mended" : done < 0 ? "not mended: material missing" : "nothing to mend after all");
 				if (done > 0)
 					RE::SendHUDMessage::ShowHUDMessage(Text::GetOr("SmithMended", "Mended. Improve it again to improve it").c_str());
@@ -185,7 +218,7 @@ namespace PAD::Smith
 	{
 		auto armour = Wear::Mendable();
 		auto weapons = Weapons::Mendable();
-		armour.insert(weapons.begin(), weapons.end());
+		armour.merge(weapons);
 		std::scoped_lock l(g_lock);
 		g_mendable = std::move(armour);
 	}

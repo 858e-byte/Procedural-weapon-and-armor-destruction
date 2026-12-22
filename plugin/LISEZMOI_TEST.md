@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.29.4 — version de test
+# Procedural Armor Destruction 0.36.2 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,174 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.36.2 — le kit se place
+1. Inventaire, Divers : cliquer sur le kit. Il apparaît devant toi ; Activer (E) le pose, Dégainer (R) le remet dans le sac.
+2. Ou le déposer : il se déplie devant toi quand l'inventaire se ferme.
+3. L'activer : Réparer, Déplacer, Reprendre.
+
+## Essai 0.36.1 — le rebond du corps
+1. Menu, « Rebond du corps sous l'armure » (« Body bounce under the armour ») : choisir 3. Ou dans l'INI : `iBodyBounce=3`.
+2. Abîmer une armure de torse, courir et sauter : le corps bouge dans les trous et ne traverse plus les plaques qui restent.
+3. Au départ c'est 1 : rien ne change.
+
+## Essai 0.36.0 — le kit au sol
+1. Charger la partie : les anciens kits deviennent des nouveaux, rangés dans Divers.
+2. Sol plat : déposer le kit. Il apparaît devant toi. L'activer : Réparer, Déplacer, Reprendre, Laisser.
+
+## Essai 0.35.5 — le kit ne refuse plus
+Utiliser le kit sur un sol plat : tu t'agenouilles. Ensuite, l'essai de la 0.35.4 ci-dessous.
+
+## Essai 0.35.4 — ton vrai bouclier et ta vraie arme
+Porter un bouclier et une épée abîmés, puis utiliser le kit : ce sont eux, avec leurs trous, qu'on voit sur l'enclume. Voix : pack 0.35.0.
+
+## Essai 0.35.3 — bouclier et épée brisée bien posés
+Même essai que la 0.35.2 ci-dessous. En plus : la main gauche tient le bois du bouclier, pas sa bosse.
+
+## Essai 0.35.2 — épée et bouclier
+Abîmer un bouclier et une épée, puis utiliser le kit : le marteau sur le bouclier, puis la pierre sur l'épée, sans se relever. Le bouclier quitte le bras pendant le travail et revient après. Voix : pack 0.35.0.
+
+## Essai 0.35.1 — le kit agrandi
+Enclume une fois et demie plus grande, gestes refaits. Même essai que la 0.35.0 ci-dessous ; regarder en plus que les mains arrivent bien sur l'enclume. Voix : garder le pack 0.35.0.
+
+## Essai 0.35.0 — le kit de réparation
+Installer tout le zip (DLL, .esp, modèles, textures, animations). Il faut Open Animation Replacer pour nos gestes. Pas de cache de shaders à vider.
+1. Fabriquer un « Field Repair Kit » à une forge (3 lingots de fer, 1 cuir, 2 lanières, 1 bois), ou utiliser une ancienne poudre : elle est devenue un kit.
+2. S'abîmer avec F8, garder un lingot de fer et une lanière, se mettre sur un sol plat, utiliser le kit depuis l'inventaire.
+3. Regarder : l'outil est-il dans la main, tombe-t-il sur la pièce, les étincelles et le bruit viennent-ils au bon moment, le kit est-il bien devant toi ?
+4. Se faire frapper pendant le travail : il s'arrête, rien n'est payé.
+Si quelque chose cloche : le journal, lignes « kit: ». Pour revenir à la réparation immédiate : menu, « Repair kit: kneel and work » décoché. Détail : `DOCUMENTATION.md` section 109.
+
+## Essai 0.34.0 — les bandits parlent de ce que tu leur casses
+1. Contre des bandits : casse un casque, une épaulière, un bouclier ou une arme. Celui qui la perd en parle. Au plus une phrase toutes les 15 secondes (menu, réactions, « Reactions in combat: seconds between two »).
+2. Leurs voix sont dans le nouveau zip de voix (section 109).
+Installer tout le zip (le fichier .esp a changé). Pas de cache de shaders à vider. Détail : `DOCUMENTATION.md` section 108.
+
+## Essai 0.33.1 — changer de corps dans RaceMenu
+Armure abîmée sur toi, passer du corps UBE au corps 3BA, puis revenir : pas de plantage, et le bon corps dans les trous. Le reste : essai 0.33.0.
+
+## Essai 0.33.0 — bandits déjà usés, bouts isolés, RaceMenu
+1. Fur, Hide ou Leather Armor en ruine : plus de petits bouts seuls au milieu de la peau.
+2. `showracemenu` avec l'armure abîmée : le corps reste visible dans le menu.
+3. Une armure mise en ruine : le chiffre d'armure baisse tout de suite dans l'inventaire.
+4. Menu, réglages des armures, « Bandits à l'armure déjà abîmée » à 100, puis un camp de bandits. 0 = aucun (au départ).
+Écraser l'INI ; pas de cache de shaders à vider. Détail : `DOCUMENTATION.md` section 106.
+
+## Essai 0.32.7 — le corps reste, et il n'y en a qu'un
+Menu « Settings: armour », section « Parts », liste « Body under the armour » : 1 (là où une partie manque) ou 2 (le corps entier).
+1. Hide Armor puis Dragonplate Armor abîmées, avec la 1 puis la 2 : mettre et ôter le casque et les gants. Le corps revient tout seul en une seconde au plus.
+2. `showracemenu` avec l'armure abîmée, puis le fermer : le corps est là.
+3. Avec la 1 : une seule poitrine, plus de bout translucide.
+Écraser l'INI ; pas de cache de shaders à vider. Détail : `DOCUMENTATION.md` section 104.
+
+## Essai 0.32.6 — Dynamic Helmet Hair, sa version de test
+Avec « Dynamic Helmet Hair v1.3.8_Test2 ». Le journal dit « asked for each actor (DHH_IsHandlingActor) » au premier casque abîmé.
+1. Casque ouvert usé jusqu'à se fendre, sur toi : les cheveux se réajustent (« left to Dynamic Helmet Hair »), sans la ligne « told to fit the hair again ». Réparé : cheveux rangés.
+2. Un compagnon, PNJ désactivés dans son mod : c'est le nôtre qui range les cheveux (« tucked »). Réactiver en pleine partie : « left to Dynamic Helmet Hair » en une ou deux secondes, cheveux normaux.
+3. Un casque fermé fendu : toujours le nôtre (« tucked »).
+En cas de défaut : garder `DynamicHelmetHair.log` avec notre journal, et une capture.
+
+## Essai 0.32.5 — corps entier stable
+Menu « Settings: armour », section « Parts » : cocher « Whole body, the armour's own body hidden » (le zip remet l'INI à 0). Puis Dragonplate, Steel, Hide, Fur Armor abîmées : le corps ne disparaît plus (plus besoin de déséquiper) et ne ralentit pas à chaque coup. Facultatif : « Real body bounces under armours that do not » sur une armure du jeu de base. Détail : `DOCUMENTATION.md` section 102.
+
+## Essai 0.32.4 — le cou avec la 3
+« How the real body is shown » sur 3 : l'Iron Reinforced Armor abîmée, regardée d'en bas et de profil : le cou rejoint la tête, plus de tête qui flotte ; l'Ebony Armor abîmée : le visage reste. Écraser l'INI suffit. Détail : `DOCUMENTATION.md` section 100.
+
+## Essai 0.32.3 — trois façons de montrer le corps
+Menu, page « Settings: armour », section « Parts », réglage « How the real body is shown » : 1, 2 ou 3 (« Show the real body where the armour has none » coché). Pour chaque valeur : Shift+F8, puis F8 sur la poitrine, et regarder en marchant et en sautant. 1 : la copie là où une partie est partie, le corps de l'armure reste. 2 : un corps porté façon KSAB, sans le corps de l'armure (UBE compris). 3 : la copie de tout ton corps, sans le corps de l'armure. Écraser l'INI suffit. Détail : `DOCUMENTATION.md` section 99.
+
+## Essai 0.32.2 — plus de vides sur UBE
+La Fur Kilt et la robe noble impériale UBE abîmées avec F8, puis en marchant et en sautant : la peau montrée dans les trous reste entière, sans vide, et bouge avec la tenue. Écraser l'INI suffit (l'ESP ne change pas). Détail : `DOCUMENTATION.md` section 98.
+
+## Essai 0.32.1 — les pièces tombent de nouveau
+Écraser l'INI (`bOwnBody=1`). Abîmer avec F8 l'Iron Reinforced Armor, puis une autre armure lourde : des plaques partent et ton corps se voit dessous, au lieu d'un plastron écrasé. La Fur Kilt sur 3BA : ses pièces partent aussi, un seul corps, qui bouge comme la fourrure (sans rebond, comme elle). Détail : `DOCUMENTATION.md` section 97.
+
+## Essai 0.32.0 — les 15 améliorations
+Écraser l'INI **et** `ProceduralArmorDestruction.esp` (deux enregistrements de plus). Pas de cache de Community Shaders à vider. Les cases : section 9 de `LISTE_DE_TESTS.md` (créatures, hache et dague, grincement, réparation à l'établi, réplique en conversation, cheveux sous un casque fendu, rapport ; le corps porté `iOwnBodyWay=2` en facultatif). Détail : `DOCUMENTATION.md` section 96.
+
+## Essai 0.31.3 — mains restées, corps qui ne suit pas la physique
+Cases 2.17 (des gants cassés ôtés : aucune main de trop sous les suivants) et 2.18 (avec `bOwnBody=1` : la Fur Kilt garde ses pièces là où le corps rebondirait). Détail : `DOCUMENTATION.md` section 95.
+
+## Essai 0.31.2 — plus de corps ajouté
+Installer le zip 0.31.2 (garder le pack de voix 0.31.1) et **écraser l'INI** (`bOwnBody=0`). Le journal dit « 0.31.2 loaded » et ne dit plus « own body: shown ». Case 2.16 de `LISTE_DE_TESTS.md`.
+
+## Essai 0.31.1 — retours de deux joueurs
+Cases 2.13 à 2.15 de `LISTE_DE_TESTS.md`.
+
+## Essai 0.31.0 — les gens parlent de ce qui t'est arrivé
+Installer les zips 0.31.2 (le mod et les voix) à la place des anciens ; écraser l'INI. Le journal dit « 0.31.2 loaded », « 1480 line(s) read », « 64 situation(s) of 64 ». À essayer : section 8 de `LISTE_DE_TESTS.md`.
+
+## Essai 0.30.11 — les voix en une archive
+1. Dans Vortex, **enlever le pack de voix 0.30.1**, puis installer les deux zips 0.30.11 (le mod et les voix). L'`.esp` doit rester activé. Le journal dit « 0.30.11 loaded ».
+2. Armure abîmée près d'un garde, d'un marchand ou d'un compagnon : la voix s'entend et les lèvres bougent, comme avant. Le forgeron aussi.
+
+## Essai 0.30.10 — le deuxième corps
+1. **Deux corps** : OVR Rogue Asgard Main trouée, puis ôtée ou remplacée : il ne reste rien sur le personnage nu.
+2. **Poignet** : un gantelet cassé, puis changer d'autres pièces : l'avant-bras reste là.
+3. **Corps généreux** : Vin Armageddon trouée : moins de peau qui traverse aux hanches et aux fesses.
+4. **SK Shinobi UBE** : elle continue de se déchirer après beaucoup de coups.
+
+## Essai 0.30.9 — toutes les armures étudiées
+1. **UBE** : une armure en ruine (daédrique, dorée…) : la peau est lisse partout, pas tirée à l'entrejambe.
+2. **Casque de mod** à mèches, plumes ou ornements qui bougent : quand il se fend, la moitié part en entier, ornements compris.
+
+## Essai 0.30.8 — forgeron et bouts invisibles
+1. **Forgeron** : armure abîmée, assez d'or, la ligne de dialogue : l'or part, l'armure est réparée. Journal : « smith repair: … mended ».
+2. **Bouts invisibles** : une armure en ruine, regardée de côté, d'en bas et de derrière : du corps partout, jamais le décor au travers.
+3. **Poignet** : un gantelet cassé, puis changer une autre pièce : l'avant-bras reste là.
+
+## Essai 0.30.7 — le corps en double avec la physique
+Une armure légère trouée à la poitrine, sur un personnage 3BA avec physique : sauter et courir. Un seul corps se voit, il bouge avec le tissu. Journal : « own body: … bone(s) taken from the armour's own ».
+
+## Essai 0.30.6 — Armour Zones 2.0.4
+Seulement si ce mod est installé (une seule des deux archives, avec Precision ; avec TrueArmor : « Mesh Only »). « Mesh Only » ne change aucun dégât tel que livré : mettre `DamageGap = 1.5` dans `MaterialSystemArmory.ini` pour voir l'effet. Le journal dit « compat: Armour Zones found (its interface answers) », puis « read whole by it ». Frapper dans un trou : « struck in a hole of ». Frapper la peau nue d'une armure légère : l'armure ne s'use pas.
+
+## Essai 0.30.5 — Dynamic Helmet Hair
+Seulement si ce mod est installé. Un casque ouvert (qui laisse voir le visage) usé jusqu'à se fendre : les cheveux reviennent du côté ouvert en une ou deux secondes. Journal : « Dynamic Helmet Hair told to fit the hair again ». Réparé : les cheveux sont de nouveau rangés dessous.
+
+## Essai 0.30.4 — griffes, fléaux et fouets
+**Installe seulement le zip 0.31.2** (il contient tout). Écraser l'INI. Le journal dit « 0.31.2 loaded », puis « boned: … » quand une de ces armes s'use.
+1. Une **griffe** (Animated Armoury) : des ébréchures sur la lame ; à 100, le bout tombe.
+2. Un **fléau** (Flailin Around) : la tête s'ébrèche ; à 100, la chaîne casse et la tête tombe.
+3. Un **fouet** : à 100, la lanière casse. Après, rien de bizarre qui flotte ou s'étire.
+4. Réparer à la forge : l'arme est entière de nouveau.
+
+## Essai 0.30.3 — le torse sous un plastron fendu
+Installe le zip 0.30.3 à la place de la 0.30.2, écrase l'INI. Le journal dit « 0.30.3 loaded ».
+1. Iron Reinforced Armor (homme), l'user jusqu'à la ruine : la moitié du plastron tombe et le torse est entier dessous, sans tache noire ni vide.
+2. SK Shinobi 3BA : toujours bon.
+3. Une **hache de guerre d'acier** ou un **marteau daédrique**, usé en frappant : des ébréchures se voient. Le journal dit « its model is made … times its size ».
+
+## Essai 0.30.2 — la peau ne perce plus le tissu
+**Installe seulement le zip 0.30.2** (il contient la 0.30.1 et la 0.30.0) et garde le pack de voix 0.30.1. Écraser l'INI. Le journal dit « 0.30.2 loaded ».
+1. Une armure faite pour un corps 3BA (Somewhere in Between : l'armure de cuir), une vingtaine de coups : la peau se voit dans les trous seulement, pas d'éclats de peau ailleurs ni de lambeaux isolés.
+   Et **ELLE SK Shinobi (3BA)**, celle du joueur à la vidéo : coups dans le dos (short), puis courir : rien ne dépasse du short aux fesses.
+2. Dans ces trous : de la peau, pas du vide.
+3. Une armure du jeu de base (fer, acier) : comme avant.
+
+## Essai 0.30.1 — la bonne pièce à l'établi, mods compatibles
+À faire en même temps que l'essai 0.30.0 juste en dessous : **installe seulement le zip 0.30.2**, il contient tout. Écraser l'INI, activer l'`.esp`. Le journal dit « 0.30.2 loaded ».
+1. **Deux pièces pareilles** : avoir deux fois la même armure, les deux portées puis abîmées (F8), une plus que l'autre. À l'établi, choisir la ligne de celle que tu **ne portes pas** → « Améliorer » : c'est elle qui est réparée, pas l'autre. Pareil à la meule avec deux épées.
+2. **Une abîmée, une neuve** : choisir la neuve → le jeu l'améliore, sans réparer l'abîmée.
+3. **Une seule pièce abîmée** : « Améliorer » la répare comme avant.
+4. **Accuracy et Accurate Projectile Collision** (installés chez toi) : le journal dit « compat: Accuracy found… Accurate Projectile Collision found ». Tirer quelques flèches : les marques arrivent là où la flèche touche.
+5. **Le regard** : quand quelqu'un fait une remarque sur ton armure, il tourne la tête vers toi.
+Si tu ne veux pas installer TrueArmor ni EquipmentDurabilitySystem, rien à essayer pour eux.
+
+## Essai 0.30.0 — réactions des gens, offre du forgeron, poudre de réparation, lambeaux de loup-garou
+Construite le 18/12 vers 03 h 59, pendant ton sommeil ; rien n'est vu en jeu. Installer `plugin\dist\ProceduralArmorDestruction_0.30.1.zip` avec « Replace » et **écraser l'INI** (nouvelles sections `[React]`, réglages `[Pieces]` et `[Repair]`). Le zip contient maintenant **`ProceduralArmorDestruction.esp`** (petit, marqué ESL : aucune place dans l'ordre de chargement) : l'activer dans Vortex. Pas de cache de shaders à vider (shader inchangé depuis la 0.29.5). Le journal dit « 0.30.1 loaded » et une ligne « react: SkyPrompt answered… » (tu as SkyPrompt).
+1. **Prix du forgeron** : abîmer une pièce enchantée (F8), aller voir un forgeron, menu → « Faire réparer par un forgeron ». Le prix ne compte plus l'enchantement et ne passe pas 300 pièces d'or par pièce (`fSmithMax`).
+2. **Le forgeron par dialogue** (0.30.1, à la place de la touche G) : armure abîmée, parler à un forgeron. Une ligne « Peux-tu réparer mon armure ? (N pièces d'or) » (en anglais si le jeu est en anglais). La choisir : il répond, l'or part, tout est réparé. Sans assez d'or : il dit de revenir. Rien d'abîmé : pas de ligne. Journal : « react: ProceduralArmorDestruction.esp: the line at blacksmiths found, 30 reaction(s) of 30 », puis « … was asked to mend by dialogue ».
+3. **Réactions** : armure abîmée à plus de la moitié, ou une partie arrachée, ou en ruine ; passer près de gardes, d'un forgeron, d'un marchand, de ton compagnon, de gens en ville. Une phrase s'affiche avec leur nom (au plus une toutes les 45 s, la même personne pas avant 10 min). Réglages : page « Settings: general », section « Reactions of the people around ». Journal : « react: <nom> (<rôle>) - React_… » si « Log every blow » est coché.
+4. **Voix** (faites) : installe `plugin\dist\Procedural Weapon and Armor Destruction - Voices 0.30.1.zip` avec Vortex. Les gardes, forgerons, marchands et compagnons parlent alors (4 voix ; les autres types de voix empruntent la plus proche ; les enfants restent écrits ; les lèvres ne bougent pas). Sans le pack : les phrases restent écrites. Pour essayer le chemin du son : mettre n'importe quel `.wav` court dans `Data\Sound\PAD\Voice\Default\Male\react_guard_worn_1.wav` (ou `Female`) et se faire remarquer par un garde ; le journal dit « react: voice … » ou « … found but the game would not play it ».
+5. **Poudre de réparation** : à une forge (catégorie des divers), 1 lingot de fer + 1 lanières de cuir + 1 poudre d'os → 2 « Repair Powder ». L'utiliser depuis l'inventaire (comme une potion) : tout ton équipement est réparé, message « La poudre de réparation remet en état… ». Elle soigne aussi 1 point de vie (le jeu veut un effet pour qu'on puisse la boire).
+6. **Loup-garou / seigneur vampire** : avec une armure portée, se transformer. Au début de la transformation, chaque pièce portée prend 100 de dégâts : des parties s'arrachent et tombent, ou la pièce reste en ruine / tombe (« … part en lambeaux ! »). Au retour, elle reste abîmée : à réparer. Réglages : `bBeastShred`, `fBeastDamage`, `bBeastShield`. Journal : « beast: … changes - N worn piece(s) torn ».
+7. **Corps sous les trous avec la physique** (joueur avec FSMP + 3BA : la peau dépassait du short abîmé) : un personnage 3BA avec physique, un vêtement troué aux fesses ou à la poitrine, courir. La peau sous le trou doit bouger avec le vêtement. Journal : « own body: … bone(s) taken from the armour's own » si la physique a ses propres os.
+8. **TAWOBA** (si tu l'installes) : une pièce TAWOBA, quelques coups (F8) : l'armure se cabosse, la peau autour doit rester lisse. Si des bosses se voient sur la peau, une capture et dis-moi si Community Shaders est actif.
+À me dire : ce qui marche ou pas, et le journal si quelque chose cloche (surtout 2, 5 et 6 : les trois touchent à des choses du jeu que je ne peux pas essayer hors du jeu).
+
+## Essai 0.29.5 — Open Shaders et Rogue Shaders
+Rien de neuf avec Community Shaders 2.0.6 : le journal dit « 0.29.5 loaded ». Open Shaders 2.27 : le journal dit « … Open Shaders' calibrated colour » ; vider son cache **depuis son menu en jeu** et désactiver « Enable Async ». Rogue Shaders 1.5.0 : rien à faire de spécial. Compilé hors du jeu : 60 variantes sur 60 sur cinq familles.
 
 ## Essai 0.29.4 — choisir la langue des textes
 Écraser l'INI et le fichier FRENCH (nouvelles lignes). Le journal dit « 0.29.4 loaded » puis « text: language ENGLISH (the game's) ».

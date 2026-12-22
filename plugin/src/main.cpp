@@ -17,11 +17,14 @@
 #include "Exclusions.h"
 #include "BodyShape.h"
 #include "Hair.h"
+#include "Kit.h"
 #include "Piece.h"
 #include "Armor3D.h"
 #include <fstream>
 #include "Element.h"
 #include "Rating.h"
+#include "React.h"
+#include "UnderLay.h"
 #include "Rigid.h"
 #include "Weapons.h"
 #include "Render.h"
@@ -32,6 +35,7 @@
 #include "Watch.h"
 #include "Copies.h"
 #include "Wear.h"
+#include "Zones.h"
 
 // 0.16.0: Core Impact Framework's interface header is GPL-3; the plugin is built without it (PAD_WITH_CIF undefined):
 // blows are read from the game itself (TESHitEvent, step 15). CIF can still be installed next to it.
@@ -191,6 +195,7 @@ namespace
 		b.blocked = a_ctx.blocked != F::BlockedFilter::kNo && a_ctx.blocked != F::BlockedFilter::kAny;
 		b.source = "CIF";
 		b.weapon = a_ctx.weaponFormID;
+		b.attacker = a_ctx.attackerFormID;  // 0.32.0: a creature's blow is shaped by what it is
 		switch (a_ctx.weaponType) {  // step 12
 		case F::WeaponType::kOneHandMace:
 		case F::WeaponType::kTwoHandMace:
@@ -204,6 +209,8 @@ namespace
 		case F::WeaponType::kDagger:
 		case F::WeaponType::kBeast:
 			b.weaponKind = 2;
+			// 0.32.0 (idea 1): the axe and the dagger mark otherwise
+			b.edge = a_ctx.weaponType == F::WeaponType::kOneHandAxe || a_ctx.weaponType == F::WeaponType::kTwoHandAxe ? 1 : a_ctx.weaponType == F::WeaponType::kDagger ? 2 : 0;
 			break;
 		case F::WeaponType::kRanged:
 			b.weaponKind = 3;
@@ -213,13 +220,20 @@ namespace
 		}
 		const auto victim = a_ctx.victimFormID;
 		// 0.18.0: a creature struck on its own skin (trial, [Pieces] bCreatures)
-		const auto armor = a_ctx.armorFormID ? a_ctx.armorFormID : PAD::Settings::Get().creatures ? a_ctx.victimSkinFormID : RE::FormID{ 0 };
+		auto armor = a_ctx.armorFormID ? a_ctx.armorFormID : PAD::Settings::Get().creatures ? a_ctx.victimSkinFormID : RE::FormID{ 0 };
 		// 0.18.0: the hand: both when Core Impact Framework says so; left when it or the game's own attack data does
 		const int  hand = a_ctx.source == F::SourceFilter::kDualHand ? 2 : a_ctx.source == F::SourceFilter::kLeftHand || LeftAttack(a_ctx.attackerFormID) ? 1 : 0;
 		if (a_ctx.weaponType != F::WeaponType::kRanged)
 			b.swing = SwingOf(a_ctx.attackerFormID, hand == 1, b.position, b.direction, &b.swingHow);
 		if (a_ctx.weaponType == F::WeaponType::kRanged)
 			ShotTask(a_ctx.attackerFormID, a_ctx.weaponFormID);
+		// 0.30.6: Armour Zones knows what was struck, and where
+		const auto struck = b.blocked ? std::nullopt : PAD::Zones::Take(victim);
+		if (struck) {
+			b.position = struck->at;
+			b.placed = true;
+			armor = struck->bare ? 0 : struck->piece ? struck->piece : armor;
+		}
 		if (a_ctx.attack != F::AttackFilter::kBash && a_ctx.weaponType != F::WeaponType::kRanged && a_ctx.weaponType != F::WeaponType::kMagic)
 			StrikeTask(a_ctx.attackerFormID, a_ctx.weaponFormID, victim, armor,
 				a_ctx.blocked == F::BlockedFilter::kShieldHeavy || a_ctx.blocked == F::BlockedFilter::kShieldLight ? Parry::kShield :
@@ -254,12 +268,16 @@ namespace
 		auto victim = a_hit.target.get();
 		if (!victim)
 			return;
-		float m = PAD::Wear::ProtectionMult(victim.get(), a_hit.hitPosition);
+		// 0.30.1: an arrow or a bolt (not a blow with the bow itself)
+		const auto kind = a_hit.weapon ? a_hit.weapon->GetWeaponType() : RE::WEAPON_TYPE::kHandToHandMelee;
+		const bool arrow = (kind == RE::WEAPON_TYPE::kBow || kind == RE::WEAPON_TYPE::kCrossbow) && !a_hit.flags.any(RE::HitData::Flag::kBash);
+		float      m = PAD::Wear::ProtectionMult(victim.get(), a_hit.hitPosition, arrow);
 		if (auto attacker = a_hit.aggressor.get(); attacker && a_hit.weapon)
 			m *= PAD::Weapons::DamageMult(attacker->GetFormID(), a_hit.weapon->GetFormID(), LeftAttack(attacker->GetFormID()));  // 0.12.0: a worn or snapped weapon
 		if (m != 1.0f) {
 			a_hit.totalDamage *= m;
 			a_hit.physicalDamage *= m;
+			PAD::Zones::NoteOurs(a_hit, m);
 			if (PAD::Settings::Get().debugLog)
 				logger::info("protection: {} takes x{:.2f} ({:.1f} damage)", victim->GetDisplayFullName(), m, a_hit.totalDamage);
 		}
@@ -275,6 +293,7 @@ namespace
 		logger::info("Core Impact Framework API {}", g_cif->GetVersion().string("."));
 		g_cif->RegisterPostHitCallback("ProceduralArmorDestruction_Wear", 0, OnPostHit);
 		g_cif->RegisterPreHitCallback("ProceduralArmorDestruction_Bare", 0, OnPreHit);
+		g_cif->RegisterPreHitCallback("ProceduralArmorDestruction_Before", 1, [](const std::string, RE::HitData& a_hit) { PAD::Zones::NoteBefore(a_hit); });  // 0.30.6: just before Armour Zones' armour system (0)
 	}
 #else
 	void ConnectCIF()
@@ -308,6 +327,8 @@ namespace
 
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESHitEvent* a_event, RE::BSTEventSource<RE::TESHitEvent>*) override
 		{
+			if (a_event && a_event->target && a_event->target->IsPlayerRef() && a_event->cause && !a_event->cause->IsPlayerRef())
+				PAD::Kit::OnHit();  // 0.35.0: the work is interrupted
 			if (!a_event || !a_event->target || !UseGameHits())
 				return RE::BSEventNotifyControl::kContinue;
 			auto victim = a_event->target->As<RE::Actor>();
@@ -348,6 +369,15 @@ namespace
 					break;
 				case RE::WEAPON_TYPE::kTwoHandAxe:
 					b.weaponKind = weapon->HasKeywordString("WeapTypeWarhammer") ? 1 : 2;
+					b.edge = b.weaponKind == 2 ? 1 : 0;  // 0.32.0: a battleaxe
+					break;
+				case RE::WEAPON_TYPE::kOneHandAxe:
+					b.weaponKind = 2;
+					b.edge = 1;
+					break;
+				case RE::WEAPON_TYPE::kOneHandDagger:
+					b.weaponKind = 2;
+					b.edge = 2;
 					break;
 				case RE::WEAPON_TYPE::kBow:
 				case RE::WEAPON_TYPE::kCrossbow:
@@ -387,7 +417,8 @@ namespace
 					return RE::BSEventNotifyControl::kContinue;
 			}
 			const bool left = LeftAttack(attacker);
-			SKSE::GetTaskInterface()->AddTask([b, id, attacker, arrow, left]() mutable {
+			const auto struck = b.blocked ? std::nullopt : PAD::Zones::Take(id);  // 0.30.6
+			SKSE::GetTaskInterface()->AddTask([b, id, attacker, arrow, left, struck]() mutable {
 				auto v = RE::TESForm::LookupByID<RE::Actor>(id);
 				auto process = v ? v->GetActorRuntimeData().currentProcess : nullptr;
 				auto hit = process && process->middleHigh ? process->middleHigh->lastHitData : nullptr;
@@ -395,6 +426,7 @@ namespace
 				if (!v || !v->Is3DLoaded())
 					return;
 				b.victim = v;
+				b.attacker = attacker;  // 0.32.0
 				if (placed) {
 					b.position = hit->hitPosition;
 					b.direction = hit->hitDirection;
@@ -419,7 +451,7 @@ namespace
 				}
 				// step 15: without CIF's "before the blow", the extra damage on bare or worn zones is taken right after it
 				if (placed && PAD::Settings::Get().gameHitsExtraDamage && hit->totalDamage > 0.0f && !v->IsDead()) {
-					const float m = PAD::Wear::ProtectionMult(v, b.position);
+					const float m = PAD::Wear::ProtectionMult(v, b.position, arrow);
 					// 0.8.9 (code review): our extra never kills. Health taken by a plugin has no killer: no kill credit, no
 					// bounty, an essential actor not sent to bleed out. The game's own blow does the killing.
 					const float health = v->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
@@ -432,7 +464,11 @@ namespace
 				}
 				if (!arrow)
 					b.swing = SwingOf(attacker, left, b.position, b.direction, &b.swingHow);
-				b.armor = PAD::Wear::PieceAt(v, b.position);
+				if (struck) {
+					b.position = struck->at;
+					b.placed = true;
+				}
+				b.armor = struck && struck->bare ? nullptr : struck && struck->piece ? RE::TESForm::LookupByID<RE::TESObjectARMO>(struck->piece) : PAD::Wear::PieceAt(v, b.position);
 				if (!b.blocked && !arrow)
 					StrikeTask(attacker, b.weapon, id, b.armor ? b.armor->GetFormID() : 0, Parry::kNo, b.power, left ? 1 : 0);
 				if (!b.armor)
@@ -485,9 +521,18 @@ namespace
 		}
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESMagicEffectApplyEvent* a_event, RE::BSTEventSource<RE::TESMagicEffectApplyEvent>*) override
 		{
-			if (!a_event || !a_event->target || !PAD::Settings::Get().spells)
+			if (!a_event || !a_event->target)
 				return RE::BSEventNotifyControl::kContinue;
 			auto effect = RE::TESForm::LookupByID<RE::EffectSetting>(a_event->magicEffect);
+			// 0.30.0: the change into a werewolf or a vampire lord begins (its effect, while the armour is still worn)
+			if (effect && (effect->GetArchetype() == RE::EffectSetting::Archetype::kWerewolf || effect->GetArchetype() == RE::EffectSetting::Archetype::kVampireLord))
+				if (auto who = a_event->target->As<RE::Actor>()) {
+					const auto id = who->GetFormID();
+					SKSE::GetTaskInterface()->AddTask([id]() { PAD::Wear::OnBeastChange(RE::TESForm::LookupByID<RE::Actor>(id)); });
+					return RE::BSEventNotifyControl::kContinue;
+				}
+			if (!PAD::Settings::Get().spells)
+				return RE::BSEventNotifyControl::kContinue;
 			auto victim = a_event->target->As<RE::Actor>();
 			if (!effect || !victim || !effect->IsHostile() ||
 				(effect->data.primaryAV != RE::ActorValue::kHealth && effect->data.secondaryAV != RE::ActorValue::kHealth))
@@ -529,6 +574,8 @@ namespace
 		{
 			if (a_event && (a_event->tag == "blockStart" || a_event->tag == "blockStartOut"))
 				PAD::Wear::NoteBlockStart();
+			if (a_event)
+				PAD::Kit::OnGraphEvent(a_event->tag.c_str());  // 0.35.0
 			// 0.17.1 (plan 2, point 16): an arrow or bolt let go (in the game's behaviour files: plugin\work\vanilla_behaviors)
 			if (a_event && a_event->tag == "arrowRelease")
 				SKSE::GetTaskInterface()->AddTask([]() { PAD::Weapons::OnRelease(RE::PlayerCharacter::GetSingleton()); });
@@ -560,6 +607,8 @@ namespace
 				return RE::BSEventNotifyControl::kContinue;
 			for (auto e = *a_events; e; e = e->next) {
 				auto button = e->AsButtonEvent();
+				if (button && button->IsDown())
+					PAD::Kit::OnButton(*button);  // 0.36.0
 				// 0.18.0: Activate with nothing under the crosshair: a broken piece lying there
 				if (button && button->IsDown() && PAD::Settings::Get().salvage) {
 					static const RE::BSFixedString kActivate{ "Activate" };
@@ -573,6 +622,8 @@ namespace
 				if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown())
 					continue;
 				const int code = static_cast<int>(button->GetIDCode());
+				if (auto ui0 = RE::UI::GetSingleton(); ui0 && !ui0->GameIsPaused() && !ui0->IsMenuOpen(RE::Console::MENU_NAME) && PAD::React::OnKey(static_cast<std::uint32_t>(code)))
+					continue;  // 0.30.0: the blacksmith's offer (without SkyPrompt)
 				const int field = PAD::Settings::Get().fieldRepairKey;
 				if ((key <= 0 || code != key) && (repair <= 0 || code != repair) && (field <= 0 || code != field))
 					continue;
@@ -594,6 +645,28 @@ namespace
 		}
 	};
 
+	// 0.33.0 (his capture: no body while RaceMenu is open): the player is not updated behind that menu, so nobody put back what the game switches off.
+	// While it is open, a clock of its own asks for it ten times a second, on the game's thread
+	void WatchRaceMenu(bool a_open)
+	{
+		static std::atomic<bool> open{ false }, running{ false }, asked{ false };
+		open = a_open;
+		if (!a_open || running.exchange(true))
+			return;
+		std::thread([]() {
+			while (open) {
+				std::this_thread::sleep_for(100ms);
+				if (!asked.exchange(true))  // never two waiting
+					SKSE::GetTaskInterface()->AddTask([]() {
+						asked = false;
+						if (auto* player = RE::PlayerCharacter::GetSingleton(); open && player && player->Is3DLoaded())
+							PAD::Cut::KeepDrawn(6);
+					});
+			}
+			running = false;
+		}).detach();
+	}
+
 	// the player sits at the armour table or the forge
 	class MenuSink : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
 	{
@@ -606,6 +679,12 @@ namespace
 
 		RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
 		{
+			if (a_event && a_event->menuName == RE::RaceSexMenu::MENU_NAME) {  // 0.32.7 (his test: the body gone after showracemenu)
+				SKSE::GetTaskInterface()->AddTask([]() { PAD::Cut::EquipmentChanged(0x14); });
+				WatchRaceMenu(a_event->opening);
+			}
+			if (a_event && !a_event->opening && a_event->menuName == RE::InventoryMenu::MENU_NAME)
+				PAD::Kit::Look();  // 0.36.2
 			if (!a_event || !a_event->opening || a_event->menuName != RE::CraftingMenu::MENU_NAME)
 				return RE::BSEventNotifyControl::kContinue;
 			SKSE::GetTaskInterface()->AddTask([]() {
@@ -635,6 +714,23 @@ namespace
 		}
 	};
 
+	// 0.32.7: SKSE says that someone's 3D was made again (RaceMenu, a mod's QueueNiNodeUpdate): the bodies lent to it are made again too
+	class NodeSink : public RE::BSTEventSink<SKSE::NiNodeUpdateEvent>
+	{
+	public:
+		static NodeSink* Get()
+		{
+			static NodeSink s;
+			return &s;
+		}
+		RE::BSEventNotifyControl ProcessEvent(const SKSE::NiNodeUpdateEvent* a_event, RE::BSTEventSource<SKSE::NiNodeUpdateEvent>*) override
+		{
+			if (a_event && a_event->reference)
+				SKSE::GetTaskInterface()->AddTask([id = a_event->reference->GetFormID()]() { PAD::Cut::EquipmentChanged(id); });
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
 	// a destroyed piece put on again comes off at once
 	class EquipSink : public RE::BSTEventSink<RE::TESEquipEvent>
 	{
@@ -647,10 +743,28 @@ namespace
 
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESEquipEvent* a_event, RE::BSTEventSource<RE::TESEquipEvent>*) override
 		{
-			if (!a_event || !a_event->equipped || !a_event->actor)
+			if (!a_event || !a_event->actor)
 				return RE::BSEventNotifyControl::kContinue;
 			const auto actor = a_event->actor->GetFormID();
 			const auto item = a_event->baseObject;
+			SKSE::GetTaskInterface()->AddTask([actor, item]() {  // 0.32.7
+				if (RE::TESForm::LookupByID<RE::TESObjectARMO>(item))
+					PAD::Cut::EquipmentChanged(actor);
+			});
+			if (!a_event->equipped) {  // 0.30.10: taken off: the body lent under it goes with it
+				SKSE::GetTaskInterface()->AddTask([actor, item]() { PAD::Cut::TakenOff(RE::TESForm::LookupByID<RE::Actor>(actor), RE::TESForm::LookupByID<RE::TESObjectARMO>(item)); });
+				return RE::BSEventNotifyControl::kContinue;
+			}
+			// 0.36.0: the old kit, kept with the food, turns into the one that is laid on the ground
+			// 0.35.0: the field repair kit, in place of the repair powder of the 0.30.0 (the same item: those of a saved game become kits; optional ProceduralArmorDestruction.esp, ESL): used from the inventory, it mends everything
+			if (PAD::Kit::IsItem(item) && a_event->actor->IsPlayerRef()) {  // 0.36.2: clicked in the inventory
+				SKSE::GetTaskInterface()->AddTask([]() { PAD::Kit::Take(); });
+				return RE::BSEventNotifyControl::kContinue;
+			}
+			if (PAD::Kit::IsOld(item) && a_event->actor->IsPlayerRef()) {
+				SKSE::GetTaskInterface()->AddTask([]() { PAD::Kit::Renew(1); });
+				return RE::BSEventNotifyControl::kContinue;
+			}
 			SKSE::GetTaskInterface()->AddTask([actor, item]() {
 				PAD::Wear::OnEquip(RE::TESForm::LookupByID<RE::Actor>(actor), RE::TESForm::LookupByID<RE::TESObjectARMO>(item));
 				PAD::Weapons::OnEquip(RE::TESForm::LookupByID<RE::Actor>(actor), RE::TESForm::LookupByID<RE::TESObjectWEAP>(item));  // 0.17.1
@@ -695,6 +809,24 @@ namespace
 		}
 	};
 
+	// 0.36.0: the repair kit on the ground
+	class ActivateSink : public RE::BSTEventSink<RE::TESActivateEvent>
+	{
+	public:
+		static ActivateSink* Get()
+		{
+			static ActivateSink s;
+			return &s;
+		}
+
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESActivateEvent* a_event, RE::BSTEventSource<RE::TESActivateEvent>*) override
+		{
+			if (a_event && a_event->actionRef && a_event->actionRef->IsPlayerRef() && PAD::Kit::IsGround(a_event->objectActivated.get()))
+				SKSE::GetTaskInterface()->AddTask([ref = a_event->objectActivated->CreateRefHandle()]() { PAD::Kit::Ask(ref); });
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
 	// a destroyed piece picked up from the ground
 	class ContainerSink : public RE::BSTEventSink<RE::TESContainerChangedEvent>
 	{
@@ -707,6 +839,10 @@ namespace
 
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
 		{
+			if (a_event && a_event->oldContainer == 0x14 && a_event->newContainer == 0 && PAD::Kit::IsItem(a_event->baseObj))  // 0.36.0; 0.36.2: looked for, whatever the event says of it
+				PAD::Kit::Look();
+			if (a_event && a_event->newContainer == 0x14 && PAD::Kit::IsOld(a_event->baseObj))
+				SKSE::GetTaskInterface()->AddTask([]() { PAD::Kit::Renew(0); });
 			if (!a_event || a_event->oldContainer != 0 || a_event->newContainer == 0)
 				return RE::BSEventNotifyControl::kContinue;
 			const auto from = a_event->oldContainer, to = a_event->newContainer, item = a_event->baseObj;
@@ -747,6 +883,10 @@ namespace
 			PAD::Piece::Tick(a_delta);
 			PAD::Hair::Tick();
 			PAD::Watch::Tick();  // 0.26.0 (idea 22)
+			PAD::React::Tick();  // 0.30.0
+			PAD::Zones::Tick();  // 0.30.6
+			PAD::Cut::KeepDrawn();  // 0.30.10
+			PAD::Kit::Tick();  // 0.36.2
 		}
 		static inline REL::Relocation<decltype(thunk)> func;
 	};
@@ -756,12 +896,15 @@ namespace
 		switch (a_msg->type) {
 		case SKSE::MessagingInterface::kPostLoad:
 			PAD::ShaderHook::Install(true);
+			PAD::Zones::Connect();
 			break;
 		case SKSE::MessagingInterface::kPostPostLoad:
 			PAD::BodyShape::Connect();
 			break;
 		case SKSE::MessagingInterface::kDataLoaded:
 			PAD::Text::Load(PAD::Settings::Get().language);
+			PAD::React::Init();  // 0.30.0
+			PAD::UnderLay::Init();  // 0.32.0
 			PAD::Render::InstallHooks();
 			{
 				REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };
@@ -777,16 +920,31 @@ namespace
 			PAD::Render::SetRefreshTask([]() { PAD::Wear::RebuildDue(); });  // 0.27.8
 			ConnectCIF();
 			// other mods that work on the same blows or meshes
-			PAD::Settings::Get().locationalDamageFound = GetModuleHandleA("LocationalDamageAE.dll") != nullptr;
-			logger::info("compat: Locational Damage AE {} (our extra damage x{:.2f}); Flesh and Steel {} (the dead are left to it)",
+			{
+				// 0.30.1 (a player's list of mods)
+				const bool locational = GetModuleHandleA("LocationalDamageAE.dll") != nullptr, accuracy = GetModuleHandleA("Accuracy.dll") != nullptr;
+				PAD::Settings::Get().locationalDamageFound = locational || accuracy;
+				PAD::Settings::Get().trueArmorFound = GetModuleHandleA("TrueArmorSKSE.dll") != nullptr;
+				PAD::Settings::Get().archeryDamageFound = GetModuleHandleA("ArcheryLocationalDamage.dll") != nullptr;
+				logger::info("compat: Archery Locational Damage {}", PAD::Settings::Get().archeryDamageFound ? std::format("found (our extra damage x{:.2f} for arrows and bolts)", PAD::Settings::Get().withLocationalDamage) : "not found");
+				logger::info("compat: Accuracy {}; TrueArmor {}; Accurate Projectile Collision {}", accuracy ? "found (its damage by zone: fWithLocationalDamage)" : "not found",
+					!PAD::Settings::Get().trueArmorFound ? "not found" : PAD::Settings::Get().withTrueArmor ? "found: the loss of worn pieces is counted on the blow" : "found (bWithTrueArmor=0)",
+					GetModuleHandleA("AccurateProjectileCollision.dll") ? "found (nothing to change)" : "not found");
+			}
+			PAD::Zones::Announce();
+			logger::info("compat: Locational Damage AE or Accuracy {} (our extra damage x{:.2f}); Flesh and Steel {} (the dead are left to it)",
 				PAD::Settings::Get().locationalDamageFound ? "found" : "not found", PAD::Settings::Get().withLocationalDamage,
 				GetModuleHandleA("Dismemberment.dll") ? "found" : "not found");
 			if (auto input = RE::BSInputDeviceManager::GetSingleton())
 				input->AddEventSink(InputSink::Get());
 			if (auto ui = RE::UI::GetSingleton())
 				ui->AddEventSink<RE::MenuOpenCloseEvent>(MenuSink::Get());
+			if (auto* nodes = SKSE::GetNiNodeUpdateEventSource())  // 0.32.7
+				nodes->AddEventSink(NodeSink::Get());
 			if (auto events = RE::ScriptEventSourceHolder::GetSingleton()) {
 				events->AddEventSink<RE::TESEquipEvent>(EquipSink::Get());
+				events->AddEventSink<RE::TESActivateEvent>(ActivateSink::Get());
+				events->AddEventSink<RE::TESTopicInfoEvent>(PAD::React::TopicSink());  // 0.30.1
 				events->AddEventSink<RE::TESUniqueIDChangeEvent>(NumberSink::Get());
 				events->AddEventSink<RE::TESSleepStopEvent>(SleepSink::Get());
 				events->AddEventSink<RE::TESSpellCastEvent>(CastSink::Get());
@@ -800,13 +958,16 @@ namespace
 			PAD::ShaderHook::LogSummary();
 			break;
 		case SKSE::MessagingInterface::kNewGame:
+			PAD::Kit::Clear();
 			PAD::Wear::Clear();
 			WatchGuard();
 			break;
 		case SKSE::MessagingInterface::kPreLoadGame:
+			PAD::Kit::Clear();
 			PAD::Wear::Clear();
 			break;
 		case SKSE::MessagingInterface::kPostLoadGame:
+			PAD::Kit::AfterLoad();  // 0.35.0
 			WatchGuard();  // the player's animation graph is rebuilt on load
 			PAD::ShaderHook::LogSummary();
 			// 0.17.7 (his test of the 0.17.6: no dent, scratch or scorch seen; the log said "compiled 0 time(s)"): once a session
@@ -825,10 +986,12 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
-	SKSE::Init(a_skse, { .trampoline = true, .trampolineSize = 128 });  // 0.20.0: Copies.cpp InstallPrice
+	// 0.20.0: Copies.cpp InstallPrice. 0.32.0 (idea 16): the four logs before this one are kept (ProceduralArmorDestruction.1.log is the
+	// last game's, up to .4.log): the one written before a crash was lost at the next start
+	SKSE::Init(a_skse, { .logRotate = 4, .trampoline = true, .trampolineSize = 128 });
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction 0.29.4 loaded");
+	logger::info("Procedural Armor Destruction 0.36.2 loaded");
 	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

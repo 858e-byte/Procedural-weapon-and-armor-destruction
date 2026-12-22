@@ -136,13 +136,13 @@ namespace PAD::ShaderHook
 				++g_skipped;
 				return std::nullopt;
 			}
-			// 0.29.2: Community Shaders Lite says so in its Common\Color.hlsli (ENABLE_LL is its in-game switch)
-			static const bool llRuntime = [&]() {
+			// 0.29.2: Community Shaders Lite says so in its Common\Color.hlsli (ENABLE_LL is its in-game switch); 0.29.5: Open Shaders too
+			static const Inject::Colour colour = [&]() {
 				std::ifstream in(a_path.parent_path() / "Common" / "Color.hlsli", std::ios::binary);
 				const std::string text{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
-				return text.find("#define ENABLE_LL SharedData::") != std::string::npos;
+				return Inject::ColourOf(text);
 			}();
-			auto r = Inject::Run(a_src, llRuntime);
+			auto r = Inject::Run(a_src, colour);
 			if (r.already) {
 				++g_skipped;
 				return std::nullopt;
@@ -152,7 +152,7 @@ namespace PAD::ShaderHook
 				++g_skipped;
 				return std::nullopt;
 			}
-			LogOnce("shader: Lighting.hlsl read as " + r.form + (llRuntime ? ", Linear Lighting switched in game" : ""));  // 0.27.6
+			LogOnce("shader: Lighting.hlsl read as " + r.form + (colour == Inject::Colour::kLite ? ", Linear Lighting switched in game" : colour == Inject::Colour::kOpen ? ", Open Shaders' calibrated colour" : ""));  // 0.27.6
 			++g_injected;
 			Stamp();
 			return std::move(r.text);

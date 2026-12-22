@@ -1,7 +1,7 @@
 r"""Procedural Armor Destruction - reads Skyrim SE BSA archives (version 105) with our own LZ4 decoder; only reads them.
 Usage: py bsa_read.py <out_dir> <prefix>[,<prefix>...] <bsa> [<bsa> ...]
   extracts every file whose path starts with one of the prefixes (e.g. meshes\armor\,meshes\clothes\) into out_dir,
-  keeping its path. Same layout as our laundry-day\work\bsa_extract.py, which needed the lz4 module."""
+  keeping its path. Same layout as our other-project\work\bsa_extract.py, which needed the lz4 module."""
 import os
 import struct
 import sys

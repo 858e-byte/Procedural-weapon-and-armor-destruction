@@ -5,6 +5,7 @@
 // Checks: nothing lost when it snaps but what falls (area), the stump holds the grip, odd numbers, the same result twice,
 // and what is far from the edge untouched by the nicks.
 // SPDX-License-Identifier: GPL-3.0-or-later
+#define _CRT_SECURE_NO_WARNINGS  // getenv
 #include "Lab.h"
 #include "../../src/WeaponCore.h"
 
@@ -16,6 +17,17 @@ namespace
 	int KindOf(const std::string& k)
 	{
 		return k.find("mace") != std::string::npos || k.find("hammer") != std::string::npos ? Weapon::kBlunt : k.find("axe") != std::string::npos ? Weapon::kAxe : Weapon::kEdged;
+	}
+	// 0.30.4: as Rigid.cpp Read: the blood laid over a blade takes no nick
+	std::vector<std::uint8_t> Nickable(const auto& p)
+	{
+		std::vector<std::uint8_t> out;
+		for (auto& s : p.shapes) {
+			std::string f = Lab::Lower(s.files[0]);
+			std::ranges::replace(f, '/', '\\');
+			out.push_back(f.find("\\blood\\") == std::string::npos && f.find("bloodedge") == std::string::npos && f.find("bloodhitdecals") == std::string::npos);
+		}
+		return out;
 	}
 	std::vector<Damage::Mesh> Meshes(const auto& p)
 	{
@@ -67,9 +79,9 @@ int main(int argc, char** argv)
 				if (stage % 2)  // 0.21.0: with what spells left
 					a.heat = 6.0f * static_cast<float>(stage % 5), a.eaten = 4.0f * static_cast<float>(stage % 4), a.arc = 3.0f * static_cast<float>(stage % 3);
 				const auto t0 = std::chrono::steady_clock::now();
-				const auto r = Weapon::Make(m, {}, a);
+				const auto r = Weapon::Make(m, Nickable(p), a);
 				ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-				const auto r2 = Weapon::Make(m, {}, a);
+				const auto r2 = Weapon::Make(m, Nickable(p), a);
 				double     stay = 0, off = 0;
 				bool       frame = false;
 				for (std::size_t i = 0; i < r.parts.size(); ++i) {
@@ -148,7 +160,7 @@ int main(int argc, char** argv)
 		if (o.starts_with("--arc="))
 			a.arc = static_cast<float>(std::atof(argv[k] + 6));
 	}
-	const auto    r = Weapon::Make(m, {}, a);
+	const auto    r = Weapon::Make(m, Nickable(p), a);
 	std::ofstream out(argv[2], std::ios::binary);
 	auto          put = [&](const auto& v) { out.write(reinterpret_cast<const char*>(&v), sizeof(v)); };
 	put(static_cast<std::uint32_t>(m.size()));

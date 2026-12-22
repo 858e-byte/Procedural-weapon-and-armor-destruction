@@ -45,8 +45,14 @@ namespace PAD::Rating
 			auto&       kept = actor->GetActorRuntimeData().armorRating;
 			const float was = kept;
 			kept = actor->CalcArmorRating();
+			// 0.33.0 (his question: "a damaged armour protects as well as before?"; his log: the number read right after was always the one before): the
+			// game keeps the last value it worked out for each actor value; that one is asked again
+			if (auto* process = actor->GetActorRuntimeData().currentProcess; process && process->cachedValues)
+				if (auto& cache = process->cachedValues->actorValueCache; cache.size() > static_cast<std::uint32_t>(RE::ActorValue::kDamageResist))
+					cache[static_cast<std::uint32_t>(RE::ActorValue::kDamageResist)].invalid = true;
 			const float after = values->GetActorValue(RE::ActorValue::kDamageResist);
-			if (std::fabs(kept - was) > 0.5f && std::fabs((after - before) - (kept - was)) < 1.0f && !g_works.exchange(true))
+			// 0.33.0: the number itself must have moved (a change of 0.6 with nothing moved counted as followed)
+			if (std::fabs(kept - was) > 0.5f && std::fabs(after - before) > 0.4f && (after - before) * (kept - was) > 0.0f && !g_works.exchange(true))
 				logger::info("rating: the game's armour rating follows");
 			if (Settings::Get().debugLog && std::fabs(kept - was) > 0.5f)
 				logger::info("rating: {}: worn pieces {:.1f} -> {:.1f}, armour rating {:.1f} -> {:.1f}", actor->GetDisplayFullName(), was, kept, before, after);

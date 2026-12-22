@@ -5,6 +5,7 @@
 #pragma once
 
 #include "HairFit.h"
+#include "BonedCore.h"
 #include "WeaponCore.h"
 
 #include <array>
@@ -153,6 +154,7 @@ namespace PAD::Local
 		std::vector<std::array<std::uint32_t, 3>>     bodyTris;
 		std::vector<Rule::Vec3>                       way;                     // 0.25.0: ... and its outward way, of length 1
 		std::vector<std::uint8_t>                     outside;                 // ... and where that is not enough
+		std::shared_ptr<std::vector<std::uint8_t>>    ownSkin;                 // 0.30.2: the lent body's triangles over the armour's own skin
 		std::map<std::uint64_t, float>                fallen;                  // a site -> the size at which a piece of it last fell
 	};
 
@@ -171,10 +173,12 @@ namespace PAD::Local
 		std::shared_ptr<Memory>           memory;
 		void (*quiet)() = nullptr;                // 0.25.0: called by each thread that helps (a low priority, in the game)
 		std::optional<Weapon::Ask>        weapon;           // 0.12.0: a weapon: its look comes from its wear, not from blows
+		std::optional<Boned::Ask>         boned;            // 0.30.4: ... and it hangs on bones (a claw, a flail, a whip)
 		bool                              scorch = false;   // 0.15.0: vertex colours may be added for the marks of spells
 		bool                              grime = false;    // 0.17.2: blows darken where they fell (needs colours too)
 		bool                              openAll = false;  // a shield: a hole may open on nothing
 		bool                              fillBody = true;  // 0.20.1: the lent body, whole around the holes (off: pictures before it)
+		bool                              fillSeen = true;  // 0.30.8: ... and wherever it is seen through what is gone (off: as before it)
 		bool                              fresh = false;  // the last blow is new: what comes off now falls
 		bool                              warmOnly = false;  // 0.28.1 (ETUDE_ARMURES_0280, case 2: a first blow of 1.4 to 4.2 s on armours of many
 		                                                     // parts, nearly all of it judging the matter of every part): only that, ahead of the fight
@@ -350,6 +354,7 @@ namespace PAD::Local
 		}
 		Damage::Params flat = a.params;
 		flat.dentDepth = 0;
+		flat.islands = 0.0f;  // 0.33.0: only a cut-out of the armour is worked on here: its edges are not holes
 		flat.flaps = false;  // 0.18.0: what is asked is the hole: its flap counted as matter left there, and the hole was made smaller for it
 		constexpr double kFar = 30.0;
 		Damage::Mesh     near_;
@@ -431,7 +436,7 @@ namespace PAD::Local
 
 	inline std::vector<Rule::Vec3> Inside(const std::vector<Part>& a_parts, const Rule::Mesh& a_body, std::vector<float>* o_limit = nullptr, std::vector<std::uint8_t>* o_out = nullptr, std::vector<Rule::Vec3>* o_way = nullptr)
 	{
-		constexpr float kMost = 6.0f, kUnder = 0.25f, kDeep = 3.0f;
+		constexpr float kMost = 6.0f, kUnder = 0.25f, kDeep = 4.5f;  // 0.30.10: 3 deep before (his captures: full hips, by RaceMenu, came out through the armour)
 		using HairFit::V;
 		const std::size_t       n = a_body.pos.size();
 		std::vector<Rule::Vec3> out(n, Rule::Vec3{});
@@ -590,12 +595,275 @@ namespace PAD::Local
 		return out;
 	}
 
+	// 0.30.9 (study of his 1 901 body armours: on UBE, whose groin is modelled fold by fold, the skin was drawn out there, each side of a fold going its
+	// own way): an edge of the skin shown that is drawn out gives: its two ends go nearer to what both do. The other edges are not touched
+	inline void Slacken(const Rule::Mesh& a_body, const std::vector<std::uint8_t>& a_show, std::vector<Rule::Vec3>& o_sunk)
+	{
+		if (o_sunk.size() != a_body.pos.size())
+			return;
+		std::unordered_map<std::uint64_t, std::uint32_t> first;  // the places: a seam of the texture has its vertices twice
+		std::vector<std::uint32_t>                       place(a_body.pos.size());
+		std::vector<D3>                                  at, move;
+		for (std::size_t v = 0; v < place.size(); ++v) {
+			auto [it, fresh] = first.try_emplace(Print(D3(a_body.pos[v])), static_cast<std::uint32_t>(at.size()));
+			if (fresh)
+				at.push_back(D3(a_body.pos[v])), move.push_back(D3(o_sunk[v]));
+			place[v] = it->second;
+		}
+		std::vector<std::uint8_t> moved(at.size(), 0);
+		for (int pass = 0; pass < 60; ++pass) {
+			bool any = false;
+			for (std::size_t t = 0; t < a_show.size() && t < a_body.tris.size(); ++t)
+				if (a_show[t])
+					for (int k = 0; k < 3; ++k) {
+						const auto x = place[a_body.tris[t][k]], y = place[a_body.tris[t][(k + 1) % 3]];
+						const D3   d = move[x] - move[y];
+						if (d.Dot(d) < 0.04)
+							continue;
+						const double was = (at[x] - at[y]).Len(), is = (at[x] + move[x] - at[y] - move[y]).Len();
+						if (is <= 1.5 * was + 0.25)
+							continue;
+						move[x] = move[x] - d * 0.25, move[y] = move[y] + d * 0.25;
+						moved[x] = moved[y] = 1, any = true;
+					}
+			if (!any)
+				break;
+		}
+		for (std::size_t v = 0; v < place.size(); ++v)
+			if (moved[place[v]])
+				o_sunk[v] = { static_cast<float>(move[place[v]].x), static_cast<float>(move[place[v]].y), static_cast<float>(move[place[v]].z) };
+	}
+
+	// 0.30.2: the lent body is taken off where the armour's own skin is (within kOwnSkin units in or out, facing the same way): a triangle goes when its
+	// three corners are all over it, so that the two overlap where the own skin ends. Nothing left: an empty list
+	constexpr float kOwnSkin = 4.0f;
+	inline std::vector<std::uint8_t> OverOwnSkin(const HairFit::Surface& own, const Rule::Mesh& body)
+	{
+		std::vector<std::uint8_t> out;
+		if (own.Empty())
+			return out;
+		std::vector<D3> way(body.pos.size());
+		for (auto& t : body.tris) {
+			const D3 p(body.pos[t[0]]), n = (D3(body.pos[t[1]]) - p).Cross(D3(body.pos[t[2]]) - p);
+			for (auto v : t)
+				way[v] = way[v] + n;
+		}
+		// smoothed: in a fold of the flesh one place's own way out may look anywhere
+		for (int pass = 0; pass < 4; ++pass) {
+			std::vector<D3> next(way.size());
+			for (std::size_t v = 0; v < way.size(); ++v)
+				next[v] = way[v] = Damage::Detail::Unit(way[v]);
+			for (auto& t : body.tris)
+				for (int k = 0; k < 3; ++k)
+					next[t[k]] = next[t[k]] + way[t[(k + 1) % 3]] + way[t[(k + 2) % 3]];
+			way.swap(next);
+		}
+		const auto Over = [&](const D3& p, const D3& n) {
+			const D3 o = p + n * kOwnSkin;
+			return own.Outward({ static_cast<float>(o.x), static_cast<float>(o.y), static_cast<float>(o.z) },
+					   { static_cast<float>(-n.x), static_cast<float>(-n.y), static_cast<float>(-n.z) }, 2.0f * kOwnSkin) > 0.0f;
+		};
+		std::vector<std::uint8_t> over(body.pos.size());
+		for (std::size_t v = 0; v < over.size(); ++v)
+			over[v] = Over(D3(body.pos[v]), Damage::Detail::Unit(way[v]));
+		// a place left alone among others that are over it (a fold) is over it too. 0.30.3: once, and only when nearly all are: a real gap of the own skin stays one
+		for (int pass = 0; pass < 1; ++pass) {
+			std::vector<std::uint32_t> with(over.size()), all(over.size());
+			for (auto& t : body.tris)
+				for (int k = 0; k < 3; ++k)
+					all[t[k]] += 2, with[t[k]] += over[t[(k + 1) % 3]] + over[t[(k + 2) % 3]];
+			for (std::size_t v = 0; v < over.size(); ++v)
+				if (!over[v] && all[v] && with[v] * 10 >= all[v] * 9)
+					over[v] = 1;
+		}
+		out.resize(body.tris.size());
+		for (std::size_t t = 0; t < body.tris.size(); ++t) {
+			const auto& T = body.tris[t];
+			out[t] = over[T[0]] && over[T[1]] && over[T[2]];
+		}
+		return out;
+	}
+	// 0.30.3: ... a little less of it: the two skins overlap by a_rings triangles where the own one ends (a slit was seen between them under the arm)
+	inline void Overlap(std::vector<std::uint8_t>& o_over, const Rule::Mesh& a_body, int a_rings)
+	{
+		for (int ring = 0; ring < a_rings; ++ring) {
+			std::vector<std::uint8_t> edge(a_body.pos.size(), 0);
+			for (std::size_t t = 0; t < o_over.size() && t < a_body.tris.size(); ++t)
+				if (!o_over[t])
+					for (auto v : a_body.tris[t])
+						edge[v] = 1;
+			for (std::size_t t = 0; t < o_over.size() && t < a_body.tris.size(); ++t)
+				if (o_over[t] && std::ranges::any_of(a_body.tris[t], [&](auto v) { return edge[v] != 0; }))
+					o_over[t] = 0;
+		}
+	}
+	// 0.30.8 (his captures: the sky seen between the chest and the strap of a ruined iron armour): the body shown was what lies right behind a hole and
+	// a little around it. From the side or from below one sees farther in, where the armour has no skin of its own. A place of the body is shown when it
+	// is seen through what is gone (a_gone) and nothing that stays (a_stay) is in the way; one seen as much beside the whole armour is not ours to show.
+	// a_not: triangles never shown (over the armour's own skin: they are not looked at, which saves most of the time)
+	inline void ShowSeen(const HairFit::Surface& a_gone, const HairFit::Surface& a_stay, const Rule::Mesh& a_body, const std::vector<Rule::Vec3>& a_sunk,
+		const std::vector<std::uint8_t>& a_not, int a_rays, int a_helpers, void (*a_quiet)(), std::vector<std::uint8_t>& o_show)
+	{
+		if (a_gone.Empty())
+			return;
+		const std::size_t         n = a_body.pos.size();
+		std::vector<D3>           way(n);
+		std::vector<std::uint8_t> ask(n, 0);
+		for (std::size_t t = 0; t < a_body.tris.size(); ++t) {
+			const auto& T = a_body.tris[t];
+			const D3    p(a_body.pos[T[0]]), c = (D3(a_body.pos[T[1]]) - p).Cross(D3(a_body.pos[T[2]]) - p);
+			for (auto v : T) {
+				way[v] = way[v] + c;
+				if (t >= a_not.size() || !a_not[t])
+					ask[v] = 1;
+			}
+		}
+		const int                 kRays = a_rays;
+		constexpr float           kFar = 60.0f;
+		std::vector<std::uint8_t> through(n, 0), free(n, 0);
+		// 0.30.9: one look for each small patch of skin (1.5 units, facing the same way): a fine body (UBE: 29 000 places) took twice as long
+		std::vector<std::uint32_t> head(n);
+		{
+			std::unordered_map<std::uint64_t, std::uint32_t> first;
+			const auto                                       c = [](double x) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(std::floor(x / 1.5)) + 4096) & 0x1FFF; };
+			for (std::uint32_t v = 0; v < n; ++v) {
+				head[v] = v;
+				if (!ask[v] || way[v].Len() < 1e-9)
+					continue;
+				const D3   w = Damage::Detail::Unit(way[v]);
+				const auto side = static_cast<std::uint64_t>(std::lround((w.x + 1.0) * 1.5) * 16 + std::lround((w.y + 1.0) * 1.5) * 4 + std::lround((w.z + 1.0) * 1.5));
+				head[v] = first.try_emplace(c(a_body.pos[v].x) | c(a_body.pos[v].y) << 13 | c(a_body.pos[v].z) << 26 | side << 39, v).first->second;
+			}
+		}
+		// how many rays from each place in a_want go out: through what is gone (a_beside: neither through it nor stopped)
+		const auto Count = [&](const std::vector<std::uint8_t>& a_want, bool a_beside, std::vector<std::uint8_t>& o_n) {
+			std::atomic<std::size_t> next{ 0 };
+			const auto               Some = [&]() {
+            for (std::size_t from_; (from_ = next.fetch_add(256)) < n;)
+                for (std::size_t v = from_; v < (std::min)(n, from_ + 256); ++v) {
+                    if (!a_want[v] || head[v] != v || way[v].Len() < 1e-9)
+                        continue;
+                    const D3         w = Damage::Detail::Unit(way[v]);
+                    const D3         x = Damage::Detail::Unit(std::fabs(w.z) < 0.9 ? w.Cross(D3(0, 0, 1)) : w.Cross(D3(1, 0, 0))), y = w.Cross(x);
+                    const D3         o = D3(a_body.pos[v]) + (v < a_sunk.size() ? D3(a_sunk[v]) : D3()) + w * 0.05;
+                    const HairFit::V from{ static_cast<float>(o.x), static_cast<float>(o.y), static_cast<float>(o.z) };
+                    for (int r = 0; r < kRays; ++r) {  // over the half sphere it looks at, evenly (a spiral)
+                        const double     up = 1.0 - 0.92 * (r + 0.5) / kRays, out = std::sqrt(1.0 - up * up), turn = r * 2.399963;
+                        const D3         q = w * up + x * (out * std::cos(turn)) + y * (out * std::sin(turn));
+                        const HairFit::V d{ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) };
+                        if (a_gone.Hides(from, d, kFar) != a_beside && !a_stay.Hides(from, d, kFar))
+                            ++o_n[v];
+                    }
+                }
+			};
+			std::vector<std::thread> more;
+			for (int k = 0; k < a_helpers; ++k)
+				more.emplace_back([&]() {
+					if (a_quiet)
+						a_quiet();
+					Some();
+				});
+			Some();
+			for (auto& x : more)
+				x.join();
+			for (std::size_t v = 0; v < n; ++v)
+				o_n[v] = o_n[head[v]];
+		};
+		// a little farther along the skin, where nothing can be seen but through what is gone: the rays are few
+		constexpr float    kMore = 8.0f;
+		std::vector<float> dist;
+		const auto         Spread = [&](auto&& a_from, auto&& a_may) {
+			dist.assign(n, 1e9f);
+			for (std::size_t v = 0; v < n; ++v)
+				if (a_from(v))
+					dist[v] = 0.0f;
+			for (bool moved = true; moved;) {
+				moved = false;
+				for (const auto& T : a_body.tris)
+					for (int k = 0; k < 3; ++k)
+						for (int e = 1; e < 3; ++e) {
+							const auto x = T[k], y = T[(k + e) % 3];
+							if (dist[x] < kMore && dist[y] > 0.0f && a_may(y))
+								if (const float d = dist[x] + static_cast<float>((D3(a_body.pos[x]) - D3(a_body.pos[y])).Len()); d < dist[y] && d <= kMore)
+									dist[y] = d, moved = true;
+						}
+			}
+		};
+		Count(ask, false, through);
+		Spread([&](std::size_t v) { return through[v] != 0; }, [](auto) { return true; });
+		std::vector<std::uint8_t> near_(n, 0);
+		for (std::size_t v = 0; v < n; ++v)
+			if (dist[v] <= kMore)
+				near_[head[v]] = 1;
+		ask.swap(near_);
+		Count(ask, true, free);
+		// 0.30.9: the chest was seen a little by the collar or a sleeve before anything was gone: shown all the same. Not the groin, seen under a skirt, nor the arms, that may be under gloves
+		float low = 1e9f, high = -1e9f;
+		for (auto& q : a_body.pos)
+			low = (std::min)(low, q.z), high = (std::max)(high, q.z);
+		const float               hips = low + 0.62f * (high - low);
+		std::vector<std::uint8_t> seen(n, 0);
+		for (std::size_t v = 0; v < n; ++v)
+			seen[v] = through[v] > 0 && through[v] * (a_body.pos[v].z > hips && std::fabs(a_body.pos[v].x) < 16.0f ? 3 : 1) > free[v];
+		Spread([&](std::size_t v) { return seen[v] != 0; }, [&](auto v) { return free[v] == 0; });
+		o_show.resize(a_body.tris.size(), 0);
+		for (std::size_t t = 0; t < a_body.tris.size(); ++t) {
+			const auto& T = a_body.tris[t];
+			if ((seen[T[0]] || seen[T[1]] || seen[T[2]]) || (dist[T[0]] <= kMore && dist[T[1]] <= kMore && dist[T[2]] <= kMore))
+				o_show[t] = 1;
+		}
+	}
+	inline void TakeOff(const std::vector<std::uint8_t>& a_over, std::vector<std::uint8_t>& o_show)
+	{
+		for (std::size_t t = 0; t < o_show.size() && t < a_over.size(); ++t)
+			if (a_over[t])
+				o_show[t] = 0;
+		if (std::ranges::none_of(o_show, [](auto v) { return v != 0; }))
+			o_show.clear();
+	}
+	inline std::shared_ptr<std::vector<std::uint8_t>> OwnSkin(const Ask& a, Memory& mem)
+	{
+		if (!mem.ownSkin) {
+			HairFit::Surface own;
+			for (auto& p : a.parts)
+				if (p.src->skin && p.src->pos.size() <= 65535) {
+					std::vector<HairFit::V>   at;
+					std::vector<HairFit::Tri> tris;
+					for (auto& q : p.src->pos)
+						at.push_back({ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) });
+					for (auto& t : p.src->mesh.tris)
+						tris.push_back({ static_cast<std::uint16_t>(t[0]), static_cast<std::uint16_t>(t[1]), static_cast<std::uint16_t>(t[2]) });
+					own.Add(at, tris);
+				}
+			own.Build();
+			mem.ownSkin = std::make_shared<std::vector<std::uint8_t>>(OverOwnSkin(own, *a.body));
+		}
+		return mem.ownSkin;
+	}
+	inline void HideOverOwnSkin(const Ask& a, Memory& mem, std::vector<std::uint8_t>& o_show) { TakeOff(*OwnSkin(a, mem), o_show); }
+
 	template <class Load>
 	Answer WorkIn(Ask& a, Load&& a_load, const std::vector<Material::Fix>& a_fixes)
 	{
 		Stage("0 start");
 		Answer out;
 		out.parts.resize(a.parts.size());
+		if (a.weapon && a.boned) {
+			std::vector<const Damage::Mesh*> m;
+			std::vector<std::uint8_t>        nickable;
+			for (auto& p : a.parts)
+				m.push_back(&p.src->mesh), nickable.push_back(p.src->skin ? 0 : 1);
+			auto r = Boned::Make(m, nickable, *a.weapon, *a.boned);
+			for (std::size_t i = 0; i < r.parts.size(); ++i) {
+				out.parts[i].touched = r.parts[i].touched;
+				out.parts[i].r.mesh = std::move(r.parts[i].mesh);
+				if (a.fresh)
+					out.parts[i].falls = std::move(r.parts[i].falls), out.parts[i].fallsPart = std::move(r.parts[i].fallsPart);
+			}
+			out.fell = a.fresh && r.snapped;
+			out.fallAt = r.at;
+			return out;
+		}
 		if (a.weapon) {
 			std::vector<const Damage::Mesh*> m;
 			std::vector<std::uint8_t>        nickable;
@@ -722,6 +990,16 @@ namespace PAD::Local
 					mem.flesh->Add(at, tris);
 					mem.flesh->Build();
 				}
+				if (mem.bodyPos.size() != a.body->pos.size()) {
+					mem.bodyPos.clear(), mem.bodyTris.clear();
+					for (auto& q : a.body->pos)
+						mem.bodyPos.emplace_back(q);
+					for (auto& t : a.body->tris)
+						mem.bodyTris.push_back({ t[0], t[1], t[2] });
+				}
+			}
+			// 0.30.9 (study of his 9 634 gauntlets, boots, helmets and small pieces: boots of 25 000 triangles took 38 s for twelve blows): without a body too
+			if (!a.openAll) {
 				if (!mem.layers) {
 					mem.layers = std::make_shared<HairFit::Surface>();
 					std::vector<HairFit::V>   at;
@@ -737,13 +1015,6 @@ namespace PAD::Local
 						mem.layers->Add(at, tris);
 					}
 					mem.layers->Build();
-				}
-				if (mem.bodyPos.size() != a.body->pos.size()) {
-					mem.bodyPos.clear(), mem.bodyTris.clear();
-					for (auto& q : a.body->pos)
-						mem.bodyPos.emplace_back(q);
-					for (auto& t : a.body->tris)
-						mem.bodyTris.push_back({ t[0], t[1], t[2] });
 				}
 			}
 			if (mem.behind.size() > 6000)  // 400 before: a badly beaten piece asks more than a thousand: they were all worked out again at each blow
@@ -772,14 +1043,14 @@ namespace PAD::Local
 				may[k] = 0;
 				// by steps that do not depend on the last blow: a step that was open is asked again, and is open again
 				// 0.25.0: a place with nothing behind it at all, neither another layer nor the body, opens at no step: asked once, by a few rays
-				if (a.body && mem.flesh) {
+				if (mem.layers && (!a.body || mem.flesh)) {
 					const auto V_ = [](const D3& q) { return HairFit::V{ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) }; };
 					bool       any = false;
 					for (int r = 0; r < 13 && !any; ++r) {
 						const double at = r < 7 ? 1.2 : 2.8;
 						const D3     side = r ? site.along * (at * std::cos(r * 1.0471976)) + site.normal.Cross(site.along) * (at * std::sin(r * 1.0471976)) : D3();
 						const auto   o = V_(site.pos + side + site.normal * 1.0), d = V_(site.normal * -1.0);
-						any = mem.layers->Nearest(o, d, 1.15f, 10.5f) < 10.5f || mem.flesh->Nearest(o, d, 0.0f, 12.5f) < 12.5f;
+						any = mem.layers->Nearest(o, d, 1.15f, 10.5f) < 10.5f || (a.body && mem.flesh->Nearest(o, d, 0.0f, 12.5f) < 12.5f);
 					}
 					if (!any)
 						return;
@@ -827,7 +1098,17 @@ namespace PAD::Local
 			Stage("2 may open");
 			// 3. the mesh as it is now
 			auto& o = out.parts[i];
-			o.r = Damage::Build(base[i], sites[i], a.params, may);
+			// 0.30.10 (his log: the Shinobi suit of UBE, 49 888 triangles made 67 000: more than one list of the game holds; it was never cut again): a
+			// heavy part is refined less
+			auto part = a.params;
+			if (const auto n = static_cast<int>(base[i].tris.size()); n > 30000)
+				part.maxNew = (std::min)(part.maxNew, (std::max)(600, (62000 - n) * 10 / 18));
+			o.r = Damage::Build(base[i], sites[i], part, may);
+			// ... and less again for as long as it is too much
+			while (o.r.mesh.tris.size() > 62000 && part.maxNew > 300) {
+				part.maxNew /= 2;
+				o.r = Damage::Build(base[i], sites[i], part, may);
+			}
 			Stage("3 build");
 			o.touched = true;
 			const auto p = Damage::Positions(o.r.mesh);
@@ -1203,6 +1484,55 @@ namespace PAD::Local
 					out.show[t] = 1;  // under the armour all round: it never comes out beside it
 		}
 #endif
+		if (a.body && a.fillSeen && !a.openAll) {
+			HairFit::Surface lost, stay;
+			bool             any = false;
+			for (std::size_t j = 0; j < a.parts.size(); ++j) {
+				const auto&               s = *a.parts[j].src;
+				const auto&               o = out.parts[j];
+				std::vector<HairFit::V>   at, atSource;
+				std::vector<HairFit::Tri> went, left;
+				const auto                Put = [](const std::vector<D3>& p, std::vector<HairFit::V>& x) {
+                    for (auto& q : p)
+                        x.push_back({ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) });
+				};
+				const auto T = [](auto& t) { return HairFit::Tri{ static_cast<std::uint16_t>(t[0]), static_cast<std::uint16_t>(t[1]), static_cast<std::uint16_t>(t[2]) }; };
+				if (s.pos.size() <= 65535) {
+					Put(s.pos, atSource);
+					if (!s.skin)
+						for (std::size_t t = 0; t < s.mesh.tris.size() && t < a.parts[j].removed.size(); ++t)
+							if (a.parts[j].removed[t])
+								went.push_back(T(s.mesh.tris[t]));
+					if (!went.empty())
+						lost.Add(atSource, went), any = true;
+				}
+				if (o.touched) {
+					const auto p = Damage::Positions(o.r.mesh);
+					if (p.size() > 65535)
+						continue;
+					Put(p, at);
+					for (std::size_t t = 0; t < o.r.mesh.tris.size() && t < o.r.rim; ++t)
+						left.push_back(T(o.r.mesh.tris[t]));
+					went.clear();
+					if (!s.skin)
+						for (auto& t : o.r.gone)
+							went.push_back(T(t));
+					if (!went.empty())
+						lost.Add(at, went), any = true;
+					stay.Add(at, left);
+				} else if (s.pos.size() <= 65535) {
+					for (std::size_t t = 0; t < s.mesh.tris.size(); ++t)
+						if (t >= a.parts[j].removed.size() || !a.parts[j].removed[t])
+							left.push_back(T(s.mesh.tris[t]));
+					stay.Add(atSource, left);
+				}
+			}
+			if (any) {
+				lost.Build(), stay.Build();
+				ShowSeen(lost, stay, *a.body, out.sunk, *OwnSkin(a, mem), a.rank == 2 ? 12 : 24, a.params.helpers, a.quiet, out.show);
+			}
+			Stage("body: seen");
+		}
 		if (a.body && std::ranges::any_of(out.show, [](auto v) { return v != 0; })) {
 			std::vector<std::uint8_t> used(a.body->pos.size(), 0);
 			std::vector<std::pair<const Damage::Site*, Damage::Detail::Shape>> pushes;
@@ -1259,6 +1589,7 @@ namespace PAD::Local
 						if (const float l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z), may = 1.3f * mem.limit[v]; l > may)
 							q.x *= may / l, q.y *= may / l, q.z *= may / l;
 				}
+			Slacken(*a.body, out.show, out.sunk);
 		}
 		Stage("body under, 0.27.5");  // 0.27.9: local_bench only
 		// 0.27.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: nearly all the dark seen through the holes was these insides,
@@ -1300,6 +1631,12 @@ namespace PAD::Local
 				m.tris.resize(k), m.material.resize(k), m.part.resize(k);
 			}
 		}
+		// 0.30.2 (a player's captures: skin with black scraps of cloth on it, on an armour of the 3BA kind; reproduced by armour_view with PAD_FAT=1.2): such
+		// an armour has a whole body of its own under the cloth, made with it, and nearly the whole lent body was drawn over that one. Made with another
+		// shape, or moved by other bones, it came out through the cloth. Where the armour's own skin is, the lent one is not shown: last, for what is
+		// above goes by it
+		if (a.body && !out.show.empty())
+			HideOverOwnSkin(a, mem, out.show);
 		for (auto& o : out.parts)
 			if (o.touched) {
 				std::uint64_t h = 1469598103934665603ull ^ o.r.mesh.tris.size();
@@ -1344,6 +1681,13 @@ namespace PAD::Local
 	template <class Load>
 	Answer Work(Ask& a, Load&& a_load, const std::vector<Material::Fix>& a_fixes)
 	{
+		// 0.30.1: the caller's own settings are given back at the end: asked again with the same Ask, the matter counted twice, three times...
+		struct GiveBack
+		{
+			Ask&           ask;
+			decltype(Ask::params) was;
+			~GiveBack() { ask.params = was; }
+		} giveBack{ a, a.params };
 		// 0.29.1: how the metal of this piece stands fire and blows (once here: WorkIn calls itself)
 		if (!a.weapon && !a.parts.empty() && a.parts[0].src) {
 			const auto t = Material::TemperOf(a.parts[0].src->words + " " + a.parts[0].src->name);

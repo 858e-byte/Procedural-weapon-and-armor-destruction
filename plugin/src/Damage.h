@@ -38,6 +38,7 @@ namespace PAD::Damage
 		D3           pos, dir;        // rest pose; dir: the way the blow goes
 		float        energy = 1.0f;   // a plain blow 1, a power attack about 1.7, a blocked one less
 		std::uint8_t weapon = kUnknown;
+		std::uint8_t edge = 0;        // 0.32.0 (idea 1): a blade's: 0 a sword's, 1 an axe's (short, deep), 2 a dagger's (small, narrow)
 	};
 
 	struct Params
@@ -49,6 +50,7 @@ namespace PAD::Damage
 		float melt = 1.0f;         // 0.29.1: x the heat before metal runs and melts through (Material::TemperOf)
 		int   maxVertices = 60000; // of the result
 		int   maxNew = 16000;      // vertices added to one mesh
+		float islands = 45.0f;     // 0.33.0: a piece cut off all round falls when smaller than this (square units); 0: it stays
 		bool  flaps = true;        // 0.17.4: on cloth, leather and fur, the top of a big hole hangs down as a flap instead of falling
 		// 0.26.0 (idea 18; his helmet: 193 ms at 55 blows, 580 at 76): threads that help with the splitting and the pushing in (the
 		// result is the same with any number), and what each of them calls first (a low priority, in the game)
@@ -79,6 +81,7 @@ namespace PAD::Damage
 		float        energy = 1.0f;
 		std::uint8_t weapon = kUnknown;
 		double       slide = 1.0;  // x its length: a slanting blow
+		std::uint8_t edge = 0;     // 0.32.0: as Hit::edge
 	};
 
 	struct Site
@@ -708,11 +711,14 @@ namespace PAD::Damage
 					for (auto& m : s->marks) {
 						const bool   blade = m.weapon == kBlade, point = m.weapon == kPierce;
 						const double big = 0.85 + 0.15 * m.energy;
-						const double lx = (blade ? 3.4 : (point ? 0.75 : 2.0) * m.slide) * big, ly = (blade ? 0.42 : point ? 0.75 : 2.0) * big;
+						// 0.32.0 (idea 1): an axe bites short, wide and deep, a dagger leaves a small narrow nick; a sword the long thin cut as before
+						const bool   axe = blade && m.edge == 1, dagger = blade && m.edge == 2;
+						const double lx = (axe ? 1.7 : dagger ? 1.5 : blade ? 3.4 : (point ? 0.75 : 2.0) * m.slide) * big,
+									 ly = (axe ? 0.62 : dagger ? 0.28 : blade ? 0.42 : point ? 0.75 : 2.0) * big;
 						const D3     o = p - m.pos;
 						const double x = o.Dot(m.along), y = o.Dot(s->normal.Cross(m.along));
 						const double q = std::sqrt(x * x / (lx * lx) + y * y / (ly * ly)) * (1.0 + 0.12 * Noise(p, 0.9, s->seed ^ 77u));
-						const double h = f.depth * (blade ? 0.75 : 1.0) * (std::min)(1.0, 0.55 + 0.25 * m.energy);
+						const double h = f.depth * (axe ? 1.05 : dagger ? 0.5 : blade ? 0.75 : 1.0) * (std::min)(1.0, 0.55 + 0.25 * m.energy);
 						if (q < 1.0) {
 							const double w = std::clamp((q - 0.30) / 0.70, 0.0, 1.0);
 							deep = (std::max)(deep, h * (1.0 - w * w * (3 - 2 * w)) + 0.30 * (std::min)(deep, h));
@@ -831,7 +837,7 @@ namespace PAD::Damage
 			++best->hits;
 			{
 				D3 a = h.dir - best->normal * h.dir.Dot(best->normal);
-				best->marks.push_back({ p, a.Len() < 0.25 ? best->along : Detail::Unit(a, best->along), energy, h.weapon, 1.0 + 1.1 * (1.0 - straight) });
+				best->marks.push_back({ p, a.Len() < 0.25 ? best->along : Detail::Unit(a, best->along), energy, h.weapon, 1.0 + 1.1 * (1.0 - straight), h.edge });
 				if (best->marks.size() > 12)
 					best->marks.erase(best->marks.begin());
 			}
@@ -1421,6 +1427,7 @@ namespace PAD::Damage
 			w.m.part.swap(part);
 		}
 		// what is left hanging in the air inside a hole (crumbs, the rivets of a piece that went) goes with it
+		std::size_t islandsFrom = r.gone.size();  // 0.33.0: r.gone from here on: islands (below)
 		if (!r.gone.empty()) {
 			std::vector<Rule::Vec3> places(w.pos.size());
 			for (std::size_t v = 0; v < places.size(); ++v)
@@ -1455,7 +1462,9 @@ namespace PAD::Damage
 							falls.emplace(c, static_cast<std::uint16_t>(i));
 							break;
 						}
-			if (!falls.empty()) {
+			auto takeOff = [&]() {
+				if (falls.empty())
+					return;
 				std::size_t n = 0;
 				for (std::size_t t = 0; t < w.m.tris.size(); ++t) {
 					if (auto it = falls.find(of[t]); it != falls.end()) {
@@ -1466,9 +1475,11 @@ namespace PAD::Damage
 					}
 					w.m.tris[n] = w.m.tris[t];
 					w.m.material[n] = w.m.material[t];
+					of[n] = of[t];
 					w.m.part[n++] = w.m.part[t];
 				}
 				w.m.tris.resize(n);
+				of.resize(n);
 				w.m.material.resize(n);
 				w.m.part.resize(n);
 				// no rim along a crumb that went
@@ -1481,6 +1492,61 @@ namespace PAD::Damage
 						rimPart[k++] = rimPart[i];
 					}
 				rim.resize(k), rimSite.resize(k), rimMat.resize(k), rimPart.resize(k);
+			};
+			takeOff();
+			islandsFrom = r.gone.size();
+			// 0.33.0 (his captures of the 0.32.7: scraps left alone on the skin, held by nothing): a small piece that the holes cut off all round from the
+			// shell it was part of falls too. What was always apart (a buckle, a strap, a plate of its own) was not cut: it stays
+			if (a_p.islands > 0.0f) {
+				std::vector<std::uint32_t> whole(up);  // the shells as they were before the holes
+				auto                       shell = [&](std::uint32_t v) {
+                    while (whole[v] != v)
+                        v = whole[v] = whole[whole[v]];
+                    return v;
+				};
+				for (auto& t : r.gone) {
+					whole[shell(place[t[1]])] = shell(place[t[0]]);
+					whole[shell(place[t[2]])] = shell(place[t[0]]);
+				}
+				std::unordered_map<std::uint32_t, double> all;  // the area of each shell, holes included
+				for (auto& t : r.gone)
+					all[shell(place[t[0]])] += (w.pos[t[1]] - w.pos[t[0]]).Cross(w.pos[t[2]] - w.pos[t[0]]).Len() / 2;
+				std::unordered_set<std::uint32_t> cut;
+				for (auto& [c, a] : all)
+					cut.insert(c);
+				for (auto& [c, s] : size)
+					if (!falls.contains(c))
+						all[shell(c)] += s.first;
+				std::vector<std::uint8_t> open(frames.size(), 0);
+				for (auto s : r.goneSite)
+					open[s] = 1;
+				const auto crumbs = std::move(falls);
+				falls.clear();
+				for (auto& [c, s] : size) {
+					const auto whose = shell(c);
+					if (crumbs.contains(c) || s.first <= 1e-9 || s.first >= a_p.islands)
+						continue;
+					const D3 at = s.second * (1.0 / s.first);
+					if (!cut.contains(whose)) {  // a small trimming of its own, uncut: only where a hole has opened all under it
+						for (std::size_t i = 0; i < frames.size(); ++i)
+							if (open[i] && frames[i].Outline(at) < 0.65) {
+								falls.emplace(c, static_cast<std::uint16_t>(i));
+								break;
+							}
+						continue;
+					}
+					if (s.first > 0.25 * all[whose])
+						continue;
+					double      best = 1e30;
+					std::size_t by = frames.size();
+					for (std::size_t i = 0; i < frames.size(); ++i)
+						if (open[i])
+							if (const double d = (frames[i].s->pos - at).Len(); d < best)
+								best = d, by = i;
+					if (by < frames.size())
+						falls.emplace(c, static_cast<std::uint16_t>(by));
+				}
+				takeOff();
 			}
 		}
 		for (auto s : r.goneSite)
@@ -1609,6 +1675,20 @@ namespace PAD::Damage
 		// on vertices of their own (nothing of the piece moves), drawn from both sides; the rest falls as before.
 		if (a_p.flaps && !r.gone.empty()) {
 			const D3 up{ 0, 0, 1 };
+			// 0.33.0 (his captures: scraps in the middle of the skin, on fur and leather above all): a flap whose edge went with another hole hung on nothing.
+			// The places what is left still holds:
+			std::vector<std::uint32_t> placeOf;
+			std::vector<std::uint8_t>  held;
+			if (a_p.islands > 0.0f) {
+				std::vector<Rule::Vec3> places(w.pos.size());
+				for (std::size_t v = 0; v < places.size(); ++v)
+					places[v] = { static_cast<float>(w.pos[v].x), static_cast<float>(w.pos[v].y), static_cast<float>(w.pos[v].z) };
+				placeOf = Rule::Weld(places);
+				held.assign(places.size(), 0);
+				for (std::size_t t = 0; t < w.m.tris.size() && t < r.rim; ++t)
+					for (auto v : w.m.tris[t])
+						held[placeOf[v]] = 1;
+			}
 			for (std::size_t i = 0; i < frames.size(); ++i) {
 				const Frame& f = frames[i];
 				const Site&  s = *f.s;
@@ -1616,7 +1696,7 @@ namespace PAD::Damage
 					continue;
 				std::vector<std::size_t> mine;
 				double                   top = -1e30, low = 1e30;
-				for (std::size_t g = 0; g < r.gone.size(); ++g)
+				for (std::size_t g = 0; g < islandsFrom; ++g)  // 0.33.0: an island falls, it holds to nothing
 					if (r.goneSite[g] == i)
 						for (auto v : r.gone[g]) {
 							mine.push_back(g);
@@ -1635,13 +1715,14 @@ namespace PAD::Damage
 				auto across = [&](const D3& a_c) { return (a_c - s.pos).Dot(axis) / f.f.cutLong; };
 				auto tongue = [&](const D3& a_c) { return std::fabs(across(a_c) - at1) <= std::fabs(across(a_c) - at2) ? 0 : 1; };
 				// each tongue turns around its own lowest corner: on a round or slanting edge it stays against the hole
-				D3 hinge[2]{ s.pos + up * (low - s.pos.z), s.pos + up * (low - s.pos.z) };
+				D3   hinge[2]{ s.pos + up * (low - s.pos.z), s.pos + up * (low - s.pos.z) };
+				bool holds[2]{ held.empty(), held.empty() };
 				for (int k = 0; k < 2; ++k) {
 					double least = 1e30;
 					for (auto g : mine)
 						for (auto v : r.gone[g])
 							if (const D3& q = w.pos[v]; std::fabs(across(q) - (k ? at2 : at1)) < 0.24 && q.z < least)
-								least = q.z, hinge[k] = q;
+								least = q.z, hinge[k] = q, holds[k] = held.empty() || (v < held.size() && held[placeOf[v]]);
 				}
 				// the turn that first takes the flap outward, then down
 				auto turnBy = [&](const D3& a_v, double a) { return a_v * std::cos(a) + axis.Cross(a_v) * std::sin(a) + axis * (axis.Dot(a_v) * (1.0 - std::cos(a))); };
@@ -1654,6 +1735,8 @@ namespace PAD::Damage
 					// 0.18.0: one or two narrow tongues, not the whole strip along the top edge (it closed the hole again)
 					const double side = across(c), deep = (c.z - hinge[tongue(c)].z) / (std::max)(0.5, top - low);
 					const double wide = 0.26 * (1.0 - 0.75 * (std::min)(1.0, deep)) + 0.05 * Noise(c, 0.9, s.seed ^ 0x1F1u);
+					if (!holds[tongue(c)])
+						continue;
 					if ((std::fabs(side - at1) < wide && deep < 0.62) || (f.f.cutLong > 3.4 && std::fabs(side - at2) < wide * 0.85 && deep < 0.42))
 						flap.push_back(g);
 				}
@@ -1700,6 +1783,7 @@ namespace PAD::Damage
 					hang[g] = 1;
 					r.hung.push_back(r.gone[g]);
 				}
+				islandsFrom -= flap.size();
 				std::size_t k = 0;
 				for (std::size_t g = 0; g < r.gone.size(); ++g)
 					if (!hang[g]) {

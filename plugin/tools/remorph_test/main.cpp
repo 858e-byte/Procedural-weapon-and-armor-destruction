@@ -64,6 +64,26 @@ int main()
 		std::printf("%-42s mode %d  votes ours %u / clean %u / undecided %u  worst error %.5f  %s\n", name, static_cast<int>(r.mode), r.votesOurs,
 			r.votesClean, r.undecided, worst, ok ? "OK" : "FAIL");
 	}
+	// 0.31.1: what brings nothing new is seen as such (and a real morph, a small one too, is not)
+	{
+		const auto moved = [&](const std::vector<P3>& a_from, float a_by) {
+			auto o = a_from;
+			for (auto& p : o)
+				p.y += a_by;
+			return o;
+		};
+		std::vector<P3> morphed;
+		for (auto& p : orig)
+			morphed.push_back(morph(p));
+		auto one = orig;
+		one[777].z += 0.3f;  // a single vertex
+		auto odd = orig;
+		odd[5].x = std::nanf("");
+		const bool ok = Unchanged(orig, shown, orig) && Unchanged(orig, shown, shown) && Unchanged(orig, shown, moved(orig, 0.005f)) && !Unchanged(orig, shown, moved(orig, 0.05f)) &&
+		                !Unchanged(orig, shown, morphed) && !Unchanged(orig, shown, one) && !Unchanged(orig, shown, odd) && !Unchanged({}, {}, {});
+		fails += ok ? 0 : 1;
+		std::printf("%-42s %s\n", "the same shape given back", ok ? "OK" : "FAIL");
+	}
 	std::printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
 	return fails;
 }

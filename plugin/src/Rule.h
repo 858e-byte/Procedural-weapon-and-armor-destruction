@@ -100,6 +100,93 @@ namespace PAD::Rule
 		return std::fabs(a_p.x) < 2000.0f && std::fabs(a_p.y) < 2000.0f && std::fabs(a_p.z) < 2000.0f;
 	}
 
+	// 0.30.7: the name a bone had before FSMP renamed it: the bones of an armour that the wearer's skeleton has not are added to it as
+	// "hdtSSEPhysics_AutoRename_Armor_0000002F L Breast01". Empty: not renamed
+	constexpr std::string_view NameBeforePhysics(std::string_view a_name)
+	{
+		constexpr std::string_view kMark = "hdtSSEPhysics_AutoRename_Armor_";
+		constexpr std::size_t      kNumber = 8;
+		const auto                 from = kMark.size() + kNumber;
+		return a_name.starts_with(kMark) && a_name.size() > from + 1 && a_name[from] == ' ' ? a_name.substr(from + 1) : std::string_view{};
+	}
+	// 0.31.1 (a player: "the position of the damage is different every time you unequip and re-equip something"): the number FSMP gives
+	// changes each time the piece is put on: a mark kept under the old name never found its bone again and was lost without a word
+	constexpr bool SameBone(std::string_view a_one, std::string_view a_other)
+	{
+		if (a_one == a_other)
+			return true;
+		const auto one = NameBeforePhysics(a_one), other = NameBeforePhysics(a_other);
+		return !(one.empty() && other.empty()) && (one.empty() ? a_one : one) == (other.empty() ? a_other : other);
+	}
+	static_assert(SameBone("hdtSSEPhysics_AutoRename_Armor_00000009 WR 1", "hdtSSEPhysics_AutoRename_Armor_00000020 WR 1"));
+	static_assert(SameBone("L Breast01", "hdtSSEPhysics_AutoRename_Armor_00000020 L Breast01"));
+	static_assert(!SameBone("hdtSSEPhysics_AutoRename_Armor_00000009 WR 1", "hdtSSEPhysics_AutoRename_Armor_00000009 WR 2"));
+	static_assert(!SameBone("NPC Spine", "NPC Spine2") && SameBone("NPC Spine", "NPC Spine"));
+	static_assert(NameBeforePhysics("hdtSSEPhysics_AutoRename_Armor_0000002F L Breast01") == "L Breast01");
+	static_assert(NameBeforePhysics("hdtSSEPhysics_AutoRename_Armor_0000002C NPC L Butt") == "NPC L Butt");
+	static_assert(NameBeforePhysics("L Breast01").empty());
+	static_assert(NameBeforePhysics("hdtSSEPhysics_AutoRename_Armor_0000002F ").empty());
+	static_assert(NameBeforePhysics("hdtSSEPhysics_AutoRename_Head_0000002F Hair 1").empty());
+
+	// 0.31.3: a bone that body physics moves on its own (CBPC, SMP): breasts, butt, belly, the soft parts of 3BA, UBE, CBBE and the
+	// others. Codex's study of his Fur Kilt: the outfit's body is an old CBBE ("NPC L Breast", 2 bones) and his body 3BA ("L Breast01" to 03,
+	// 6 bones): the body lent under it swung on bones the outfit never follows, two bodies. A body is lent only where the armour itself is
+	// bound to every such bone its triangles need (Cut.cpp, ShowBody). The skeleton's own bones (NPC L Thigh [LThg]) are not ones
+	constexpr bool IsSoftBone(std::string_view a_name)
+	{
+		constexpr std::string_view kSoft[] = { "breast", "butt", "belly", "pussy", "vagina", "clit", "anus", "labia", "frontthigh", "rearthigh", "rearcalf" };
+		const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+		for (const auto soft : kSoft)
+			for (std::size_t at = 0; at + soft.size() <= a_name.size(); ++at) {
+				std::size_t k = 0;
+				while (k < soft.size() && lower(a_name[at + k]) == soft[k])
+					++k;
+				if (k == soft.size())
+					return true;
+			}
+		return false;
+	}
+	static_assert(IsSoftBone("L Breast01") && IsSoftBone("NPC L Breast") && IsSoftBone("NPC R Butt") && IsSoftBone("NPC Belly") && IsSoftBone("NPC L Pussy02"));
+	static_assert(IsSoftBone("NPC L FrontThigh") && IsSoftBone("NPC R RearCalf [RrClf]") && IsSoftBone("hdtSSEPhysics_AutoRename_Armor_0000002F L Breast02"));
+	static_assert(!IsSoftBone("NPC L Thigh [LThg]") && !IsSoftBone("NPC Spine2 [Spn2]") && !IsSoftBone("NPC L Forearm [LLar]") && !IsSoftBone("NPC L Calf [LClf]"));
+
+	// 0.32.2: to which bone the lent body binds one of its own (Cut.cpp ShowBody), from what the armour has. Checked here, out of the game, on his
+	// cases: the 0.32.1 bound a UBE body to the wrong breast bones because the armour used the skeleton's very bones (a_armourHasIt and a_sameNode)
+	enum class Bind
+	{
+		kSkeleton,       // the skeleton's own bone (the armour uses it too, or has nothing to do with it)
+		kArmour,         // the armour's bone of that name (a physics copy of the skeleton's)
+		kArmourRenamed,  // the armour's bone renamed by FSMP, resting where the body's does
+		kFollowSame,     // a node of ours on the armour's bone of that name, which rests elsewhere
+		kFollowNearest   // a node of ours on the armour's nearest bone: the armour moves, but not with this one
+	};
+	constexpr Bind BindOf(bool a_soft, bool a_renamedHere, bool a_armourHasIt, bool a_sameNode, bool a_restKnown, bool a_armourMoves)
+	{
+		if (a_renamedHere)
+			return Bind::kArmourRenamed;
+		if (a_armourHasIt)
+			return a_sameNode ? Bind::kSkeleton : Bind::kArmour;
+		if (!a_soft)
+			return Bind::kSkeleton;
+		if (a_restKnown)
+			return Bind::kFollowSame;
+		return a_armourMoves ? Bind::kFollowNearest : Bind::kSkeleton;
+	}
+	// UBE Fur Kilt, robes: the armour bound to the skeleton's L Breast01 itself -> the skeleton's (not another breast bone)
+	static_assert(BindOf(true, false, true, true, true, true) == Bind::kSkeleton);
+	// an armour with its own copy of the bone (CBPC armour bones) -> that copy
+	static_assert(BindOf(true, false, true, false, true, true) == Bind::kArmour);
+	// FSMP renamed it, at the same place -> it
+	static_assert(BindOf(true, true, false, false, true, true) == Bind::kArmourRenamed);
+	// FSMP renamed it, resting elsewhere -> follow it through a node of ours
+	static_assert(BindOf(true, false, false, false, true, true) == Bind::kFollowSame);
+	// his 3BA Fur Kilt: old CBBE "NPC L Breast" only, the body's L Breast01 nowhere in it -> follow the armour's nearest
+	static_assert(BindOf(true, false, false, false, false, true) == Bind::kFollowNearest);
+	// a rigid plate (no physics bone at all) -> the skeleton's: the body keeps its own physics where the plate fell
+	static_assert(BindOf(true, false, false, false, false, false) == Bind::kSkeleton);
+	// an ordinary bone (spine, arm) never changes
+	static_assert(BindOf(false, false, false, false, false, true) == Bind::kSkeleton);
+
 	// a physics shape, never drawn ("Belt Col", "BagCol", "_Fuse00_Kitsune_Col_Jacket", "Proxy", "VirtualGround"); "Collar" or
 	// "Color" is not one. a_lower: the name in lower case. Same rule in tools\pad_rule.py is_collision().
 	inline bool IsCollisionName(std::string_view a_lower)

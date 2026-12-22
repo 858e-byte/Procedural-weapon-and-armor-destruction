@@ -9,7 +9,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $S = Join-Path $root 'work\packs'
 New-Item -ItemType Directory -Force $S | Out-Null
 if (-not (Test-Path "$S\inject_test.exe")) {
-  cmd /c "call `"H:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && cd /d `"$S`" && cl /nologo /std:c++20 /EHsc /O2 `"$root\tools\inject_test.cpp`" /Fe:inject_test.exe >cl.log"
+  cmd /c "call `"C:\BuildTools\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && cd /d `"$S`" && cl /nologo /std:c++20 /EHsc /O2 `"$root\tools\inject_test.cpp`" /Fe:inject_test.exe >cl.log"
 }
 $fxc = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe'
 $dst = Join-Path $S "tree_$Name"

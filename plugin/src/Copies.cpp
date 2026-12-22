@@ -25,6 +25,7 @@ namespace PAD::Copies
 		std::atomic<bool>             g_any{ false }, g_priceWorks{ false };
 		RE::TESGlobal*                g_simple = nullptr;
 		bool                          g_simpleFound = false;
+		bool                          g_durability = false;  // 0.30.1: Equipment Durability System NG
 
 		float LeftOf(const RE::InventoryEntryData* a_entry)
 		{
@@ -174,9 +175,14 @@ namespace PAD::Copies
 		auto dh = RE::TESDataHandler::GetSingleton();
 		g_simpleFound = dh && dh->LookupModByName("Simple Degradation.esp") != nullptr;
 		g_simple = g_simpleFound ? dh->LookupForm<RE::TESGlobal>(0x804, "Simple Degradation.esp") : nullptr;  // eeeEnableDegradation
-		logger::info("compat: Simple Degradation {}", !g_simpleFound ? "not found" : SimpleRules() ? "found and on: the player's armour rating and weapon damage are left to it" : "found");
+		logger::info("compat: Simple Degradation {}", !g_simpleFound ? "not found" : Settings::Get().leaveToSimple && (!g_simple || g_simple->value != 0.0f) ? "found and on: the player's armour rating and weapon damage are left to it" : "found");
+		// 0.30.1 (a player's request): it wears the tempering of the gear down too; its switch is in its own menu and cannot be read from here
+		g_durability = ::GetModuleHandleW(L"EquipmentDurabilitySystem-NG.dll") != nullptr;
+		logger::info("compat: Equipment Durability System NG {}", !g_durability ? "not found" :
+			Settings::Get().leaveToSimple ? "found: the player's armour rating and weapon damage are left to it ([Protection] bLeaveToSimple=0: both)" : "found, both lower them");
 	}
 
-	bool SimpleFound() { return g_simpleFound; }
-	bool SimpleRules() { return g_simpleFound && Settings::Get().leaveToSimple && (!g_simple || g_simple->value != 0.0f); }
+	bool SimpleFound() { return g_simpleFound || g_durability; }
+	bool SimpleRules() { return Settings::Get().leaveToSimple && (g_durability || (g_simpleFound && (!g_simple || g_simple->value != 0.0f))); }
+	const char* RulerName() { return g_durability ? "Equipment Durability System NG" : "Simple Degradation"; }
 }

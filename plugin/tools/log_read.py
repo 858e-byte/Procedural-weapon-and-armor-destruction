@@ -3,7 +3,8 @@ matters: version, length of the session, where the blows came from, what broke, 
 (0.26.0), the suspicious cases, the failures, and what the last lines were
 (a crash leaves the log cut short). Only reads.
 Usage: py log_read.py [<log>]   (default: Documents\My Games\Skyrim Special Edition\SKSE\ProceduralArmorDestruction.log)
-The game clears this log at each start: read it before starting the game again."""
+The game clears this log at each start: read it before starting the game again. Since 0.32.0 the four before it are kept
+(ProceduralArmorDestruction.1.log = the game before, up to .4.log): give one of them as <log>."""
 import collections
 import os
 import re

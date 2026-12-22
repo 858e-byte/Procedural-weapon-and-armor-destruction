@@ -5,6 +5,7 @@
 
 #include "Render.h"
 #include "CopyBook.h"
+#include "KitCore.h"
 
 namespace PAD::Weapons
 {
@@ -45,8 +46,10 @@ namespace PAD::Weapons
 	// the forge mends everything; the grindstone, what has not snapped. a_only (0.27.0): only that weapon of the player's, snapped or not.
 	// Returns how many were mended, -1 when the material was missing
 	// 0.27.4: a_skip, the player's weapons the improve menu shows (Improve mends those); the others, and the followers', are mended at once
-	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only = nullptr, const std::set<RE::FormID>* a_skip = nullptr);
-	std::set<RE::FormID> Mendable();  // 0.27.2: the player's weapons RepairAtBench would mend (main thread)
+	// 0.30.1 (idea 27): a_copy, with a_only: that very copy (its number)
+	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only = nullptr, const std::set<RE::FormID>* a_skip = nullptr, std::uint64_t a_copy = 0);
+	std::map<RE::FormID, std::set<std::uint64_t>> Mendable();  // 0.27.2: the player's weapons RepairAtBench would mend (main thread)
+	KitCore::Worst Worst(RE::TESObjectWEAP*& o_weapon);  // 0.35.0: the player's most worn weapon (how 0: none)
 	void RepairFree();  // Shift + the test key
 	void TestWear();    // menu: the weapon in the player's right hand, 12 more; it snaps at 100
 	std::vector<std::string> Lines();  // the menu's status page. Any thread (a copy)

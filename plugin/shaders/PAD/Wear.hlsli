@@ -351,7 +351,22 @@ float PAD_Scuffs(float3 mp, float3 n, float a_px, float a_wear, float a_seed)
 // colour below was made for the game's gamma. It is turned to gamma for the marks, then back: the same look with either lighting
 float3 PAD_ToGamma(float3 c)
 {
-#	if defined(PAD_LL_RUNTIME)
+#	if defined(PAD_OPEN_LL)
+	// 0.29.5: Open Shaders: Linear Lighting is its in-game switch; the texture went through CalibrateDiffuse (power, then a curve
+	// y = w k x / (1 - x + k x)) and maybe to ACEScg before our place. Undone here (its saturation step is left: near 1)
+	if (SharedData::linearLightingSettings.enableLinearLighting) {
+		if (SharedData::linearLightingSettings.enableACEScg)
+			c = AP1TosRGB(c);
+#		if defined(TRUE_PBR)
+		c = pow(max(c, 0.0), 1.0 / 2.2);
+#		else
+		const float k = SharedData::linearLightingSettings.diffuseCurve, w = max(SharedData::linearLightingSettings.diffuseWhiteReflectance, 1e-4);
+		const float3 x = saturate(c / max(w * k - c * (k - 1.0), 1e-4));
+		c = pow(x, 1.0 / max(SharedData::linearLightingSettings.diffuseGamma, 0.1));
+#		endif
+	}
+	return c;
+#	elif defined(PAD_LL_RUNTIME)
 	// 0.29.2: Community Shaders Lite: Linear Lighting is its in-game switch; its own Color::Diffuse undone
 	if (SharedData::linearLightingSettings.enableLinearLighting) {
 #		if defined(TRUE_PBR)
@@ -372,7 +387,20 @@ float3 PAD_ToGamma(float3 c)
 }
 float3 PAD_FromGamma(float3 c)
 {
-#	if defined(PAD_LL_RUNTIME)
+#	if defined(PAD_OPEN_LL)
+	if (SharedData::linearLightingSettings.enableLinearLighting) {
+#		if defined(TRUE_PBR)
+		c = pow(max(c, 0.0), 2.2);
+#		else
+		const float k = SharedData::linearLightingSettings.diffuseCurve, w = SharedData::linearLightingSettings.diffuseWhiteReflectance;
+		const float3 x = pow(saturate(c), SharedData::linearLightingSettings.diffuseGamma);
+		c = w * (k * x / max(1.0 - x + k * x, 1e-4));
+#		endif
+		if (SharedData::linearLightingSettings.enableACEScg)
+			c = sRGBToAP1(c);
+	}
+	return c;
+#	elif defined(PAD_LL_RUNTIME)
 	if (SharedData::linearLightingSettings.enableLinearLighting) {
 #		if defined(TRUE_PBR)
 		c = pow(max(c, 0.0), 2.2);

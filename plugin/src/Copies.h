@@ -26,8 +26,9 @@ namespace PAD::Copies
 	void InstallPrice();  // once, at kDataLoaded
 	bool PriceWorks();
 
-	// Simple Degradation is there and switched on, and [Protection] bLeaveToSimple: the numbers of the player's gear are its own
+	// Simple Degradation (0.30.1: or Equipment Durability System NG) is there and switched on, and [Protection] bLeaveToSimple: the numbers of the player's gear are its own
 	void FindSimple();  // once, at kDataLoaded
 	bool SimpleFound();
+	const char* RulerName();  // 0.30.1: which of the two mods that wear gear down was found
 	bool SimpleRules();
 }

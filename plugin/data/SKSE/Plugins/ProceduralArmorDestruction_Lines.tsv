@@ -1,0 +1,1680 @@
+# Procedural Armor Destruction - what people say about your armour. Columns, separated by tabs:
+# id, situation, tone, least state (1 battered, 2 torn, 3 in ruins), needs, English (the voice), French
+# Remove a line, or put # in front, and it is never said. The voice follows the id: a text you change keeps its old voice.
+# Tone "unkind" can be turned off in the menu. A line of yours: a new id (x1, x2...), one of the situations below; shown, not spoken.
+r17	Guard_Worn	plain	1		That armour's seen some use. Keep it in one piece.	Ton armure a bien servi. Tâche de la garder en un seul morceau.
+r18	Guard_Worn	plain	1		Rough day? Your gear looks it.	Mauvaise journée ? Ton équipement le dit.
+a0001	Guard_Worn	plain	1		I know patrol wear when I see it.	Je reconnais l'usure des patrouilles.
+a0002	Guard_Worn	plain	1		Your gear's due an inspection.	Ton équipement mérite une inspection.
+a0003	Guard_Worn	plain	1		That's how a long posting looks.	Voilà ce que donne une longue affectation.
+a0004	Guard_Worn	plain	1		Those scuffs would cost me a day's pay.	Ces éraflures me coûteraient une journée de solde.
+a0005	Guard_Worn	plain	1		Give it a look before you ride out.	Examine ça avant de repartir.
+a0006	Guard_Worn	plain	1		You've seen some road since your last polish.	Tu as fait du chemin depuis le dernier polissage.
+a0007	Guard_Worn	plain	1		I can tell which side you lead with.	Je vois quel côté tu présentes en premier.
+a0008	Guard_Worn	plain	1		Still serviceable. Just.	Encore en état de servir. De justesse.
+a0009	Guard_Worn	plain	1		Our quartermaster would have words.	Notre intendant aurait son mot à dire.
+a0010	Guard_Worn	plain	1		That'll pass muster in a poor light.	Ça passera à l'inspection par mauvais éclairage.
+a0011	Guard_Worn	plain	1		Honest wear, by the look of it.	De l'usure honnête, à première vue.
+a0012	Guard_Worn	plain	1		I'd check the fastenings at your next stop.	Je vérifierais les attaches à ta prochaine halte.
+a0013	Guard_Worn	plain	1		That shine didn't last long, did it?	Ça n'a pas brillé longtemps, hein ?
+a0014	Guard_Worn	plain	1		Keep an eye on that worn spot.	Surveille ce coin usé.
+a0015	Guard_Worn	plain	1		New recruits pay for marks like those.	Les recrues paieraient pour de telles marques.
+a0016	Guard_Worn	plain	1		Seen a bit of border work?	Un peu de service à la frontière ?
+a0017	Guard_Worn	plain	1		You're about one brawl from a repair bill.	Encore une bagarre et tu passes à la caisse.
+a0018	Guard_Worn	plain	1		I won't ask where those marks came from.	Je demanderai pas d'où viennent ces marques.
+a0019	Guard_Worn	plain	1		We call that ready for the night watch.	Pour la garde de nuit, ça ira.
+a0020	Guard_Worn	plain	1		Someone's tested your kit for you.	Quelqu'un a testé ton équipement pour toi.
+a0021	Guard_Worn	plain	1		That's the look of a busy week.	On voit que la semaine a été chargée.
+a0022	Guard_Worn	plain	1		A little care now saves a long walk later.	Un peu d'entretien t'évitera une longue marche.
+a0023	Guard_Worn	plain	1		You've got wear in odd places.	C'est usé à de drôles d'endroits.
+a0024	Guard_Worn	plain	1		No one's mistaking you for a recruit.	Personne te prendra pour une recrue.
+a0025	Guard_Worn	plain	1		I'd sign off on that. Today.	Je laisserais passer ça. Aujourd'hui.
+r15	Guard_Torn	plain	2		You're missing a few plates there, friend.	Il te manque quelques plaques, l'ami.
+r16	Guard_Torn	plain	2		Half your armour's gone. Mind the roads.	La moitié de ton armure est partie. Prudence sur les routes.
+a0026	Guard_Torn	plain	2		That gap's visible at twenty paces.	On voit cette brèche à vingt pas.
+a0027	Guard_Torn	plain	2		You'll catch on the gate like that.	Tu vas t'accrocher à la porte comme ça.
+a0028	Guard_Torn	plain	2		Watch what swings loose in a crowd.	Attention à ce qui pend dans la foule.
+a0029	Guard_Torn	plain	2		I've seen arrows find smaller holes.	J'ai vu des flèches trouver de plus petits trous.
+a0030	Guard_Torn	plain	2		That's an invitation to a cutpurse.	C'est une invitation pour les tire-laine.
+a0031	Guard_Torn	plain	2		Leave the loose bits with the smith.	Laisse les morceaux détachés à la forge.
+a0032	Guard_Torn	plain	2		You're showing an archer where to aim.	Tu montres aux archers où viser.
+a0033	Guard_Torn	plain	2		One snag and the rest comes off.	Un accroc et tout le reste tombe.
+a0034	Guard_Torn	plain	2		Your kit's come open on you.	Ton armure s'est ouverte.
+a0035	Guard_Torn	plain	2		I could put a spear through there.	Je pourrais y passer une lance.
+a0036	Guard_Torn	plain	2		Don't let a wolf get hold of that flap.	Laisse pas un loup attraper ce pan.
+a0037	Guard_Torn	plain	2		I wouldn't turn that side to traffic.	J'éviterais de présenter ce côté aux passants.
+a0038	Guard_Torn	plain	2		Where'd you leave the missing bit?	Tu as laissé où le bout qui manque ?
+a0039	Guard_Torn	plain	2		That tear looks deliberate.	On dirait qu'on a fait exprès de déchirer ça.
+a0040	Guard_Torn	plain	2		Keep clear of the horses with that dangling.	Évite les chevaux avec ce truc qui pend.
+a0041	Guard_Torn	plain	2		Your defence has a side entrance.	Ta défense a une entrée de côté.
+a0042	Guard_Torn	plain	2		Tie that down before it trips somebody.	Attache ça avant de faire tomber quelqu'un.
+a0043	Guard_Torn	plain	2		I see daylight through your kit.	Je vois le jour à travers ton armure.
+a0044	Guard_Torn	plain	2		The roads rough enough to do that now?	Les routes sont dangereuses à ce point maintenant ?
+a0045	Guard_Torn	plain	2		I wouldn't post you on a wall in that.	Avec ça, je te mettrais pas sur les remparts.
+a0046	Guard_Torn	plain	2		That's a breach worth guarding.	Voilà une brèche à surveiller.
+a0047	Guard_Torn	plain	2		You could smuggle a loaf through there.	Tu pourrais passer un pain en douce par là.
+a0048	Guard_Torn	plain	2		I've sent men home for smaller tears.	J'ai renvoyé des hommes chez eux pour moins que ça.
+a0049	Guard_Torn	plain	2		A belt might hold it till town.	Une ceinture tiendra peut-être jusqu'en ville.
+a0050	Guard_Torn	plain	2		You lost something. Quite a lot, actually.	Tu as perdu quelque chose. Pas mal de choses, en fait.
+r13	Guard_Ruin	plain	3		By the Nine, what happened to your armour?	Par les Neuf, qu'est-il arrivé à ton armure ?
+r14	Guard_Ruin	plain	3		Get to a forge before something finishes the job.	Va voir un forgeron avant que quelque chose finisse le travail.
+a0051	Guard_Ruin	plain	3		Do I send a patrol or a priest?	J'envoie une patrouille ou un prêtre ?
+a0052	Guard_Ruin	plain	3		What road do I close?	Quelle route je dois fermer ?
+a0053	Guard_Ruin	plain	3		I'm going to need a description of that armour.	Il va me falloir une description de cette armure.
+a0054	Guard_Ruin	plain	3		Can't tell whose colours those were.	Impossible de reconnaître tes couleurs.
+a0055	Guard_Ruin	plain	3		You're safer behind the gate tonight.	Ce soir, reste à l'abri derrière la porte.
+a0056	Guard_Ruin	plain	3		I wouldn't stand watch in what you've got left.	Je monterais pas la garde avec ce qu'il te reste.
+a0057	Guard_Ruin	plain	3		Did a whole company come at you?	Une compagnie entière t'est tombée dessus ?
+a0058	Guard_Ruin	plain	3		That's enough evidence for me.	Ça me suffit comme preuve.
+a0059	Guard_Ruin	plain	3		Was anybody following you?	Quelqu'un te suivait ?
+a0060	Guard_Ruin	plain	3		We issue blankets for cases like yours.	On distribue des couvertures pour les cas comme le tien.
+a0061	Guard_Ruin	plain	3		I'd ask for your insignia, but...	Je demanderais bien ton insigne, mais...
+a0062	Guard_Ruin	plain	3		You didn't bring the trouble here, did you?	Tu as pas ramené les ennuis ici, hein ?
+a0063	Guard_Ruin	plain	3		Gods above. Is the road still there?	Par les dieux. La route existe encore ?
+a0064	Guard_Ruin	plain	3		That armour died in the line of duty.	Cette armure est morte en service.
+a0065	Guard_Ruin	plain	3		You're off the front line. Whoever you serve.	Finie la première ligne. Quel que soit ton camp.
+a0066	Guard_Ruin	plain	3		I've seen siege engines leave more standing.	J'ai vu des engins de siège faire moins de dégâts.
+a0067	Guard_Ruin	plain	3		I hope you have a change of clothes.	J'espère que tu as de quoi te changer.
+a0068	Guard_Ruin	plain	3		Don't go back out dressed in memories.	Ressors pas avec des souvenirs pour seule tenue.
+a0069	Guard_Ruin	plain	3		Point me towards whatever's left of the fight.	Montre-moi où trouver les restes du combat.
+a0070	Guard_Ruin	plain	3		Even our prisoners get thicker cloth.	Même nos prisonniers ont du tissu plus épais.
+a0071	Guard_Ruin	plain	3		That's going to upset the new lads.	Ça va secouer les nouvelles recrues.
+a0072	Guard_Ruin	plain	3		How many of you set out?	Vous étiez combien au départ ?
+a0073	Guard_Ruin	plain	3		I'll take your word that you had armour.	Pour l'armure, je te crois sur parole.
+a0074	Guard_Ruin	plain	3		A stiff wind could take what's left.	Un bon coup de vent emporterait le reste.
+a0075	Guard_Ruin	plain	3		I'll be doubling the watch, then.	Bon, je vais doubler la garde.
+r29	Smith_Worn	plain	1		Those dents won't hammer out themselves. I can fix that.	Ces bosses ne partiront pas toutes seules. Je peux arranger ça.
+r30	Smith_Worn	plain	1		Your armour needs a smith's hand.	Ton armure a besoin de la main d'un forgeron.
+a0076	Smith_Worn	plain	1		I can tell where it rubs.	Je vois où ça frotte.
+a0077	Smith_Worn	plain	1		Good work under all that wear.	Du beau travail sous cette usure.
+a0078	Smith_Worn	plain	1		Someone fitted that in a hurry.	On a ajusté ça à la hâte.
+a0079	Smith_Worn	plain	1		I'd start with the edges.	Je commencerais par les bords.
+a0080	Smith_Worn	plain	1		Those edges are wearing each other down.	Ces bords s'usent à force de frotter l'un contre l'autre.
+a0081	Smith_Worn	plain	1		You caught it early. That helps.	Tu t'y prends tôt. Ça aide.
+a0082	Smith_Worn	plain	1		Run a thumb along there. Feel it?	Passe le pouce le long du bord. Tu sens ?
+a0083	Smith_Worn	plain	1		A little bench work would do wonders.	Un peu de travail à l'établi ferait merveille.
+a0084	Smith_Worn	plain	1		That finish has had a hard life.	Cette finition en a vu de dures.
+a0085	Smith_Worn	plain	1		No need to strip the whole thing yet.	Pas encore besoin de tout démonter.
+a0086	Smith_Worn	plain	1		Your left side's working harder.	Le côté gauche travaille davantage.
+a0087	Smith_Worn	plain	1		I hate seeing good work neglected.	Je déteste voir du beau travail négligé.
+a0088	Smith_Worn	plain	1		It'll wear thin right there first.	C'est là que ça va s'amincir en premier.
+a0089	Smith_Worn	plain	1		Looks worse than it'll cost.	Ça paraît pire que ça ne coûtera.
+a0090	Smith_Worn	plain	1		See the little lines starting?	Tu vois les petites lignes qui apparaissent ?
+a0091	Smith_Worn	plain	1		That's road grit for you.	C'est l'effet de la poussière des routes.
+a0092	Smith_Worn	plain	1		You favour a heavy pack, I'd guess.	Tu dois porter lourd, j'imagine.
+a0093	Smith_Worn	plain	1		I could tidy that up between jobs.	Je pourrais arranger ça entre deux commandes.
+a0094	Smith_Worn	plain	1		Plenty of life in the old thing.	Elle a encore de beaux jours devant elle.
+a0095	Smith_Worn	plain	1		That wear tells me more than a maker's mark.	Cette usure m'en dit plus qu'un poinçon.
+a0096	Smith_Worn	plain	1		Don't wait for the first real split.	Attends pas la première vraie fente.
+a0097	Smith_Worn	plain	1		You've worn the pride off it.	Tu lui as fait perdre de sa superbe.
+a0098	Smith_Worn	plain	1		Bring that round in daylight.	Ramène-moi ça à la lumière du jour.
+a0099	Smith_Worn	plain	1		I'm curious what you used to clean it.	Je me demande avec quoi tu nettoies ça.
+a0100	Smith_Worn	plain	1		Good fit. Shame about the upkeep.	Bonne coupe. Dommage pour l'entretien.
+r27	Smith_Torn	plain	2		Torn plates and loose straps... bring that to my anvil.	Des plaques arrachées, des sangles qui pendent... apporte ça à mon enclume.
+r28	Smith_Torn	plain	2		I could mend that, for a fair price.	Je pourrais réparer ça, pour un prix honnête.
+a0101	Smith_Torn	plain	2		Let me see the inside of that tear.	Montre-moi l'envers de cette déchirure.
+a0102	Smith_Torn	plain	2		We can save the good half.	On peut sauver la bonne moitié.
+a0103	Smith_Torn	plain	2		I'll need something to bridge that gap.	Il me faudra de quoi combler cet espace.
+a0104	Smith_Torn	plain	2		There's no sense patching over rotten work.	Ça sert à rien de rapiécer du travail pourri.
+a0105	Smith_Torn	plain	2		That's pulled clean out of its seat.	Ça a carrément sauté de son logement.
+a0106	Smith_Torn	plain	2		Did you keep the piece that came off?	Tu as gardé le morceau qui s'est détaché ?
+a0107	Smith_Torn	plain	2		I can match the shape. Colour's another matter.	Je peux refaire la forme. Pour la couleur, on verra.
+a0108	Smith_Torn	plain	2		I'd take it apart from this end.	Je démonterais en commençant par ce bout.
+a0109	Smith_Torn	plain	2		Bad join. Bound to give.	Mauvais raccord. Ça devait lâcher.
+a0110	Smith_Torn	plain	2		See how the tear follows the edge?	Tu vois comme la déchirure suit le bord ?
+a0111	Smith_Torn	plain	2		You've lost the bit that takes the strain.	Tu as perdu la pièce qui encaisse la tension.
+a0112	Smith_Torn	plain	2		I don't charge by the hole, luckily.	Heureusement, je facture pas au trou.
+a0113	Smith_Torn	plain	2		That'll need backing on both sides.	Il faudra renforcer des deux côtés.
+a0114	Smith_Torn	plain	2		Someone tried to mend that once already.	On a déjà essayé de réparer ça une fois.
+a0115	Smith_Torn	plain	2		I can hide the mend under the overlap.	Je peux cacher la réparation sous le rabat.
+a0116	Smith_Torn	plain	2		That's torn against the grain.	Ça s'est déchiré à contresens.
+a0117	Smith_Torn	plain	2		You'll have to take it off for this.	Pour ça, il va falloir l'enlever.
+a0118	Smith_Torn	plain	2		The rest is holding by habit.	Le reste tient par habitude.
+a0119	Smith_Torn	plain	2		Who put that much strain on one fastening?	Qui a mis autant de tension sur une seule attache ?
+a0120	Smith_Torn	plain	2		There's room for a proper patch there.	Il y a de la place pour une vraie pièce ici.
+a0121	Smith_Torn	plain	2		I'd sooner replace that whole section.	Je changerais toute cette partie.
+a0122	Smith_Torn	plain	2		You've got two repairs meeting in the middle.	Deux réparations se rejoignent au milieu.
+a0123	Smith_Torn	plain	2		Looks like it went all at once.	On dirait que ça a lâché d'un seul coup.
+a0124	Smith_Torn	plain	2		That edge'll eat any thread I use.	Ce bord va dévorer mon fil, quel qu'il soit.
+a0125	Smith_Torn	plain	2		I like a job with a puzzle in it.	J'aime quand une commande me donne à réfléchir.
+r25	Smith_Ruin	plain	3		That's not armour anymore, that's scrap. Let me see it.	Ce n'est plus une armure, c'est de la ferraille. Montre-moi ça.
+r26	Smith_Ruin	plain	3		Who did that to your gear? I can put it right.	Qui a mis ton équipement dans cet état ? Je peux le remettre d'aplomb.
+a0126	Smith_Ruin	plain	3		I'll need to see what it used to look like.	Il me faudra un aperçu de l'original.
+a0127	Smith_Ruin	plain	3		Which end went up?	Quel bout allait en haut ?
+a0128	Smith_Ruin	plain	3		Well, I can save the buckle.	Bon, je peux sauver la boucle.
+a0129	Smith_Ruin	plain	3		Bring me a sack for the pieces.	Apporte-moi un sac pour les morceaux.
+a0130	Smith_Ruin	plain	3		I've had easier orders from jarls.	Les jarls me donnent des commandes plus faciles.
+a0131	Smith_Ruin	plain	3		That's a whole winter's work for an apprentice.	De quoi occuper un apprenti tout l'hiver.
+a0132	Smith_Ruin	plain	3		I'd like to meet the smith who made it last that long.	J'aimerais connaître le forgeron qui a fait durer ça aussi longtemps.
+a0133	Smith_Ruin	plain	3		Start by telling me what it was.	Commence par me dire ce que c'était.
+a0134	Smith_Ruin	plain	3		It'd be kinder to start fresh.	Ce serait plus charitable de repartir de zéro.
+a0135	Smith_Ruin	plain	3		You brought a pattern and a prayer.	Tu m'apportes un patron et une prière.
+a0136	Smith_Ruin	plain	3		Where you see armour, I see a long night.	Moi, quand je vois cette armure, je vois une nuit blanche.
+a0137	Smith_Ruin	plain	3		I'll have to measure you again.	Il faudra reprendre tes mesures.
+a0138	Smith_Ruin	plain	3		Whatever hit that deserves its own anvil.	Ce qui a frappé ça mérite sa propre enclume.
+a0139	Smith_Ruin	plain	3		I can't find the maker's mark anymore.	Je ne trouve même plus le poinçon.
+a0140	Smith_Ruin	plain	3		I'll need a bigger bench.	Il va me falloir un plus grand établi.
+a0141	Smith_Ruin	plain	3		My apprentice is going to cry.	Mon apprenti va pleurer.
+a0142	Smith_Ruin	plain	3		That's the first time I've seen one fail everywhere.	C'est la première fois que j'en vois une céder partout.
+a0143	Smith_Ruin	plain	3		I could make a fine belt of what's left.	Je pourrais faire une belle ceinture avec le reste.
+a0144	Smith_Ruin	plain	3		The hard part's finding where to begin.	Le plus dur, c'est de trouver par où commencer.
+a0145	Smith_Ruin	plain	3		You'd better sit down for the price.	Vaut mieux t'asseoir pour entendre le prix.
+a0146	Smith_Ruin	plain	3		It's past the point of matching pairs.	Pour refaire les paires, c'est trop tard.
+a0147	Smith_Ruin	plain	3		Did you bring the rest on a cart?	Tu as mis le reste dans une charrette ?
+a0148	Smith_Ruin	plain	3		I wouldn't sign my name to a patch on that.	Je signerais pas de mon nom une rustine là-dessus.
+a0149	Smith_Ruin	plain	3		There's a lesson here for my lads.	Il y a une leçon pour mes gars là-dedans.
+a0150	Smith_Ruin	plain	3		Tell me it wasn't one of mine.	Dis-moi que ça sort pas de chez moi.
+r23	Merchant_Worn	plain	1		Worn gear fetches a poor price, you know.	Un équipement usé ne vaut pas grand-chose, tu sais.
+r24	Merchant_Worn	plain	1		Looks like you could use new armour. I might have some.	Tu aurais besoin d'une nouvelle armure. J'en ai peut-être.
+a0151	Merchant_Worn	plain	1		I see a discount walking towards me.	Je vois une remise qui vient vers moi.
+a0152	Merchant_Worn	plain	1		That'll still sell to a traveller.	Ça se vendra encore à un voyageur.
+a0153	Merchant_Worn	plain	1		You bought that new, did you?	Tu as acheté ça neuf, vraiment ?
+a0154	Merchant_Worn	plain	1		A little oil would help the price.	Un peu d'huile aiderait pour le prix.
+a0155	Merchant_Worn	plain	1		I know second-hand goods.	Je connais la marchandise d'occasion.
+a0156	Merchant_Worn	plain	1		I can see where the money went.	Je vois où l'argent est passé.
+a0157	Merchant_Worn	plain	1		You might trade up before winter.	Tu pourrais prendre mieux avant l'hiver.
+a0158	Merchant_Worn	plain	1		Keep it another week and my offer drops.	Garde ça une semaine et je baisse mon offre.
+a0159	Merchant_Worn	plain	1		Those scuffs tell me you travel often.	Ces éraflures me disent que tu voyages souvent.
+a0160	Merchant_Worn	plain	1		You'd get more for it out by the mines.	Tu en tirerais plus du côté des mines.
+a0161	Merchant_Worn	plain	1		I'd call that lightly loved.	Moi, je dirais que ça a un peu servi.
+a0162	Merchant_Worn	plain	1		Fancy something with the shine still on?	Envie de quelque chose qui brille encore ?
+a0163	Merchant_Worn	plain	1		I'll take a closer look before we talk gold.	Je vais examiner ça avant de parler d'or.
+a0164	Merchant_Worn	plain	1		It's just starting to look affordable.	Ça commence à avoir l'air abordable.
+a0165	Merchant_Worn	plain	1		Hard use brings you back to me sooner.	À force de t'en servir, tu reviens plus vite chez moi.
+a0166	Merchant_Worn	plain	1		Don't let the buyer see that side first.	Montre pas ce côté en premier à l'acheteur.
+a0167	Merchant_Worn	plain	1		My cheapest stock wears like that.	Mes premiers prix s'usent comme ça.
+a0168	Merchant_Worn	plain	1		A good story might cover those marks.	Une bonne histoire ferait oublier ces marques.
+a0169	Merchant_Worn	plain	1		I could move that by tomorrow.	Je pourrais revendre ça d'ici demain.
+a0170	Merchant_Worn	plain	1		Already shopping for its successor?	Tu cherches déjà la relève ?
+a0171	Merchant_Worn	plain	1		You'd be surprised what folk pay for character.	Tu sais pas ce que les gens paient pour un peu de caractère.
+a0172	Merchant_Worn	plain	1		I hope you kept a few coins back.	J'espère que tu as gardé quelques pièces de côté.
+a0173	Merchant_Worn	plain	1		That was worth more last season.	Ça valait plus la saison dernière.
+a0174	Merchant_Worn	plain	1		You know how to get your money's worth.	Tu sais en avoir pour ton argent.
+a0175	Merchant_Worn	plain	1		Still fits better than half my stock.	Ça tombe encore mieux que la moitié de mon stock.
+r21	Merchant_Torn	plain	2		Those pieces won't sell for much like that.	Ces pièces ne se vendront pas cher, dans cet état.
+r22	Merchant_Torn	plain	2		Need a replacement? I've got stock.	Il te faut de quoi remplacer ça ? J'ai du stock.
+a0176	Merchant_Torn	plain	2		I buy complete sets when I can.	J'achète des ensembles complets quand je peux.
+a0177	Merchant_Torn	plain	2		You can't sell me the missing half.	Tu peux pas me vendre la moitié qui manque.
+a0178	Merchant_Torn	plain	2		I might have a match for that piece.	J'ai peut-être de quoi assortir cette pièce.
+a0179	Merchant_Torn	plain	2		I sell cord too, you know.	Je vends aussi de la corde, tu sais.
+a0180	Merchant_Torn	plain	2		I can see half my stall through that tear.	Je vois la moitié de mon étal par cette déchirure.
+a0181	Merchant_Torn	plain	2		That's going on the bottom shelf.	Ça ira sur l'étagère du bas.
+a0182	Merchant_Torn	plain	2		I hope you paid by the piece.	J'espère que tu as payé à la pièce.
+a0183	Merchant_Torn	plain	2		Might interest a tinker.	Ça pourrait intéresser un rétameur.
+a0184	Merchant_Torn	plain	2		I'll give you more if you find the rest.	Je donne plus si tu retrouves le reste.
+a0185	Merchant_Torn	plain	2		That tear costs more than you think.	Cette déchirure coûte plus que tu crois.
+a0186	Merchant_Torn	plain	2		My partner would skin me for buying that.	Mon associé m'écorcherait pour avoir acheté ça.
+a0187	Merchant_Torn	plain	2		I've got laces that'll hold a mule.	J'ai des lacets qui retiendraient une mule.
+a0188	Merchant_Torn	plain	2		A cloak would hide the worst of it.	Une cape cacherait le pire.
+a0189	Merchant_Torn	plain	2		I'm not paying for empty space.	Je paie pas pour du vide.
+a0190	Merchant_Torn	plain	2		That's a hard sell, even for me.	Ça va être dur à vendre, même pour moi.
+a0191	Merchant_Torn	plain	2		I'd split the lot and sell it separately.	Je séparerais le lot pour vendre au détail.
+a0192	Merchant_Torn	plain	2		Funny, it looked whole from the other side.	Drôle, ça avait l'air entier de l'autre côté.
+a0193	Merchant_Torn	plain	2		I've got odd pieces at odd prices.	J'ai des pièces dépareillées à des prix singuliers.
+a0194	Merchant_Torn	plain	2		You need someone who deals in remnants.	Il te faut un marchand de chutes.
+a0195	Merchant_Torn	plain	2		Was that hole there when you bought it?	Le trou était déjà là à l'achat ?
+a0196	Merchant_Torn	plain	2		I see you're in the market for straps.	Je vois qu'il te faut des sangles.
+a0197	Merchant_Torn	plain	2		Bit late to ask for a refund.	Un peu tard pour un remboursement.
+a0198	Merchant_Torn	plain	2		I can throw in a needle.	Je peux offrir une aiguille avec.
+a0199	Merchant_Torn	plain	2		I know a collector with poor eyesight.	Je connais un collectionneur qui voit mal.
+a0200	Merchant_Torn	plain	2		Each step's costing you money.	Chaque pas te coûte de l'argent.
+r19	Merchant_Ruin	plain	3		I wouldn't give you a septim for that armour.	Je ne t'en donnerais pas un septim, de cette armure.
+r20	Merchant_Ruin	plain	3		You look like you lost a fight with a troll.	On dirait que tu as perdu un combat contre un troll.
+a0201	Merchant_Ruin	plain	3		I buy by weight in cases like this.	Dans ces cas-là, j'achète au poids.
+a0202	Merchant_Ruin	plain	3		Is there anything left to appraise?	Il reste quelque chose à estimer ?
+a0203	Merchant_Ruin	plain	3		I'd make more selling the sack.	Je gagnerais plus en vendant le sac.
+a0204	Merchant_Ruin	plain	3		There's a market for everything. Almost.	Tout se vend. Ou presque.
+a0205	Merchant_Ruin	plain	3		Even my fence has standards.	Même mon receleur a des exigences.
+a0206	Merchant_Ruin	plain	3		A fresh start, then. What's your budget?	On repart de zéro, alors. Tu as combien ?
+a0207	Merchant_Ruin	plain	3		I've sold rags with better prospects.	J'ai vendu des chiffons plus prometteurs.
+a0208	Merchant_Ruin	plain	3		I wouldn't put that in my window after dark.	Même de nuit je mettrais pas ça en vitrine.
+a0209	Merchant_Ruin	plain	3		You need a whole shopping list.	Il te faut une liste de courses entière.
+a0210	Merchant_Ruin	plain	3		Did the bandits leave your coin at least?	Les bandits t'ont au moins laissé ton or ?
+a0211	Merchant_Ruin	plain	3		Try the scrap dealer by the docks.	Essaie le ferrailleur près des quais.
+a0212	Merchant_Ruin	plain	3		I'd have to pay someone to take that.	Il faudrait payer pour qu'on m'en débarrasse.
+a0213	Merchant_Ruin	plain	3		Maybe the buckles will cover lunch.	Les boucles paieront peut-être le dîner.
+a0214	Merchant_Ruin	plain	3		I could use a new shop rag.	J'ai besoin d'un nouveau chiffon pour la boutique.
+a0215	Merchant_Ruin	plain	3		We can talk credit if you've got land.	On peut parler crédit si tu as des terres.
+a0216	Merchant_Ruin	plain	3		Oh, this is a sale I can count on.	Ah, voilà une vente sur laquelle je peux compter.
+a0217	Merchant_Ruin	plain	3		What size were you before the disaster?	Tu faisais quelle taille avant le désastre ?
+a0218	Merchant_Ruin	plain	3		You came to the right stall. I sell blankets.	Tu as trouvé le bon étal. Je vends des couvertures.
+a0219	Merchant_Ruin	plain	3		I won't insult you with a number.	Je te ferai pas l'affront de donner un chiffre.
+a0220	Merchant_Ruin	plain	3		We'd best start with the essentials.	On ferait bien de commencer par l'essentiel.
+a0221	Merchant_Ruin	plain	3		I can sell you something to go over... all that.	Je peux te vendre de quoi couvrir... tout ça.
+a0222	Merchant_Ruin	plain	3		A very small trade-in, perhaps.	Une toute petite reprise, peut-être.
+a0223	Merchant_Ruin	plain	3		That'll frighten off paying customers.	Ça va faire fuir la clientèle.
+a0224	Merchant_Ruin	plain	3		Well, your pack must be lighter.	Bon, ton sac doit être plus léger.
+a0225	Merchant_Ruin	plain	3		I've seen bankruptcies that looked like that.	J'ai vu des faillites qui ressemblaient à ça.
+r11	Follower_Worn	plain	1		Your armour's taking a beating.	Ton armure en prend un coup.
+r12	Follower_Worn	plain	1		We should find a forge soon.	Il faudrait trouver une forge bientôt.
+a0226	Follower_Worn	plain	1		I noticed that wear this morning.	J'ai remarqué cette usure ce matin.
+a0227	Follower_Worn	plain	1		Let's give the gear an hour tonight.	Ce soir, on consacre une heure à l'équipement.
+a0228	Follower_Worn	plain	1		I can check the back for you.	Je peux vérifier l'arrière pour toi.
+a0229	Follower_Worn	plain	1		You ought to see mine.	Tu devrais voir la mienne.
+a0230	Follower_Worn	plain	1		That spot's getting bigger.	Cette marque s'agrandit.
+a0231	Follower_Worn	plain	1		We've put some miles on that set.	On a fait du chemin avec cet ensemble.
+a0232	Follower_Worn	plain	1		Hand me the oil when you're done.	Passe-moi l'huile quand tu auras fini.
+a0233	Follower_Worn	plain	1		We'll need a quiet evening and some tools.	Il nous faudra une soirée tranquille et des outils.
+a0234	Follower_Worn	plain	1		I liked it better with the shine.	Je préférais quand ça brillait.
+a0235	Follower_Worn	plain	1		That scrape was worth the loot.	Le butin valait bien cette éraflure.
+a0236	Follower_Worn	plain	1		Remind me to pack a repair kit.	Rappelle-moi de prendre des outils de réparation.
+a0237	Follower_Worn	plain	1		The road's wearing us both down.	La route nous use tous les deux.
+a0238	Follower_Worn	plain	1		I heard a new squeak back there.	J'ai entendu un nouveau grincement tout à l'heure.
+a0239	Follower_Worn	plain	1		We've been lucky with that armour.	On a eu de la chance avec cette armure.
+a0240	Follower_Worn	plain	1		I'd rather spend a little gold now.	Je préfère dépenser un peu d'or maintenant.
+a0241	Follower_Worn	plain	1		That'll last us another stretch.	Ça tiendra encore un bout de route.
+a0242	Follower_Worn	plain	1		You wear through gear faster than I do.	Tu uses ton équipement plus vite que moi.
+a0243	Follower_Worn	plain	1		I've been watching that seam.	Je surveille cette couture.
+a0244	Follower_Worn	plain	1		Leave some armour for the trip home.	Garde un peu d'armure pour le retour.
+a0245	Follower_Worn	plain	1		I'll take a look next time we camp.	Je regarderai au prochain bivouac.
+a0246	Follower_Worn	plain	1		That mark's new to me.	Cette marque, je la connaissais pas.
+a0247	Follower_Worn	plain	1		We need to stop brushing past stone walls.	Faut qu'on arrête de frôler les murs de pierre.
+a0248	Follower_Worn	plain	1		I think the straps are starting to stretch.	Je crois que les sangles se détendent.
+a0249	Follower_Worn	plain	1		Still feels snug, does it?	Ça tient encore bien en place ?
+a0250	Follower_Worn	plain	1		I'd say it's paid for itself.	Je dirais que ça a valu son prix.
+r09	Follower_Torn	plain	2		You've lost part of your armour. Careful.	Tu as perdu une partie de ton armure. Fais attention.
+r10	Follower_Torn	plain	2		Let's get that mended before the next fight.	Faisons réparer ça avant le prochain combat.
+a0251	Follower_Torn	plain	2		I'll walk on the open side.	Je vais marcher du côté exposé.
+a0252	Follower_Torn	plain	2		Give me that loose piece.	Donne-moi ce morceau qui pend.
+a0253	Follower_Torn	plain	2		I've been picking up bits of you.	Je ramasse des bouts de toi depuis tout à l'heure.
+a0254	Follower_Torn	plain	2		We left something important back there.	On a laissé un truc important derrière nous.
+a0255	Follower_Torn	plain	2		Can you still turn in that?	Tu peux encore tourner avec ça ?
+a0256	Follower_Torn	plain	2		I can get two fingers through here.	Je peux passer deux doigts ici.
+a0257	Follower_Torn	plain	2		That flap's going to give us away.	Ce rabat va trahir notre présence.
+a0258	Follower_Torn	plain	2		We've got cord in the pack.	On a de la corde dans le sac.
+a0259	Follower_Torn	plain	2		Hold it together while I tie it.	Tiens les bords pendant que j'attache.
+a0260	Follower_Torn	plain	2		I'll swap you my spare belt.	Je te passe ma ceinture de rechange.
+a0261	Follower_Torn	plain	2		No squeezing through cracks today.	On se faufile pas dans les fissures aujourd'hui.
+a0262	Follower_Torn	plain	2		I heard the tear from behind you.	J'ai entendu la déchirure depuis l'arrière.
+a0263	Follower_Torn	plain	2		We're taking the road with a forge on it.	On prend la route qui passe par une forge.
+a0264	Follower_Torn	plain	2		That'll snag the first branch we pass.	Ça va accrocher la première branche.
+a0265	Follower_Torn	plain	2		I'm starting to recognise that sound.	Je commence à reconnaître ce bruit.
+a0266	Follower_Torn	plain	2		You didn't feel that come loose?	Tu as pas senti que ça lâchait ?
+a0267	Follower_Torn	plain	2		Even your good side's showing gaps.	Même de ton bon côté, il y a des trous.
+a0268	Follower_Torn	plain	2		We can patch it with my old pack.	On peut rapiécer ça avec mon vieux sac.
+a0269	Follower_Torn	plain	2		That's wider than my knife.	C'est plus large que mon couteau.
+a0270	Follower_Torn	plain	2		Walk a few steps. Let me hear it.	Fais quelques pas. Que j'écoute.
+a0271	Follower_Torn	plain	2		I'd keep that side towards me.	Garde ce côté vers moi.
+a0272	Follower_Torn	plain	2		Shall we stop and look for the piece?	On s'arrête pour chercher la pièce ?
+a0273	Follower_Torn	plain	2		You keep losing things I can't replace.	Tu perds sans arrêt des choses que je peux pas remplacer.
+a0274	Follower_Torn	plain	2		How much is that last tie holding?	Elle retient quoi au juste, la dernière attache ?
+a0275	Follower_Torn	plain	2		I don't like what I can see through there.	J'aime pas ce que je vois par là.
+r07	Follower_Ruin	plain	3		Your armour's in pieces! We need a blacksmith.	Ton armure est en morceaux ! Il nous faut un forgeron.
+r08	Follower_Ruin	plain	3		You can't go on like this. Let's find a forge.	Tu ne peux pas continuer comme ça. Trouvons une forge.
+a0276	Follower_Ruin	plain	3		Right. You're borrowing mine.	Bon. Je te prête la mienne.
+a0277	Follower_Ruin	plain	3		No more ruins till we replace that.	Plus de ruines avant d'avoir remplacé ça.
+a0278	Follower_Ruin	plain	3		I can carry the remains.	Je peux porter les restes.
+a0279	Follower_Ruin	plain	3		We're spending my share on you.	On va dépenser ma part pour toi.
+a0280	Follower_Ruin	plain	3		I don't care how close we are. Turn back.	Peu importe si on y est presque. Demi-tour.
+a0281	Follower_Ruin	plain	3		You should've heard yourself coming apart.	Si tu avais entendu tout se disloquer.
+a0282	Follower_Ruin	plain	3	shield	We're a shield short and a prayer late.	Il nous manque un bouclier et on a trop tardé à prier.
+a0283	Follower_Ruin	plain	3		Stay behind my left shoulder.	Reste derrière mon épaule gauche.
+a0284	Follower_Ruin	plain	3		I'll get us through the next mile.	Je m'occupe de nous faire avancer encore un peu.
+a0285	Follower_Ruin	plain	3		We're walking out the way we came.	On ressort par où on est entrés.
+a0286	Follower_Ruin	plain	3		Let me do the dangerous bit now.	Laisse-moi faire la partie dangereuse maintenant.
+a0287	Follower_Ruin	plain	3		I can spare a cloak. That's about it.	Je peux te prêter une cape. C'est à peu près tout.
+a0288	Follower_Ruin	plain	3		We should've bought that other set.	On aurait dû acheter l'autre ensemble.
+a0289	Follower_Ruin	plain	3		Don't make me explain this to your family.	M'oblige pas à expliquer ça à ta famille.
+a0290	Follower_Ruin	plain	3		I'm counting you as unarmoured from here on.	À partir de là, je considère que tu n'as plus d'armure.
+a0291	Follower_Ruin	plain	3		You trusted that armour. So did I.	Tu avais confiance en cette armure. Moi aussi.
+a0292	Follower_Ruin	plain	3		Well, we won't be sneaking back for the pieces.	Bon, on va pas retourner en douce chercher les morceaux.
+a0293	Follower_Ruin	plain	3		That settles it. Next stop's a town.	C'est décidé. Prochain arrêt en ville.
+a0294	Follower_Ruin	plain	3		I'd sooner fight alone than lose you.	Je préfère me battre sans aide que te perdre.
+a0295	Follower_Ruin	plain	3		We could buy a mule with that repair bill.	De quoi acheter une mule avec cette facture.
+a0296	Follower_Ruin	plain	3		I'll stand between you and the wind too.	Je te protégerai du vent aussi.
+a0297	Follower_Ruin	plain	3		The plan just got a lot simpler. Run.	Le plan vient de se simplifier. Cours.
+a0298	Follower_Ruin	plain	3		I didn't know it could all come off at once.	Je savais pas que tout pouvait partir d'un coup.
+a0299	Follower_Ruin	plain	3		Whatever's left, leave it.	Ce qui reste, laisse-le.
+a0300	Follower_Ruin	plain	3		We made it. Most of us, anyway.	On y est. Presque en entier.
+r05	Folk_Worn	plain	1		Been in a scrap, have you?	On s'est bagarré, hein ?
+r06	Folk_Worn	plain	1		Rough-looking armour you've got there.	Elle a une sale mine, ton armure.
+a0301	Folk_Worn	plain	1		Your armour's gone dull at the edges.	Les bords de ton armure ont terni.
+a0302	Folk_Worn	plain	1		That's the look of long roads.	On reconnaît les longues routes.
+a0303	Folk_Worn	plain	1		My father wore his just like that.	Mon père usait la sienne pareil.
+a0304	Folk_Worn	plain	1		Does that little scrape bother you?	Cette petite rayure te dérange ?
+a0305	Folk_Worn	plain	1		It looked dear once.	Ça devait valoir cher autrefois.
+a0306	Folk_Worn	plain	1		I like it better broken in.	Je préfère quand ça a déjà servi.
+a0307	Folk_Worn	plain	1		You've got a bit of a shine left.	Il reste un peu d'éclat.
+a0308	Folk_Worn	plain	1		Somebody's been earning their supper.	Voilà quelqu'un qui mérite son souper.
+a0309	Folk_Worn	plain	1		That used to be quite handsome, I'd bet.	Ça devait avoir fière allure, je parie.
+a0310	Folk_Worn	plain	1		Old gear sits easy, doesn't it?	On est bien dans ses vieilles affaires, hein ?
+a0311	Folk_Worn	plain	1		You can see where the pack rides.	On voit où repose le sac.
+a0312	Folk_Worn	plain	1		That must've been a fine gift once.	Ça a dû être un beau cadeau à l'époque.
+a0313	Folk_Worn	plain	1		You don't look fresh from the forge.	On voit que tu sors pas de la forge.
+a0314	Folk_Worn	plain	1		I've seen that look on caravan guards.	J'ai vu ça sur les gardes de caravane.
+a0315	Folk_Worn	plain	1		That's a fair bit of wear for one season.	Ça fait beaucoup d'usure pour une saison.
+a0316	Folk_Worn	plain	1		Been through some tight country?	Tu as traversé des passages étroits ?
+a0317	Folk_Worn	plain	1		I can see the old colour underneath.	Je vois l'ancienne couleur dessous.
+a0318	Folk_Worn	plain	1		Better a worn coat than a cold back.	Mieux vaut un vieux manteau qu'un dos gelé.
+a0319	Folk_Worn	plain	1		Bet that squeaks when you sit.	Je parie que ça grince quand tu t'assois.
+a0320	Folk_Worn	plain	1		Funny where things wear out first.	Drôles d'endroits où ça s'use en premier.
+a0321	Folk_Worn	plain	1		You look like you sleep in that.	On dirait que tu dors avec.
+a0322	Folk_Worn	plain	1		That's a traveller's finish.	Ça, c'est le poli des voyageurs.
+a0323	Folk_Worn	plain	1		Would a good scrub bring it back?	Un bon nettoyage lui rendrait son éclat ?
+a0324	Folk_Worn	plain	1		There's a bit missed by the fighting.	Tiens, un coin que les combats ont épargné.
+a0325	Folk_Worn	plain	1		At least it looks like yours now.	Au moins, maintenant, ça te ressemble.
+r03	Folk_Torn	plain	2		Your armour's falling apart.	Ton armure tombe en morceaux.
+r04	Folk_Torn	plain	2		Looks like something chewed on you.	On dirait que quelque chose t'a mâchonné.
+a0326	Folk_Torn	plain	2		Didn't that used to join up?	Ça se rejoignait avant, non ?
+a0327	Folk_Torn	plain	2		I can see the lining.	Je vois la doublure.
+a0328	Folk_Torn	plain	2		Every step opens it a little wider.	Ça s'ouvre un peu plus à chaque pas.
+a0329	Folk_Torn	plain	2		Is that meant to hang loose?	C'est censé pendouiller comme ça ?
+a0330	Folk_Torn	plain	2		There's a draught with your name on it.	Il y a un courant d'air rien que pour toi.
+a0331	Folk_Torn	plain	2		That looks like a mouth when you move.	On dirait une bouche quand tu bouges.
+a0332	Folk_Torn	plain	2		I'd keep away from thorn bushes.	J'éviterais les buissons d'épines.
+a0333	Folk_Torn	plain	2		You could tuck a letter in there.	On pourrait glisser une lettre là-dedans.
+a0334	Folk_Torn	plain	2		A good gust'll finish that tear.	Une bonne rafale finira le travail.
+a0335	Folk_Torn	plain	2		Something's dragging behind you.	Il y a quelque chose qui traîne derrière toi.
+a0336	Folk_Torn	plain	2		My girl could sew that up.	Ma fille saurait recoudre ça.
+a0337	Folk_Torn	plain	2		You've got a window where the wall should be.	Tu as une fenêtre à la place du mur.
+a0338	Folk_Torn	plain	2		Doesn't that pinch when it closes?	Ça pince pas quand ça se referme ?
+a0339	Folk_Torn	plain	2		I nearly trod on that bit.	J'ai failli marcher sur ce bout.
+a0340	Folk_Torn	plain	2		What kept the rest on?	Qu'est-ce qui a retenu le reste ?
+a0341	Folk_Torn	plain	2		That's let the weather in.	Voilà de quoi laisser entrer les intempéries.
+a0342	Folk_Torn	plain	2		I thought you'd dropped a purse.	Je croyais que tu avais perdu une bourse.
+a0343	Folk_Torn	plain	2		That hole's about the size of my dinner.	Ce trou fait la taille de mon dîner.
+a0344	Folk_Torn	plain	2		Step clear, that's swinging wide.	Écartez-vous, ça se balance loin.
+a0345	Folk_Torn	plain	2		It'll look better from a distance.	Ça passera mieux de loin.
+a0346	Folk_Torn	plain	2		You could hang a lantern off that.	Tu pourrais y suspendre une lanterne.
+a0347	Folk_Torn	plain	2		Who took a bite out of your armour?	Qui a croqué dans ton armure ?
+a0348	Folk_Torn	plain	2		I'd be tugging at that all day.	Je passerais la journée à tirer dessus.
+a0349	Folk_Torn	plain	2		Careful, the gap's caught my eye already.	Attention, le trou attire déjà les regards.
+a0350	Folk_Torn	plain	2		There's a loose bit waving at me.	Il y a un bout qui me fait signe.
+r01	Folk_Ruin	plain	3		Gods, you look terrible.	Par les dieux, tu fais peine à voir.
+r02	Folk_Ruin	plain	3		Is that... what's left of your armour?	C'est... ce qui reste de ton armure ?
+a0351	Folk_Ruin	plain	3		Oh. I thought you were carrying it.	Oh. Je croyais que tu la portais à la main.
+a0352	Folk_Ruin	plain	3		What were you wearing when you set out?	Tu portais quoi au départ ?
+a0353	Folk_Ruin	plain	3		I hope nobody paid for that.	J'espère que personne a payé pour ça.
+a0354	Folk_Ruin	plain	3		The poor smith who sees you next.	Je plains le prochain forgeron que tu croiseras.
+a0355	Folk_Ruin	plain	3		I'll lend you a curtain.	Je vais te prêter un rideau.
+a0356	Folk_Ruin	plain	3		Did you walk here through a mill?	Tu as traversé un moulin pour venir ?
+a0357	Folk_Ruin	plain	3		I know a rag when I see one.	Je reconnais un chiffon quand j'en vois un.
+a0358	Folk_Ruin	plain	3		Please tell me the beast is dead.	Dis-moi que la bête est morte.
+a0359	Folk_Ruin	plain	3		You're wearing the end of a battle.	Tu portes la fin d'une bataille sur le dos.
+a0360	Folk_Ruin	plain	3		I can hardly tell what's holding what.	Je vois à peine ce qui retient quoi.
+a0361	Folk_Ruin	plain	3		Were you under a falling house?	Une maison s'est écroulée sur toi ?
+a0362	Folk_Ruin	plain	3		That'll take more than a mother's needle.	Même l'aiguille d'une mère suffira pas.
+a0363	Folk_Ruin	plain	3		A potato sack would be a kindness.	Un sac à patates serait un geste charitable.
+a0364	Folk_Ruin	plain	3		I think your armour's given up on you.	Je crois que ton armure a renoncé à toi.
+a0365	Folk_Ruin	plain	3		Well, there's less to wash.	Bon, ça fait moins à laver.
+a0366	Folk_Ruin	plain	3		Is this a warning to the rest of us?	C'est un avertissement pour nous autres ?
+a0367	Folk_Ruin	plain	3		I hope it's a short walk home.	J'espère que tu habites tout près.
+a0368	Folk_Ruin	plain	3		I wouldn't know which end to mend.	Je saurais pas quel bout raccommoder.
+a0369	Folk_Ruin	plain	3		Was that meant to come apart for travel?	C'était démontable pour le voyage ?
+a0370	Folk_Ruin	plain	3		I thought the smiths were on strike.	Je me demandais si les forgerons faisaient grève.
+a0371	Folk_Ruin	plain	3		Where in the world did the middle go?	Où diable est passé le milieu ?
+a0372	Folk_Ruin	plain	3		Your shadow's better dressed.	Ton ombre est mieux habillée.
+a0373	Folk_Ruin	plain	3		Don't stand too near a candle.	Reste loin des bougies.
+a0374	Folk_Ruin	plain	3		That set's ready for its funeral.	Cet ensemble attend ses funérailles.
+a0375	Folk_Ruin	plain	3		I hope you got out what you went in for.	J'espère que tu as trouvé ce que tu cherchais là-dedans.
+p0001	Guard_Any	kind	1		Careful out there. That armour won't take another beating.	Fais attention. Cette armure ne tiendra pas un coup de plus.
+p0002	Guard_Any	kind	2		Glad you're still standing. Your armour isn't.	Ça fait plaisir de te voir debout. Ton armure, elle, ne l'est plus.
+p0003	Guard_Any	kind	1		There's a smith in most towns. Go and see one, please.	Il y a un forgeron dans presque chaque ville. Va en voir un, s'il te plaît.
+p0004	Guard_Any	teasing	1		Let me guess. You were winning.	Laisse-moi deviner. Tu étais en train de gagner.
+p0005	Guard_Any	teasing	2		I've seen scarecrows better protected.	J'ai vu des épouvantails mieux protégés.
+p0006	Guard_Any	teasing	2		Is that armour, or did you roll through a scrapyard?	C'est une armure, ou tu as roulé dans la ferraille ?
+p0007	Guard_Any	teasing	1		I used to laugh at gear like that. I still do.	Avant, je riais d'un équipement pareil. Maintenant aussi.
+p0008	Guard_Any	unkind	2		Move along. You're scaring the merchants.	Circule. Tu fais peur aux marchands.
+p0009	Guard_Any	unkind	2		If bandits come, stand behind me. You'd only be in the way.	Si des bandits arrivent, mets-toi derrière moi. Tu ne ferais que gêner.
+p0010	Guard_Any	unkind	1		They'll let anyone carry a sword these days.	On laisse vraiment n'importe qui porter une épée, de nos jours.
+p0151	Guard_Any	kind	2		Easy now. You're safe inside these walls.	Doucement. Tu es en sécurité entre ces murs.
+p0152	Guard_Any	kind	2		If you need an escort to the forge, just ask.	Si tu veux une escorte jusqu'à la forge, demande.
+p0153	Guard_Any	kind	2		My captain would want to know what did that.	Mon capitaine voudrait savoir ce qui t'a fait ça.
+p0154	Guard_Any	kind	1		I've stood where you're standing. It gets better.	J'ai connu ça, moi aussi. Ça finit par aller mieux.
+p0155	Guard_Any	kind	2		Whoever did that, point me at them.	Montre-moi qui t'a fait ça, je m'en occupe.
+p0156	Guard_Any	kind	2		Take the main road. You're in no state for shortcuts.	Prends la grande route. Tu n'es pas en état pour les raccourcis.
+p0157	Guard_Any	teasing	2		Is there a law against that armour? There should be.	Il y a une loi contre cette armure ? Il devrait y en avoir une.
+p0158	Guard_Any	teasing	3		Halt! Oh. I thought you were a pile of scrap moving on its own.	Halte ! Oh. J'ai cru que c'était un tas de ferraille qui marchait.
+p0159	Guard_Any	teasing	1		My shift was boring until you walked by.	Ma garde était ennuyeuse avant que tu passes.
+p0160	Guard_Any	teasing	2	shoulder	We found a pauldron on the road. Is it yours?	On a trouvé une épaulière sur la route. C'est à toi ?
+p0161	Guard_Any	teasing	3		I'd search you, but I can already see everything.	Je te fouillerais bien, mais on voit déjà tout.
+p0162	Guard_Any	teasing	1		Did the stairs attack you again?	Encore une bagarre avec les escaliers ?
+p0163	Guard_Any	teasing	2		I'd arrest whoever made that armour, but I feel sorry for them.	J'arrêterais bien qui a fait cette armure, mais j'ai pitié.
+p0164	Guard_Any	unkind	3		No begging in the street.	Interdit de mendier dans la rue.
+p0165	Guard_Any	unkind	2		I've thrown better gear in the river.	J'ai jeté du meilleur équipement dans la rivière.
+p0166	Guard_Any	unkind	1		You call yourself a fighter?	Et tu prétends savoir te battre ?
+p0167	Guard_Any	unkind	2		Keep walking. You're lowering the guard's reputation.	Avance. Tu fais honte à toute la garde.
+p0168	Guard_Any	unkind	3		If you collapse, do it outside the gate.	Si tu t'écroules, fais-le de l'autre côté de la porte.
+p0169	Guard_Any	unkind	3		Our recruits last longer than that armour did.	Nos recrues tiennent plus longtemps que ton armure.
+p0011	Smith_Any	kind	1		Don't worry. I've mended worse. Not often, but I have.	Ne t'en fais pas. J'ai déjà réparé pire. Pas souvent, mais c'est arrivé.
+p0012	Smith_Any	kind	1		Sit down, take it off, and let me work.	Assieds-toi, enlève ça et laisse-moi travailler.
+p0013	Smith_Any	kind	1		Good steel remembers its shape. We'll help it along.	Le bon acier se souvient de sa forme. On va l'aider un peu.
+p0014	Smith_Any	teasing	2		Did you fight the dragon, or did you let it chew?	Tu as combattu le dragon, ou tu l'as laissé mâcher ?
+p0015	Smith_Any	teasing	1		Keep this up and I'll name my new forge after you.	Continue comme ça, et je donnerai ton nom à ma nouvelle forge.
+p0016	Smith_Any	teasing	3		I make armour. I don't work miracles. Well, not for free.	Je fais des armures, pas des miracles. Enfin, pas gratuitement.
+p0017	Smith_Any	unkind	2		Someone made that with care, and look what you did to it.	Quelqu'un a fabriqué ça avec soin, et regarde ce que tu en as fait.
+p0018	Smith_Any	unkind	1		My apprentice treats scrap better than you treat armour.	Mon apprenti traite mieux la ferraille que toi ton armure.
+p0019	Smith_Any	unkind	1		You don't deserve good steel.	Tu ne mérites pas du bon acier.
+p0170	Smith_Any	kind	1		Let me see. Ah. Someone hit you very hard.	Fais voir. Ah. Le coup a dû être terrible.
+p0171	Smith_Any	kind	1		That dent should have been your ribs. Be grateful.	Cette bosse aurait dû être tes côtes. Tu as eu de la chance.
+p0172	Smith_Any	kind	1		Leave it with me. Go and eat something.	Laisse-la-moi. Va manger quelque chose.
+p0173	Smith_Any	kind	3		Good armour dies so you don't have to.	Une bonne armure meurt à ta place. Elle est faite pour ça.
+p0174	Smith_Any	kind	3		I can save it. Most of it.	Je peux la sauver. La plus grande partie.
+p0175	Smith_Any	teasing	1		I could hear that armour crying from here.	J'entendais cette armure pleurer d'ici.
+p0176	Smith_Any	teasing	3		Should I mend it, or say a few words over it?	Je la répare, ou je dis quelques mots sur sa tombe ?
+p0177	Smith_Any	teasing	2		There's more hole than armour. I charge by the hole.	Il y a plus de trous que d'armure. Je fais payer au trou.
+p0178	Smith_Any	teasing	1		Ah, my favourite customer. My purse was getting light.	Ah, te revoilà, toi qui me fais vivre. Ma bourse devenait légère.
+p0179	Smith_Any	teasing	3		You bring it in pieces and expect it back in one. Every time.	Tu l'apportes en morceaux et tu la veux entière. À chaque fois.
+p0180	Smith_Any	teasing	1		Were you using it as a shield, a plough, or both?	Tu t'en es servi comme bouclier, comme charrue, ou les deux ?
+p0181	Smith_Any	teasing	1		I've seen anvils with fewer dents.	J'ai vu des enclumes moins cabossées.
+p0182	Smith_Any	unkind	3		I'd melt it down, but the furnace has standards.	Je la ferais bien fondre, mais mon four a sa fierté.
+p0183	Smith_Any	unkind	1		Whoever taught you to fight owes me an apology.	La personne qui t'a appris à te battre me doit des excuses.
+p0184	Smith_Any	unkind	1		Don't blame the steel. The steel did its part.	N'accuse pas l'acier. L'acier a fait son travail.
+p0185	Smith_Any	unkind	3		Months of work, ruined in one afternoon. Congratulations.	Des mois de travail, perdus en un après-midi. Félicitations.
+p0020	Merchant_Any	kind	2		Are you all right? Sit a moment before you buy anything.	Tout va bien ? Assieds-toi un instant avant d'acheter quoi que ce soit.
+p0021	Merchant_Any	kind	2		I'd rather sell you bandages than a coffin.	Je préfère te vendre des bandages qu'un cercueil.
+p0022	Merchant_Any	teasing	3		I have some fine sacks. They'd cover you better.	J'ai de très beaux sacs. Ils te couvriraient mieux.
+p0023	Merchant_Any	teasing	2		Selling that by the piece, are you?	Tu la vends au morceau, cette armure ?
+p0024	Merchant_Any	teasing	2		I'll give you two septims. One is out of pity.	Je t'en donne deux septims. Dont un par pitié.
+p0025	Merchant_Any	unkind	2		Don't lean on the counter. You're shedding.	Ne t'appuie pas sur le comptoir. Tu perds des morceaux.
+p0026	Merchant_Any	unkind	1		If you can't afford a smith, you can't afford me.	Si tu ne peux pas te payer un forgeron, tu ne peux pas me payer non plus.
+p0027	Merchant_Any	unkind	3		Please leave before customers think I sold you that.	Va-t'en, avant que les clients croient que je t'ai vendu ça.
+p0186	Merchant_Any	kind	3		Take this cloth. No, keep your coin. Take it.	Prends ce tissu. Non, garde ton argent. Prends-le.
+p0187	Merchant_Any	kind	1		You've had a hard road. I'll give you a fair price today.	Ta route a été dure. Aujourd'hui, je te fais un prix honnête.
+p0188	Merchant_Any	kind	2		Come in, come in. Mind the sharp bits.	Entre, entre. Attention aux bords coupants.
+p0189	Merchant_Any	teasing	1		Everything here is in one piece. Try to keep it so.	Ici, tout est en un seul morceau. Essaie de ne rien changer.
+p0190	Merchant_Any	teasing	2		I sell needles and thread. You'll want all of them.	Je vends du fil et des aiguilles. Il te faudra tout le stock.
+p0191	Merchant_Any	teasing	2		A fine set! Where is the rest of it?	Bel ensemble ! Et le reste, il est où ?
+p0192	Merchant_Any	teasing	2		I could use that as a colander.	Ça me ferait une bonne passoire.
+p0193	Merchant_Any	teasing	1		Business must be dangerous. For you, I mean.	Les affaires sont dangereuses. Pour toi, je veux dire.
+p0194	Merchant_Any	unkind	1		You break it, you pay for it. And you look like you break things.	Qui casse paie. Et tu as l'air de casser beaucoup de choses.
+p0195	Merchant_Any	unkind	2		No credit. Not for someone who may not live until Tirdas.	Pas de crédit. Pas pour quelqu'un qui ne verra peut-être pas Tirdas.
+p0196	Merchant_Any	unkind	1		Show me your gold before you touch anything.	Montre ton or avant de toucher quoi que ce soit.
+p0197	Merchant_Any	unkind	1		I have a reputation. Hurry up.	J'ai une réputation, moi. Dépêche-toi.
+p0028	Follower_Any	kind	2		Stay close to me until that's mended.	Reste près de moi tant que ce n'est pas réparé.
+p0029	Follower_Any	kind	1		You took hits meant for me. I won't forget it.	Tu as pris des coups qui m'étaient destinés. Je ne l'oublierai pas.
+p0030	Follower_Any	kind	3		I can carry the pieces, if you want.	Je peux porter les morceaux, si tu veux.
+p0031	Follower_Any	kind	3		Breathe. We're alive. Armour can be replaced.	Respire. On est en vie. Une armure, ça se remplace.
+p0032	Follower_Any	kind	2		You scared me back there.	Tu m'as fait peur, tout à l'heure.
+p0033	Follower_Any	teasing	1		You know you're allowed to dodge, right?	Tu sais que tu as le droit d'esquiver, hein ?
+p0034	Follower_Any	teasing	3		At this rate I'll be guarding a pile of rags.	À ce rythme, je vais finir par protéger un tas de chiffons.
+p0035	Follower_Any	teasing	1		Next time, hit them with your sword, not with your face.	La prochaine fois, frappe-les avec ton épée, pas avec ta tête.
+p0036	Follower_Any	teasing	2		I left you alone for one moment.	J'ai regardé ailleurs un seul instant.
+p0037	Follower_Any	unkind	2		I followed a hero. Where did they go?	Je suivais un héros. Où est-il passé ?
+p0038	Follower_Any	unkind	2		If you die in that, I'm keeping your gold.	Si tu meurs là-dedans, je garde ton or.
+p0039	Follower_Any	unkind	1		I'm not being paid enough for this.	On ne me paie pas assez cher pour ça.
+p0198	Follower_Any	kind	1		Let me look at that. Does it hurt when you breathe?	Laisse-moi regarder. Ça fait mal quand tu respires ?
+p0199	Follower_Any	kind	1		We'll rest here if you need to. I'll keep watch.	On se repose ici si tu veux. Je monte la garde.
+p0200	Follower_Any	kind	1		You don't have to take every blow yourself, you know.	Tu n'as pas à prendre tous les coups, tu sais.
+p0201	Follower_Any	kind	3		Take my cloak. I'm warm enough.	Prends ma cape. J'ai assez chaud.
+p0202	Follower_Any	kind	3		I'd follow you even in rags. But please, not in rags.	Je te suivrais même en haillons. Mais s'il te plaît, pas en haillons.
+p0203	Follower_Any	kind	1		Next time, I go in first. No arguments.	La prochaine fois, je passe devant. Pas de discussion.
+p0204	Follower_Any	kind	1		You were brave today. Foolish, but brave.	Tu as eu du courage, aujourd'hui. De la folie aussi, mais du courage.
+p0205	Follower_Any	kind	1		Let me tighten that strap before it falls off.	Laisse-moi resserrer cette sangle avant qu'elle lâche.
+p0206	Follower_Any	kind	1		I've seen you walk away from worse.	Je t'ai vu te relever de bien pire.
+p0207	Follower_Any	teasing	2		I counted the holes. Do you want to know?	J'ai compté les trous. Tu veux savoir combien ?
+p0208	Follower_Any	teasing	1		Good plan, letting them tire themselves out on you.	Bon plan, les laisser se fatiguer sur toi.
+p0209	Follower_Any	teasing	2	greave	I found your knee plate. And your dignity, I think.	J'ai retrouvé ta genouillère. Et ta dignité, je crois.
+p0210	Follower_Any	teasing	1		You clank on both sides now. It's almost a tune.	Tu grinces des deux côtés, maintenant. C'est presque une chanson.
+p0211	Follower_Any	teasing	3		When I tell this story, you'll be wearing more.	Quand je raconterai cette histoire, tu porteras plus de vêtements.
+p0212	Follower_Any	teasing	2		Are you shedding for the season?	Tu mues ? C'est la saison ?
+p0213	Follower_Any	teasing	2		I could walk a horse through that gap.	Je pourrais faire passer un cheval par ce trou.
+p0214	Follower_Any	teasing	3		The enemy ran out of places to hit.	Les ennemis ne savaient plus où frapper.
+p0215	Follower_Any	unkind	1		Try blocking. I hear it's all the rage.	Essaie de parer. Il paraît que ça se fait beaucoup.
+p0216	Follower_Any	unkind	1		I've trained goats with better footwork.	J'ai dressé des chèvres qui bougeaient mieux que toi.
+p0217	Follower_Any	unkind	2		You're slowing us down, and you're loud.	Tu nous ralentis, et tu fais du bruit.
+p0218	Follower_Any	unkind	1		Maybe I should lead for a while.	Je devrais peut-être prendre la tête un moment.
+p0219	Follower_Any	unkind	1		Every fight, the same thing. Do you ever learn?	À chaque combat, la même chose. Tu apprends, parfois ?
+p0040	Folk_Any	kind	3		Oh, you poor thing. Who did this to you?	Oh, par pitié, qui t'a fait ça ?
+p0041	Folk_Any	kind	3		Do you need help? There's a healer not far from here.	Tu as besoin d'aide ? Il y a quelqu'un qui soigne, pas loin d'ici.
+p0042	Folk_Any	kind	2		My brother came home like that once. He was lucky too.	Mon frère est rentré comme ça, un jour. Lui aussi a eu de la chance.
+p0043	Folk_Any	kind	1		Thank you for fighting. Someone has to.	Merci de te battre. Il faut bien que quelqu'un le fasse.
+p0044	Folk_Any	kind	1		Rest a while. The road will still be there tomorrow.	Repose-toi un peu. La route sera encore là demain.
+p0045	Folk_Any	kind	1		You fought hard. Anyone can see that.	Tu t'es battu dur. Ça se voit.
+p0046	Folk_Any	kind	2		May the gods watch over you. Your armour certainly can't.	Que les dieux veillent sur toi. Ton armure ne peut plus le faire.
+p0047	Folk_Any	teasing	1		Did you lose a bet?	Tu as perdu un pari ?
+p0048	Folk_Any	teasing	2		Is that the new fashion in Solitude?	C'est la nouvelle mode à Solitude ?
+p0049	Folk_Any	teasing	1		The mudcrabs won again, I see.	Les vasards ont encore gagné, à ce que je vois.
+p0050	Folk_Any	teasing	1		My goat looks more dangerous than you.	Ma chèvre a l'air plus dangereuse que toi.
+p0051	Folk_Any	teasing	2		Nice holes. Good for the summer.	Jolis trous. C'est pratique, l'été.
+p0052	Folk_Any	teasing	1		I hope the other one looks worse.	J'espère que l'autre est dans un pire état.
+p0053	Folk_Any	teasing	3		Did you pay for all of that armour, or just the half?	Tu as payé toute l'armure, ou seulement la moitié ?
+p0054	Folk_Any	teasing	3		I'd say keep your chin up, but I can see too much already.	Je te dirais bien de garder la tête haute, mais j'en vois déjà trop.
+p0055	Folk_Any	teasing	3		Somewhere, a bear is wearing the rest of it.	Quelque part, un ours porte le reste.
+p0056	Folk_Any	unkind	1		Pathetic.	Pitoyable.
+p0057	Folk_Any	unkind	1		And they say you're the one who'll save us.	Et on raconte que c'est toi qui vas nous sauver.
+p0058	Folk_Any	unkind	1		Don't stand so close. You smell of defeat.	Ne reste pas si près. Tu sens la défaite.
+p0059	Folk_Any	unkind	1		A real warrior would be ashamed.	Un vrai guerrier aurait honte.
+p0060	Folk_Any	unkind	3		You look like something the wolves gave up on.	On dirait un repas que même les loups ont laissé.
+p0061	Folk_Any	unkind	3		Beggars dress better than you.	Même les mendiants s'habillent mieux que toi.
+p0062	Folk_Any	unkind	3		Go and bleed somewhere else.	Va saigner ailleurs.
+p0063	Folk_Any	unkind	3		I've stepped in things that looked better.	J'ai marché dans des choses plus belles que ça.
+p0064	Folk_Any	afraid	3		Whatever did that... it isn't coming here, is it?	La chose qui a fait ça... elle ne vient pas par ici, hein ?
+p0065	Folk_Any	afraid	3		Please tell me it's dead.	Dis-moi que c'est mort, par pitié.
+p0066	Folk_Any	afraid	3		I don't want to know. No, really. Don't tell me.	Je ne veux pas savoir. Non, vraiment. Ne me le dis pas.
+p0067	Folk_Any	afraid	3		I'm locking my door tonight.	Cette nuit, je ferme ma porte à clé.
+p0220	Folk_Any	kind	3		Here, sit on this bench. Catch your breath.	Viens t'asseoir sur ce banc. Reprends ton souffle.
+p0221	Folk_Any	kind	2		I have some soup left. You look like you need it.	Il me reste de la soupe. Tu as l'air d'en avoir besoin.
+p0222	Folk_Any	kind	1		You kept us safe, didn't you? Thank you.	Tu nous as protégés, pas vrai ? Merci.
+p0223	Folk_Any	kind	2		My mother could sew that for you.	Ma mère pourrait te recoudre ça.
+p0224	Folk_Any	kind	2		I'll pray for you tonight.	Je prierai pour toi, ce soir.
+p0225	Folk_Any	kind	1		The children call you a hero. I see why.	Les enfants disent que tu es leur héros. Je comprends pourquoi.
+p0226	Folk_Any	kind	1		Don't let anyone laugh at you. You earned those marks.	Ne laisse personne se moquer. Ces marques, tu les as méritées.
+p0227	Folk_Any	kind	1		You must be so tired.	Tu dois être à bout de forces.
+p0228	Folk_Any	kind	2		Scars heal. Steel mends. You'll be all right.	Les cicatrices guérissent, l'acier se répare. Ça va aller.
+p0229	Folk_Any	kind	1		Did you eat today? You should eat.	Tu as mangé, aujourd'hui ? Il faut manger.
+p0230	Folk_Any	teasing	3		Is there a person in there, or just draughts?	Il y a quelqu'un là-dedans, ou juste des courants d'air ?
+p0231	Folk_Any	teasing	3		I had a chair that looked like that. We burned it.	J'avais une chaise dans cet état. On l'a brûlée.
+p0232	Folk_Any	teasing	2		Did you fall down the seven thousand steps? All of them?	Tu as dévalé les sept mille marches ? Toutes ?
+p0233	Folk_Any	teasing	2		You're letting the wind in.	Tu laisses entrer le vent.
+p0234	Folk_Any	teasing	1		My grandmother's kettle has fewer dents.	La bouilloire de ma grand-mère est moins cabossée.
+p0235	Folk_Any	teasing	1		Are you the one they use for target practice?	C'est toi qu'ils utilisent pour s'entraîner au tir ?
+p0236	Folk_Any	teasing	2		It's a bold look. Not a good one.	C'est un style osé. Pas réussi, mais osé.
+p0237	Folk_Any	teasing	3		You've got a little armour on your holes.	Tu as un peu d'armure autour de tes trous.
+p0238	Folk_Any	teasing	2		Wait, don't tell me. A chicken.	Attends, ne dis rien. Une poule.
+p0239	Folk_Any	teasing	1		If you're hiding from someone, that won't help.	Si tu te caches de quelqu'un, ça ne va pas t'aider.
+p0240	Folk_Any	teasing	2		Is it contagious?	C'est contagieux ?
+p0241	Folk_Any	teasing	2		I'd ask who won, but I have eyes.	Je te demanderais bien qui a gagné, mais j'ai des yeux.
+p0242	Folk_Any	teasing	3		You could hang laundry on all those bits.	On pourrait étendre du linge sur tous ces bouts.
+p0243	Folk_Any	teasing	2		Did a giant use you to play a game?	Un géant s'est servi de toi pour jouer ?
+p0244	Folk_Any	teasing	1		That armour has seen things. Mostly the ground.	Cette armure en a vu, des choses. Surtout le sol.
+p0245	Folk_Any	teasing	3		You should charge people to look.	Tu devrais faire payer pour regarder.
+p0246	Folk_Any	teasing	3		Well, the boots are nice.	Bon, au moins les bottes sont jolies.
+p0247	Folk_Any	teasing	3		Nothing a miracle couldn't fix.	Rien qu'un miracle ne puisse arranger.
+p0248	Folk_Any	unkind	3		Ugh. Look away, children.	Beurk. Regardez ailleurs, les enfants.
+p0249	Folk_Any	unkind	2		You bring bad luck, walking around like that.	Tu portes malheur, à te promener comme ça.
+p0250	Folk_Any	unkind	3		Somebody should put you out of your misery.	Quelqu'un devrait abréger tes souffrances.
+p0251	Folk_Any	unkind	2		All that fighting, and nothing to show for it.	Tant de combats, et rien pour le montrer.
+p0252	Folk_Any	unkind	1		You fight like you dress. Badly.	Tu te bats comme tu t'habilles. Mal.
+p0253	Folk_Any	unkind	1		Heroes win. What does that make you?	Les héros gagnent. Alors toi, tu es quoi ?
+p0254	Folk_Any	unkind	2		I've met corpses with more pride.	J'ai croisé des cadavres plus fiers que toi.
+p0255	Folk_Any	unkind	1		Don't talk to me. Someone might see us.	Ne me parle pas. On pourrait nous voir.
+p0256	Folk_Any	unkind	2		If that's our protector, I'm moving to Morrowind.	Si c'est ça qui nous protège, je déménage en Morrowind.
+p0257	Folk_Any	unkind	2		You should have stayed down.	Tu aurais dû rester à terre.
+p0258	Folk_Any	unkind	3		Keep your filth away from my door.	Garde ta crasse loin de ma porte.
+p0259	Folk_Any	unkind	2		What a waste of good iron.	Quel gâchis de bon fer.
+p0260	Folk_Any	unkind	3		I'd spit on it, but it might fall apart.	Je cracherais bien dessus, mais elle s'écroulerait.
+p0261	Folk_Any	unkind	3		The skeevers have better manners, and better armour.	Les ragnards ont de meilleures manières, et une meilleure armure.
+p0262	Folk_Any	afraid	3		Is it following you? Tell me it isn't following you.	Ça te suit ? Dis-moi que ça ne te suit pas.
+p0263	Folk_Any	afraid	2		That's a lot of claw marks. So many claw marks.	Il y a beaucoup de marques de griffes. Vraiment beaucoup.
+p0264	Folk_Any	afraid	3		I knew we should have built a higher wall.	Je savais qu'il fallait un mur plus haut.
+p0265	Folk_Any	afraid	3		You lived through that? What did the other one look like?	Tu as survécu à ça ? Et l'autre, il ressemblait à quoi ?
+p0266	Folk_Any	afraid	3		I'm not leaving the house for a month.	Je ne sors plus de chez moi pendant un mois.
+p0267	Folk_Any	afraid	3		Shh. Don't say its name.	Chut. Ne dis pas son nom.
+p0268	Folk_Any	afraid	3		My cousin went up that road this morning.	Mon cousin a pris cette route ce matin.
+p0363	Soldier	kind	0		Good to see someone who holds the line.	Ça fait du bien de voir quelqu'un qui tient la ligne.
+p0364	Soldier	kind	2		The quartermaster might have a spare. Tell him I sent you.	L'intendant en a peut-être une de rechange. Dis-lui que tu viens de ma part.
+p0365	Soldier	teasing	2		Which side are you on? I can't tell anymore.	Tu es dans quel camp ? On ne voit plus rien.
+p0366	Soldier	teasing	0		Inspection would have killed you before the enemy did.	L'inspection aurait eu ta peau avant l'ennemi.
+p0367	Soldier	unkind	2		Deserters look like that.	Les déserteurs ont cette allure.
+p0368	Soldier	unkind	0		In my unit you'd be digging latrines.	Dans mon unité, tu creuserais les latrines.
+p0369	Mage	kind	0		A simple ward would have stopped that. I could teach you.	Une simple protection aurait arrêté ça. Je pourrais t'apprendre.
+p0370	Mage	teasing	3		Fascinating. It has stopped being armour.	Fascinant. Ce n'est même plus une armure.
+p0371	Mage	teasing	0		Have you considered not being hit?	As-tu pensé à ne pas te faire toucher ?
+p0372	Mage	teasing	0	metal	Metal. How quaint. And how broken.	Du métal. Comme c'est charmant. Et comme c'est cassé.
+p0373	Mage	unkind	0		This is why we use our minds.	Voilà pourquoi nous nous servons de notre tête.
+p0374	Mage	unkind	0		Do not touch the books with those hands.	Ne touche pas aux livres avec ces mains.
+p0375	Bard	kind	0		Songs are made of days like yours.	Les chansons naissent de journées comme la tienne.
+p0376	Bard	kind	0		Tell me everything. I'll make it rhyme.	Raconte-moi tout. Je le mettrai en vers.
+p0377	Bard	teasing	3		I need a rhyme for ruined. Stand still a moment.	Je cherche une rime à délabré. Ne bouge pas un instant.
+p0378	Bard	teasing	2	shoulder	I'll call it The Ballad of the Missing Pauldron.	Je l'appellerai la Ballade de l'épaulière perdue.
+p0379	Bard	teasing	0		In my version, you win.	Dans ma version, tu gagnes.
+p0380	Bard	unkind	0		Nobody sings about the one who lost.	Personne ne chante les perdants.
+p0381	Beggar	kind	3		You look worse than me. Here, have a septim.	Tu as l'air pire que moi. Tiens, prends un septim.
+p0382	Beggar	kind	3		There's a dry corner here, if you need it.	Il y a un coin au sec, ici, si tu en as besoin.
+p0383	Beggar	teasing	3		This is my street. Find your own.	C'est ma rue. Trouve la tienne.
+p0384	Beggar	teasing	3		New to this? Hold your hand out lower.	Tu débutes ? Tends la main un peu plus bas.
+p0385	Beggar	teasing	3		I'd ask you for a coin, but I'd feel bad.	Je te demanderais bien une pièce, mais j'aurais honte.
+p0386	Worker	kind	0		Sit down, there's bread. You can mend fences later.	Assieds-toi, il y a du pain. Les clôtures attendront.
+p0387	Worker	kind	2		That was a bear, wasn't it? I know those claws.	C'était un ours, hein ? Je connais ces griffes.
+p0388	Worker	teasing	3		I could stuff you and put you in the field.	Je pourrais te remplir de paille et te mettre dans le champ.
+p0389	Worker	teasing	0		My cows would laugh, if they could.	Mes vaches riraient, si elles pouvaient.
+p0390	Worker	teasing	0	metal	I dig iron out of the ground, and you put it back there.	Moi, je sors le fer de la terre. Toi, tu l'y remets.
+p0391	Worker	unkind	0		Real work would have made you tougher.	Du vrai travail t'aurait endurci.
+p0439	Noble	kind	0		Such courage deserves better steel. Ask for my smith.	Un tel courage mérite un meilleur acier. Va voir mon forgeron.
+p0440	Noble	teasing	0		How rustic.	Comme c'est rustique.
+p0441	Noble	teasing	0		Is that what the common folk are wearing now?	C'est donc ça que portent les petites gens, maintenant ?
+p0442	Noble	unkind	2		Guards! Someone has let the rabble in.	Gardes ! Quelqu'un a laissé entrer la racaille.
+p0443	Noble	unkind	0		Do not brush against my clothes.	Ne frôle pas mes vêtements.
+p0444	Noble	unkind	2		My servants wear better to clean the stables.	Mes domestiques s'habillent mieux pour nettoyer l'écurie.
+p0093	HelmetSplit	kind	0		Your helmet's split. How is your head?	Ton casque est fendu. Et ta tête, ça va ?
+p0094	HelmetSplit	kind	0		That helmet saved your life. Thank it, then replace it.	Ce casque t'a sauvé la vie. Remercie-le, puis remplace-le.
+p0095	HelmetSplit	teasing	0		Half a helmet. For half a brain?	Un demi-casque. Pour un demi-cerveau ?
+p0097	HelmetSplit	unkind	0		Nothing important was hit, I'm sure.	Rien d'important n'a été touché, à mon avis.
+p0301	HelmetSplit	kind	0		How many fingers am I holding up?	Combien de doigts je te montre ?
+p0302	HelmetSplit	kind	0		A little to the left, and we wouldn't be talking.	Un peu plus à gauche, et on ne se parlerait plus.
+p0303	HelmetSplit	teasing	0		That helmet is a bowl now. Are you hungry?	Ce casque est devenu un bol. Tu as faim ?
+p0304	HelmetSplit	teasing	0		Your head has a window.	Ta tête a une fenêtre.
+p0306	HelmetSplit	unkind	0		They split it looking for something inside.	On l'a fendu pour voir s'il y avait quelque chose dedans.
+a0376	HelmetSplit	plain	0		That crack runs right over the crown.	La fente passe en plein sur le sommet.
+a0377	HelmetSplit	plain	0		Hear a whistle when you turn?	Ça siffle quand tu tournes la tête ?
+a0378	HelmetSplit	plain	0		You've got a second visor up top.	Tu as une deuxième visière là-haut.
+a0379	HelmetSplit	plain	0		Can you see past that bent rim?	Tu vois quelque chose derrière ce bord tordu ?
+a0380	HelmetSplit	plain	0		Someone tried to open you like a nut.	On a voulu t'ouvrir comme une noix.
+a0381	HelmetSplit	plain	0		That helm's pinching your ear.	Ce casque te pince l'oreille.
+a0382	HelmetSplit	plain	0		Take it off before it takes hair with it.	Retire-le avant qu'il t'arrache les cheveux.
+a0383	HelmetSplit	plain	0		There's a sliver pointing inward.	Un éclat pointe vers l'intérieur.
+a0384	HelmetSplit	plain	0		Does daylight come in through the top?	Le jour passe par le haut ?
+a0385	HelmetSplit	plain	0		Your helm's got a parting now.	Ton casque a une raie maintenant.
+a0386	HelmetSplit	plain	0		How's the view through the new slit?	Elle est belle, la vue par la nouvelle fente ?
+a0387	HelmetSplit	plain	0		I'd check the skull under that split.	Je vérifierais le crâne sous cette fente.
+a0388	HelmetSplit	plain	0		The two halves don't agree anymore.	Les deux moitiés s'entendent plus.
+a0389	HelmetSplit	plain	0		That bell's been rung for the last time.	Cette cloche a sonné pour la dernière fois.
+a0390	HelmetSplit	plain	0		There's hair poking through the crack.	Des cheveux passent par la fente.
+a0391	HelmetSplit	plain	0		You've taken a high cut there.	Tu as pris un coup de taille en hauteur.
+a0392	HelmetSplit	plain	0		That split's going to spread when you strap it.	La fente va s'élargir quand tu serreras la sangle.
+a0393	HelmetSplit	plain	0		Can you get it past your ears?	Tu arrives à le faire passer par-dessus tes oreilles ?
+a0394	HelmetSplit	plain	0		I see why you tilt your head.	Je comprends pourquoi tu penches la tête.
+a0395	HelmetSplit	plain	0		One more tap and you'll have two bowls.	Encore un coup et tu auras deux bols.
+a0396	HelmetSplit	plain	0		I hope that ridge was there before.	J'espère que cette bosse était là avant.
+a0397	HelmetSplit	plain	0		Your helm's smiling down the middle.	Ton casque sourit par le milieu.
+a0398	HelmetSplit	plain	0		Looks like an axe found the centre.	On dirait qu'une hache a trouvé le centre.
+a0399	HelmetSplit	plain	0		A finger's width from your scalp.	À un doigt du cuir chevelu.
+a0400	HelmetSplit	plain	0		The smith'll need your head for a mould.	Le forgeron aura besoin de ta tête comme moule.
+p0096	HelmetLost	teasing	0		At least now we can see your face. Pity.	Au moins, on voit ton visage. Dommage.
+p0305	HelmetLost	teasing	0		I preferred you with the helmet on.	Je te préférais avec le casque.
+a0401	HelmetLost	plain	0		So that's what you look like.	Alors c'est ça, ton visage.
+a0402	HelmetLost	plain	0		I'd send someone back for the helm.	J'enverrais quelqu'un chercher le casque.
+a0403	HelmetLost	plain	0		You look shorter without it.	Sans lui, tu perds en hauteur.
+a0404	HelmetLost	plain	0		Now the wind knows your name.	Maintenant le vent connaît ton nom.
+a0405	HelmetLost	plain	0		That's a bad trade for a better view.	Cher payé pour une meilleure vue.
+a0406	HelmetLost	plain	0		Did it roll downhill?	Il a dévalé la pente ?
+a0407	HelmetLost	plain	0		Your ears are on their own now.	Tes oreilles se débrouillent toutes seules maintenant.
+a0408	HelmetLost	plain	0		You kept the head. Good choice.	Tu as gardé la tête. Bon choix.
+a0409	HelmetLost	plain	0	horns	I almost miss the horns.	Les cornes me manquent presque.
+a0410	HelmetLost	plain	0		Put a hood on till you find another.	Mets une capuche en attendant d'en trouver un autre.
+a0411	HelmetLost	plain	0		Had to leave the bucket behind?	Tu as dû abandonner le seau ?
+a0412	HelmetLost	plain	0		I can hear you much better now.	Je t'entends bien mieux maintenant.
+a0413	HelmetLost	plain	0		That strap mark's all that's left.	Il reste que la marque de la jugulaire.
+a0414	HelmetLost	plain	0		You'll feel the first drop of rain.	Tu sentiras la première goutte de pluie.
+a0415	HelmetLost	plain	0		Do you know where it landed?	Tu sais où il est retombé ?
+a0416	HelmetLost	plain	0		At least you can scratch your nose.	Au moins, tu peux te gratter le nez.
+a0417	HelmetLost	plain	0		Your hair's still shaped like a helm.	Tes cheveux ont gardé la forme du casque.
+a0418	HelmetLost	plain	0		Easy pickings for a stone thrower.	Une cible facile pour les lanceurs de pierres.
+a0419	HelmetLost	plain	0		Somewhere a fox has a fine new den.	Quelque part, un renard a une belle tanière neuve.
+a0420	HelmetLost	plain	0		No steel between you and the sky.	Plus d'acier entre le ciel et toi.
+a0421	HelmetLost	plain	0		You look oddly familiar without that helm.	Sans ce casque, ton visage me dit quelque chose.
+a0422	HelmetLost	plain	0		The next one needs a stronger strap.	Il faudra une meilleure jugulaire au prochain.
+a0423	HelmetLost	plain	0		You'll hear the arrows sooner, at least.	Au moins, tu entendras les flèches plus tôt.
+a0424	HelmetLost	plain	0		Bare head on a day like this?	Tête nue par une journée pareille ?
+a0425	HelmetLost	plain	0		The expensive bit's still on your shoulders.	Le plus précieux est encore sur tes épaules.
+p0098	Chest	kind	2		Here, cover yourself. You'll catch your death.	Tiens, couvre-toi. Tu vas attraper la mort.
+p0099	Chest	teasing	2		You seem to have lost your front.	On dirait que tu as perdu le devant.
+p0100	Chest	teasing	2		The idea is to keep the chest inside the armour.	Normalement, le torse se met à l'intérieur de l'armure.
+p0101	Chest	unkind	2		Cover up. There are children here.	Couvre-toi. Il y a des enfants, ici.
+p0307	Chest	kind	2		An inch deeper and you'd be dead. Get that closed.	Un doigt de plus et c'était fini. Fais refermer ça.
+p0308	Chest	teasing	2		I think you're wearing it open. On purpose?	Je crois que tu la portes ouverte. C'est voulu ?
+p0309	Chest	teasing	2		Half a breastplate. Are you half brave?	Un demi-plastron. Tu as la moitié du courage ?
+p0310	Chest	unkind	2		Nobody asked to see that.	Personne n'a demandé à voir ça.
+a0426	Chest	plain	2		That hole lines up with your heart.	Ce trou tombe en face de ton cœur.
+a0427	Chest	plain	2		I can see your shirt rising through it.	Je vois ta chemise se soulever à travers.
+a0428	Chest	plain	2		Somebody aimed for the centre.	Quelqu'un a visé en plein milieu.
+a0429	Chest	plain	2		Your breastplate's taken a mouthful of steel.	Ton plastron a avalé une bouchée d'acier.
+a0430	Chest	plain	2		That's a terrible place for a pocket.	Quel mauvais endroit pour une poche.
+a0431	Chest	plain	2		It'll pinch every time you draw breath.	Ça va pincer à chaque inspiration.
+a0432	Chest	plain	2		Turn sideways if you meet a bowman.	Mets-toi de profil si tu croises un archer.
+a0433	Chest	plain	2		Your ribs are peeking through.	On devine tes côtes.
+a0434	Chest	plain	2		The front's supposed to be the strong part.	Le devant est censé être le plus solide.
+a0435	Chest	plain	2		I can see where the point turned.	Je vois où la pointe a dévié.
+a0436	Chest	plain	2		Is that a hole all the way through?	Le trou traverse complètement ?
+a0437	Chest	plain	2		Nice place to keep an arrow. Briefly.	Bon endroit pour ranger une flèche. Pas longtemps.
+a0438	Chest	plain	2		That crack goes right across your chest.	La fente traverse toute ta poitrine.
+a0439	Chest	plain	2		Don't fold your arms over those edges.	Croise pas les bras sur ces bords.
+a0440	Chest	plain	2		Somebody nearly pinned you to a wall.	On a failli te clouer au mur.
+a0441	Chest	plain	2		The crest's missing its middle.	Il manque le milieu du blason.
+a0442	Chest	plain	2		There's a draught straight to your lungs.	Tu as un courant d'air droit dans les poumons.
+a0443	Chest	plain	2		I'd hold a shield high over that.	Je garderais un bouclier bien haut devant ça.
+a0444	Chest	plain	2		That plate gave its last inch for you.	Cette plaque a tout donné pour toi.
+a0445	Chest	plain	2		Can you bend without it biting?	Tu peux te pencher sans que ça morde ?
+a0446	Chest	plain	2		Your heart's got a little window.	Ton cœur a une petite fenêtre.
+a0447	Chest	plain	2		Someone knew where to put the point.	Quelqu'un savait où placer la pointe.
+a0448	Chest	plain	2		You can fit a whole fist in that dent.	On peut loger un poing dans ce creux.
+a0449	Chest	plain	2		That'll leave a square bruise.	Ça va laisser un bleu carré.
+a0450	Chest	plain	2		Keep your chest out of the next argument.	Laisse ta poitrine en dehors de la prochaine dispute.
+a0451	Back	plain	2		Does anyone watch your back?	Quelqu'un surveille tes arrières ?
+a0452	Back	plain	2		Your pack's doing double duty.	Ton sac fait double emploi.
+a0453	Back	plain	2		Don't turn round in a hurry.	Te retourne pas trop vite.
+a0454	Back	plain	2		You're wearing a fine front. That's all.	Tu as une belle façade. C'est tout.
+a0455	Back	plain	2		The back's gone below the straps.	Sous les sangles, il y a plus rien derrière.
+a0456	Back	plain	2		I could count your vertebrae.	Je pourrais compter tes vertèbres.
+a0457	Back	plain	2		You won't see the next hit coming either.	Le prochain coup non plus, tu le verras pas venir.
+a0458	Back	plain	2		You know you're open from behind?	Tu sais que ton dos est à découvert ?
+a0459	Back	plain	2	cloak	That cloak's got a big job now.	Ta cape a du travail maintenant.
+a0460	Back	plain	2		I thought the back came with the front.	Je croyais que le dos était vendu avec le devant.
+a0461	Back	plain	2		Find a corner. Keep it.	Trouve un coin. Garde-le.
+a0462	Back	plain	2		Someone's given you a reason to face them.	On t'a donné une raison de faire face.
+a0463	Back	plain	2		There's nothing between your spine and my thumb.	Il y a rien entre ta colonne et mon pouce.
+a0464	Back	plain	2		A mirror won't show you the worst.	Un miroir te montrera pas le pire.
+a0465	Back	plain	2		I'd trust that wall more than your backplate.	Je ferais plus confiance au mur qu'à ta dossière.
+a0466	Back	plain	2		Are the back straps meant to cross thin air?	Les sangles du dos sont censées tenir du vide ?
+a0467	Back	plain	2		Mind who falls in behind you.	Regarde qui se place derrière toi.
+a0468	Back	plain	2		Your shoulders are holding up nothing back there.	Tes épaules ne retiennent plus rien derrière.
+a0469	Back	plain	2		That was a close shave from behind.	Ça a rasé de près dans ton dos.
+a0470	Back	plain	2		Get someone to describe the damage.	Demande à quelqu'un de te décrire les dégâts.
+a0471	Back	plain	2		Whatever chased you got close.	Ce qui te poursuivait était tout près.
+a0472	Back	plain	2		It looks respectable coming towards me.	De face, tu as l'air respectable.
+a0473	Back	plain	2		No retreating with a back like that.	Pas de retraite avec un dos pareil.
+a0474	Back	plain	2		You'll want a high-backed chair.	Il te faudra une chaise à dossier haut.
+a0475	Back	plain	2		Your last line of defence is a shirt.	Ta dernière ligne de défense, c'est une chemise.
+p0102	Shoulder	kind	0		You're missing a piece on one side. Did you notice?	Il te manque une pièce d'un côté. Tu t'en es rendu compte ?
+p0103	Shoulder	teasing	0		You dropped something. About half your armour.	Tu as laissé tomber quelque chose. À peu près la moitié de ton armure.
+p0105	Shoulder	unkind	0		Even your armour is trying to leave you.	Même ton armure essaie de te quitter.
+p0313	Shoulder	teasing	0		You lean a little. It must be the missing shoulder.	Tu penches un peu. Ça doit être l'épaule qui manque.
+p0314	Shoulder	unkind	0		Lose the arm next time. Save the steel.	La prochaine fois, perds le bras. Garde l'acier.
+a0476	Shoulder	plain	0		You look a little lopsided.	Tu penches un peu d'un côté.
+a0477	Shoulder	plain	0		One shoulder's off duty.	Une épaule a fini son service.
+a0478	Shoulder	plain	0		That side must feel light.	Ça doit faire léger de ce côté.
+a0479	Shoulder	plain	0	cloak	Your cloak's slipping into the gap.	Ta cape glisse dans le trou.
+a0480	Shoulder	plain	0		Someone clipped your wing.	On t'a rogné une aile.
+a0481	Shoulder	plain	0		Don't lead with the bare shoulder.	Avance pas l'épaule nue en premier.
+a0482	Shoulder	plain	0		Your neck's got less company now.	Ton cou a moins de compagnie maintenant.
+a0483	Shoulder	plain	0		That would explain the uneven straps.	Ça explique les sangles de travers.
+a0484	Shoulder	plain	0		Lost half your width there.	Tu as perdu la moitié de ta largeur.
+a0485	Shoulder	plain	0		You can fit through doors again.	Tu peux repasser les portes maintenant.
+a0486	Shoulder	plain	0		That shoulder used to look meaner.	Cette épaule avait l'air plus menaçante avant.
+a0487	Shoulder	plain	0		I hope you don't carry sacks for a living.	J'espère que tu portes pas des sacs pour gagner ta vie.
+a0488	Shoulder	plain	0		One side for war, one for summer.	Un côté pour la guerre, l'autre pour l'été.
+a0489	Shoulder	plain	0		Your pack's going to ride crooked.	Ton sac va tenir de travers.
+a0490	Shoulder	plain	0		There goes the fancy shoulder work.	Adieu les ornements d'épaule.
+a0491	Shoulder	plain	0		At least you can lift that arm higher.	Au moins, tu peux lever le bras plus haut.
+a0492	Shoulder	plain	0		Did the whole guard fly off?	Toute l'épaulière a volé ?
+a0493	Shoulder	plain	0		I can see the strap where it tore.	Je vois l'endroit où la sangle a cédé.
+a0494	Shoulder	plain	0		You'll feel the rain on that side first.	Tu sentiras la pluie de ce côté en premier.
+a0495	Shoulder	plain	0		I'd switch the pack to the other shoulder.	Je changerais le sac d'épaule.
+a0496	Shoulder	plain	0		Missing a little roof there, aren't you?	Il te manque un petit toit, hein ?
+a0497	Shoulder	plain	0		Your collar's taking the weight now.	C'est ton col qui supporte le poids maintenant.
+a0498	Shoulder	plain	0		A chopping blow would find that shoulder.	Un coup de hache trouverait cette épaule.
+a0499	Shoulder	plain	0		Good luck finding one to match.	Bonne chance pour trouver la même.
+a0500	Shoulder	plain	0		Half the swagger went with it.	La moitié de ton allure est partie avec.
+p0104	Gauntlet	teasing	0		One sleeve. How daring.	Une seule manche. Quelle audace.
+p0311	Gauntlet	kind	0		Keep that arm close. There's nothing left on it.	Garde ce bras près de toi. Il n'a plus rien pour le protéger.
+p0312	Gauntlet	teasing	0		Did you lend the other one to a friend?	Tu as prêté l'autre à un ami ?
+a0501	Gauntlet	plain	0		Best keep those fingers curled.	Garde ces doigts repliés.
+a0502	Gauntlet	plain	0		Your sword hand looks cold.	La main qui tient ton épée a l'air d'avoir froid.
+a0503	Gauntlet	plain	0		I know a good glove seller.	Je connais un bon gantier.
+a0504	Gauntlet	plain	0		One hand for fighting, one for counting coin.	Une main pour se battre, l'autre pour compter l'or.
+a0505	Gauntlet	plain	0		That grip'll raise blisters now.	Cette poignée va te faire des ampoules.
+a0506	Gauntlet	plain	0		You lost the expensive glove.	Tu as perdu le gant qui coûtait cher.
+a0507	Gauntlet	plain	0		Keep clear of the bowstring.	Attention à la corde de l'arc.
+a0508	Gauntlet	plain	0		Careful what you catch with that hand.	Attention à ce que tu attrapes avec cette main.
+a0509	Gauntlet	plain	0		A naked wrist makes me nervous.	Un poignet nu, ça me rend nerveux.
+a0510	Gauntlet	plain	0		You'll feel every nick in the hilt.	Tu vas sentir chaque entaille du manche.
+a0511	Gauntlet	plain	0	ring	At least your ring's still there.	Au moins, ta bague est toujours là.
+a0512	Gauntlet	plain	0		How'd the fingers stay on?	Comment tes doigts ont tenu ?
+a0513	Gauntlet	plain	0		One gauntlet makes a lonely pair.	Un seul gantelet, ça fait une triste paire.
+a0514	Gauntlet	plain	0		My brother's missing the other one.	Mon frère a perdu l'autre.
+a0515	Gauntlet	plain	0		Did your hand come out clean?	Ta main est sortie sans égratignure ?
+a0516	Gauntlet	plain	0		Now you can pick up a septim.	Maintenant, tu peux ramasser un septim.
+a0517	Gauntlet	plain	0		Keep that hand out of the brush.	Garde cette main loin des broussailles.
+a0518	Gauntlet	plain	0		You'll want the guard on your sword now.	La garde de ton épée va servir maintenant.
+a0519	Gauntlet	plain	0		Bare knuckles against steel? Bold.	Les poings nus contre l'acier ? Quel cran.
+a0520	Gauntlet	plain	0		There's a handprint in the frost for you.	Tu vas laisser une empreinte de main dans le givre.
+a0521	Gauntlet	plain	0		I'd miss the padding most.	C'est le rembourrage qui me manquerait le plus.
+a0522	Gauntlet	plain	0		Good thing the thumb came with you.	Heureusement que le pouce a suivi.
+a0523	Gauntlet	plain	0		You can turn a page again.	Tu peux à nouveau tourner les pages.
+a0524	Gauntlet	plain	0		Don't grab the hot end.	Attrape pas le bout brûlant.
+a0525	Gauntlet	plain	0		You got the better half of that glove back.	Tu as récupéré le meilleur de ce gant.
+p0315	Greave	kind	0		You're limping. Is it only the armour?	Tu boites. C'est seulement l'armure ?
+p0316	Greave	kind	0		Watch the stones with that bare leg.	Attention aux cailloux, avec cette jambe nue.
+p0318	Greave	teasing	0		The wolves only wanted the one leg, then?	Les loups ne voulaient qu'une seule jambe, alors ?
+a0526	Greave	plain	0		Watch that shin on the stairs.	Attention à ton tibia dans l'escalier.
+a0527	Greave	plain	0		You can hear it knock against your boot.	On l'entend cogner contre ta botte.
+a0528	Greave	plain	0		Your knee's out in the weather.	Ton genou prend l'air.
+a0529	Greave	plain	0		That'll cut into you when you kneel.	Ça va t'entailler la peau à genoux.
+a0530	Greave	plain	0		I see the ground got a swing in.	Je vois que le sol a porté un coup.
+a0531	Greave	plain	0		Mind the low branches too.	Attention aux branches basses aussi.
+a0532	Greave	plain	0		Your greave's sliding south.	Ta jambière descend vers le sud.
+a0533	Greave	plain	0		A kick would fold that right in.	Un coup de pied plierait tout ça.
+a0534	Greave	plain	0		That strap's circling your ankle now.	Cette sangle te fait le tour de la cheville maintenant.
+a0535	Greave	plain	0		Better lift your feet a little higher.	Lève les pieds un peu plus haut.
+a0536	Greave	plain	0		I can hear which leg's coming next.	À l'oreille, je sais quelle jambe va avancer.
+a0537	Greave	plain	0		A wolf could get under that.	Un loup pourrait passer dessous.
+a0538	Greave	plain	0		The lower half's gone wandering.	La moitié du bas est partie se promener.
+a0539	Greave	plain	0		That knee won't thank you tomorrow.	Ton genou va t'en vouloir demain.
+a0540	Greave	plain	0		Did something go for your legs?	Quelque chose a visé tes jambes ?
+a0541	Greave	plain	0		You're wearing a trap round your calf.	Tu portes un piège autour du mollet.
+a0542	Greave	plain	0		That bend doesn't follow the bone.	Cette courbe ne suit pas l'os.
+a0543	Greave	plain	0		I know a miner who walks to that tune.	Je connais un mineur qui marche sur cet air.
+a0544	Greave	plain	0		Don't let it slip under your heel.	Laisse pas ça glisser sous ton talon.
+a0545	Greave	plain	0		The joint's gone stiff, hasn't it?	L'articulation est coincée, hein ?
+a0546	Greave	plain	0		You won't sneak past a sleeping cow.	Tu passeras même pas devant une vache endormie.
+a0547	Greave	plain	0		Mud's going to pack in there.	La boue va s'entasser là-dedans.
+a0548	Greave	plain	0		That's a long crack for a short piece.	Sacrée fente pour une si petite pièce.
+a0549	Greave	plain	0		Every stride's widening that split.	Chaque enjambée élargit la fente.
+a0550	Greave	plain	0		Your shin's earned better lodging.	Ton tibia mérite un meilleur logis.
+p0317	Boot	teasing	0		One boot on, one boot off. Were you in a hurry?	Une botte oui, une botte non. Un départ en vitesse ?
+p0319	Boot	unkind	0		Can't even keep your boots on.	Même pas capable de garder tes bottes.
+a0551	Boot	plain	0		One foot knows how cold it is.	Un pied sait quel froid il fait.
+a0552	Boot	plain	0		Did the bog keep your boot?	Le marais a gardé ta botte ?
+a0553	Boot	plain	0		I'll know your tracks anywhere.	Je reconnaîtrai tes traces partout.
+a0554	Boot	plain	0		There's a cobbler's dream.	Le rêve d'un cordonnier.
+a0555	Boot	plain	0		I can count five good reasons to turn back.	Je compte cinq bonnes raisons de faire demi-tour.
+a0556	Boot	plain	0		Half price on the polish, then.	Demi-tarif pour le cirage, alors.
+a0557	Boot	plain	0		I hope the stones are smooth.	J'espère que les pierres sont lisses.
+a0558	Boot	plain	0		That sock won't see another mile.	Cette chaussette ira pas bien loin.
+a0559	Boot	plain	0		You've got one very brave foot.	Tu as un pied très courageux.
+a0560	Boot	plain	0		Watch for broken glass.	Gare au verre cassé.
+a0561	Boot	plain	0		Your stride's gone short on one side.	Ton pas a raccourci d'un côté.
+a0562	Boot	plain	0		Don't tell me you lost a bet to a dog.	Me dis pas que tu as perdu un pari contre un chien.
+a0563	Boot	plain	0		Testing the water before you cross?	Tu testes l'eau avant de traverser ?
+a0564	Boot	plain	0		Which ditch do we drag for the boot?	On fouille quel fossé pour retrouver la botte ?
+a0565	Boot	plain	0		At least you'll feel the ground give.	Au moins, tu sentiras le sol céder.
+a0566	Boot	plain	0		I wouldn't cross a stable like that.	Je traverserais pas une écurie comme ça.
+a0567	Boot	plain	0		One footprint, one boot print. Easy.	Un pied, une botte. Facile à suivre.
+a0568	Boot	plain	0		Is that your good sock?	C'est ta bonne chaussette ?
+a0569	Boot	plain	0		Keep that foot out of the stirrup.	Garde ce pied hors de l'étrier.
+a0570	Boot	plain	0		A few steps and those toes'll vanish in the snow.	Encore quelques pas et la neige va engloutir tes orteils.
+a0571	Boot	plain	0		You'll be hopping by the bridge.	Tu sauteras à cloche-pied avant le pont.
+a0572	Boot	plain	0		Ever tried buying just one boot?	Tu as déjà essayé d'acheter une seule botte ?
+a0573	Boot	plain	0		I hear a thump and a slap.	J'entends un boum et un clap.
+a0574	Boot	plain	0		That sole's going to toughen fast.	La plante de ton pied va vite s'endurcir.
+a0575	Boot	plain	0		Don't step where the horses stood.	Marche pas là où étaient les chevaux.
+p0110	Shield	teasing	0		That was a shield? I took it for firewood.	C'était un bouclier ? J'ai cru que c'était du bois de chauffage.
+p0321	Shield	kind	0		That shield did its duty. Let it rest.	Ce bouclier a fait son devoir. Laisse-le se reposer.
+a0576	Shield	plain	0		The boss is still good.	L'umbo est encore bon.
+a0577	Shield	plain	0		You could serve supper on the larger half.	Tu pourrais servir le souper sur la grande moitié.
+a0578	Shield	plain	0		Where's the rest of your shield?	Où est le reste de ton bouclier ?
+a0579	Shield	plain	0		That arm's got a lot more work now.	Ce bras va avoir bien plus de travail.
+a0580	Shield	plain	0		Was it the first blow or the last?	C'était le premier coup ou le dernier ?
+a0581	Shield	plain	0		A shield's allowed to die once.	Un bouclier a droit à une mort.
+a0582	Shield	plain	0		That's a handle with ambitions.	C'est une poignée qui a de l'ambition.
+a0583	Shield	plain	0		You kept the side with the paint.	Tu as gardé le côté avec la peinture.
+a0584	Shield	plain	0		Can you still feel your elbow?	Tu sens encore ton coude ?
+a0585	Shield	plain	0		That's one expensive block.	Ça coûte cher, cette parade.
+a0586	Shield	plain	0		No more hiding behind that.	Fini de se cacher derrière ça.
+a0587	Shield	plain	0		An axe split mine the same way.	Une hache a fendu le mien pareil.
+a0588	Shield	plain	0		That rim's still sharp enough to fight with.	Le bord coupe encore assez pour se battre.
+a0589	Shield	plain	0		I'd say the shield earned its keep.	Ton bouclier a bien mérité sa place.
+a0590	Shield	plain	0		That emblem's seen better days.	Cet emblème a connu des jours meilleurs.
+a0591	Shield	plain	0		Should've kept the nails.	Fallait garder les clous.
+a0592	Shield	plain	0		What did the other shield look like?	Il ressemblait à quoi, l'autre bouclier ?
+a0593	Shield	plain	0		One less thing to lug about.	Un truc de moins à trimballer.
+a0594	Shield	plain	0		You stopped it. Once.	Tu as arrêté le coup. Une fois.
+a0595	Shield	plain	0		There's enough left for a buckler.	Il en reste assez pour une rondache.
+a0596	Shield	plain	0		Hope you know how to parry.	J'espère que tu sais parer.
+a0597	Shield	plain	0		Never seen a shield peel like that.	Jamais vu un bouclier s'éplucher comme ça.
+a0598	Shield	plain	0		I think that counts as kindling now.	Je crois que ça compte comme petit bois maintenant.
+a0599	Shield	plain	0		How many arrows did it take?	Il a encaissé combien de flèches ?
+a0600	Shield	plain	0		No wonder you hug the walls.	Pas étonnant que tu rases les murs.
+p0106	Blade	kind	0		You can't go out there with a broken blade.	Tu ne peux pas repartir avec une lame cassée.
+p0107	Blade	teasing	0	sword	That's a very short sword you have there.	Elle est bien courte, ton épée.
+p0108	Blade	teasing	0		Planning to tickle them to death?	Tu comptes les chatouiller à mort ?
+p0109	Blade	unkind	0		A broken blade for a broken warrior. It suits you.	Une lame brisée pour un guerrier brisé. Ça te va bien.
+p0320	Blade	kind	0		Take my spare dagger until you find a forge.	Prends ma dague de secours, en attendant une forge.
+p0322	Blade	teasing	0	sword	Where's the rest of your sword? In someone, I hope.	Où est le reste de ton épée ? Dans quelqu'un, j'espère.
+p0323	Blade	teasing	0		A handle. Very threatening.	Un manche. Très menaçant.
+p0324	Blade	teasing	0		You could still butter bread with it.	Tu peux encore beurrer du pain avec.
+p0325	Blade	teasing	0	axe	That axe has fewer teeth than my grandfather.	Cette hache a moins de dents que mon grand-père.
+p0326	Blade	unkind	0		You broke it on what? Your own head?	Tu l'as cassée sur quoi ? Ta propre tête ?
+p0327	Blade	unkind	0		Throw it away, and throw yourself after it.	Jette-la, et jette-toi avec.
+a0601	Blade	plain	0	sword	You brought a hilt to a sword fight.	Tu viens au duel avec une poignée.
+a0602	Blade	plain	0		Was the point always that close?	La pointe a toujours été aussi près ?
+a0603	Blade	plain	0		You've got a dagger by accident.	Tu as une dague par accident.
+a0604	Blade	plain	0		I'd keep my thumb off the break.	J'éviterais de toucher la cassure du pouce.
+a0605	Blade	plain	0		Did you hear it sing before it snapped?	Tu l'as entendue chanter avant qu'elle casse ?
+a0606	Blade	plain	0	sword	That's a short reach for a long scabbard.	Petite portée pour un long fourreau.
+a0607	Blade	plain	0		Someone quenched that too cold.	Quelqu'un a trempé ça trop froid.
+a0608	Blade	plain	0		There's a good knife in there somewhere.	Il y a un bon couteau là-dedans quelque part.
+a0609	Blade	plain	0		Where did the point end up?	Où est passée la pointe ?
+a0610	Blade	plain	0		I can see the grain at the break.	Je vois le grain du métal à la cassure.
+a0611	Blade	plain	0		I hope you weren't leaning on it.	J'espère que tu t'appuyais pas dessus.
+a0612	Blade	plain	0		You can't sharpen what's missing.	On peut pas affûter ce qui manque.
+a0613	Blade	plain	0	sword	Half a sword's still sharp.	Une demi-épée, ça coupe encore.
+a0614	Blade	plain	0		Did the tip stay in the shield?	La pointe est restée dans le bouclier ?
+a0615	Blade	plain	0		That balance must feel strange.	Ça doit faire drôle, cet équilibre.
+a0616	Blade	plain	0		Make the next swing a short one.	Fais court au prochain coup.
+a0617	Blade	plain	0		There's less to draw now.	Tu as moins à dégainer maintenant.
+a0618	Blade	plain	0		The tang held. Small comfort.	La soie a tenu. Mince consolation.
+a0619	Blade	plain	0		I hope the name was on this half.	J'espère que le nom était sur cette moitié.
+a0620	Blade	plain	0		Somewhere a smith just shuddered.	Quelque part, un forgeron vient de frissonner.
+a0621	Blade	plain	0	sword	Now the scabbard's the better weapon.	Maintenant, le fourreau fait une meilleure arme.
+a0622	Blade	plain	0		That's a pommel looking for a purpose.	Voilà un pommeau qui se cherche une vocation.
+a0623	Blade	plain	0		Leave the duelling for tomorrow.	Remets les duels à demain.
+a0624	Blade	plain	0		How far did the other half fly?	L'autre moitié a volé jusqu'où ?
+a0625	Blade	plain	0	sword	Might be time to learn the axe.	Il est peut-être temps de passer à la hache.
+a0626	Metal	plain	0		That dent's deep enough to hold rain.	Ce creux pourrait retenir la pluie.
+a0627	Metal	plain	0		I see the hammer face plain as day.	Je distingue nettement la face du marteau.
+a0628	Metal	plain	0		Did a horse kick that in?	C'est un cheval qui a enfoncé ça ?
+a0629	Metal	plain	0		Someone's left a signature in the steel.	Quelqu'un a signé dans l'acier.
+a0630	Metal	plain	0		You ring lower than you used to.	Tu sonnes plus grave qu'avant.
+a0631	Metal	plain	0		That plate's folded like pastry.	Cette plaque a plié comme de la pâte.
+a0632	Metal	plain	0		I bet the hammer bounced.	Je parie que le marteau a rebondi.
+a0633	Metal	plain	0		It'll never polish flat again.	Aucun polissage ne remettra ça à plat.
+a0634	Metal	plain	0		There's a crease where the light stops.	Il y a un pli là où la lumière s'arrête.
+a0635	Metal	plain	0		I can see my face twice in that dent.	Je vois mon visage en double dans ce creux.
+a0636	Metal	plain	0		That's a hard way to shape iron.	Drôle de manière de travailler le fer.
+a0637	Metal	plain	0		I hear two plates scraping.	J'entends deux plaques qui se frottent.
+a0638	Metal	plain	0		Every rivet's sitting proud.	Tous les rivets ressortent.
+a0639	Metal	plain	0		That metal stretched before it gave.	Le métal s'est étiré avant de céder.
+a0640	Metal	plain	0		You could hide a walnut in there.	Tu pourrais y cacher une noix.
+a0641	Metal	plain	0		Good steel bends. Sometimes too well.	Le bon acier plie. Parfois trop bien.
+a0642	Metal	plain	0		It took the shape of what hit it.	Ça a pris la forme de ce qui a frappé.
+a0643	Metal	plain	0		There's a ridge running the wrong way.	Une arête part dans le mauvais sens.
+a0644	Metal	plain	0		I wouldn't put cold iron under that strain.	Je ferais pas subir ça à du fer froid.
+a0645	Metal	plain	0		The smith'll hear you coming.	Le forgeron va t'entendre arriver.
+a0646	Metal	plain	0		That used to curve outwards, surely.	Avant, ça bombait vers l'extérieur, non ?
+a0647	Metal	plain	0		I've seen bells cast smoother.	J'ai vu des cloches plus lisses à la sortie du moule.
+a0648	Metal	plain	0		Your armour's got dimples.	Ton armure a des fossettes.
+a0649	Metal	plain	0		Sounds like a pan full of spoons.	On dirait une poêle pleine de cuillères.
+a0650	Metal	plain	0		That's a hammer blow you can read.	Voilà un coup de marteau qu'on peut lire.
+a0651	Leather	plain	0		That hide's split along the old fold.	Le cuir a fendu le long de l'ancien pli.
+a0652	Leather	plain	0		Someone skimped on the tanning.	On a lésiné sur le tannage.
+a0653	Leather	plain	0		I can see both ends of the stitch.	Je vois les deux bouts du fil.
+a0654	Leather	plain	0		You've worn the leather paper-thin.	Ton cuir a l'épaisseur du papier.
+a0655	Leather	plain	0		That strap's down to a few fibres.	Cette lanière tient à quelques fibres.
+a0656	Leather	plain	0		It'll curl up when it dries.	Ça va se recourber en séchant.
+a0657	Leather	plain	0		I know dry hide when I hear it.	Je reconnais le cuir sec au bruit.
+a0658	Leather	plain	0		That's a lot of daylight for one seam.	Ça fait beaucoup de jour pour une couture.
+a0659	Leather	plain	0		Get some fat into that leather.	Il lui faut de la graisse, à ce cuir.
+a0660	Leather	plain	0		Even a good hide has a weak side.	Même une bonne peau a un côté faible.
+a0661	Leather	plain	0		That cow died twice.	Cette vache est morte deux fois.
+a0662	Leather	plain	0		The holes have run together.	Les trous ont fini par se rejoindre.
+a0663	Leather	plain	0		That thong's been pulled too tight.	On a trop serré cette lanière.
+a0664	Leather	plain	0		I'd put a second skin under it.	Je mettrais une deuxième peau dessous.
+a0665	Leather	plain	0		Look how pale the torn edge is.	Regarde comme le bord déchiré est pâle.
+a0666	Leather	plain	0		You can hear it drying out.	On l'entend se dessécher.
+a0667	Leather	plain	0		The stitches held better than the hide.	Les points ont mieux tenu que le cuir.
+a0668	Leather	plain	0		That leather's gone hard as horn.	Ce cuir est dur comme de la corne.
+a0669	Leather	plain	0		You need a saddler for that.	Ça, c'est du travail de sellier.
+a0670	Leather	plain	0		Even my belt's thicker there.	Même ma ceinture est plus épaisse à cet endroit.
+a0671	Leather	plain	0		The grain's coming off in strips.	La fleur du cuir part en bandes.
+a0672	Leather	plain	0		Some poor beast gave you its best.	Une pauvre bête t'a donné ce qu'elle avait de mieux.
+a0673	Leather	plain	0		I could poke through that with an awl.	Je passerais à travers avec une alêne.
+a0674	Leather	plain	0		That flap'll never lie flat.	Ce rabat ne tiendra jamais à plat.
+a0675	Leather	plain	0		Your leathers are shedding.	Tes cuirs font leur mue.
+a0676	Fur	plain	0		You're moulting out of season.	Tu mues hors saison.
+a0677	Fur	plain	0		There's fur on everything you pass.	Tu laisses des poils sur tout ce que tu frôles.
+a0678	Fur	plain	0		That bald spot's growing.	La plaque sans poils s'agrandit.
+a0679	Fur	plain	0		I could line a mitten with what fell off.	Je pourrais doubler une moufle avec ce qui est tombé.
+a0680	Fur	plain	0		The moths had a feast.	Les mites ont fait un festin.
+a0681	Fur	plain	0		You look like a bear come spring.	On dirait un ours au printemps.
+a0682	Fur	plain	0		That patch won't keep the wind out.	Le vent passera par cet endroit.
+a0683	Fur	plain	0		A fox would be ashamed of that coat.	Un renard aurait honte de ce pelage.
+a0684	Fur	plain	0		It's coming out by the handful.	Ça part par poignées.
+a0685	Fur	plain	0		There's tufts all the way down the path.	Il y a des touffes tout le long du chemin.
+a0686	Fur	plain	0		Did a wolf want its coat back?	Un loup voulait récupérer son manteau ?
+a0687	Fur	plain	0		Your winter coat's turning into summer wear.	Ta tenue d'hiver devient une tenue d'été.
+a0688	Fur	plain	0		I've seen mangy goats with more hair.	J'ai vu des chèvres galeuses plus poilues.
+a0689	Fur	plain	0		All the soft parts came off.	Tout ce qui était doux est parti.
+a0690	Fur	plain	0		There's a nest's worth on your shoulder.	Tu as de quoi faire un nid sur l'épaule.
+a0691	Fur	plain	0		I can see the hide through the hair.	Je vois la peau à travers les poils.
+a0692	Fur	plain	0		What colour was that pelt once?	Elle était de quelle couleur, cette fourrure ?
+a0693	Fur	plain	0		You've got bare patches on both sides.	Tu as des plaques dégarnies des deux côtés.
+a0694	Fur	plain	0		Some bird's going to sleep warm tonight.	Un oiseau va dormir au chaud ce soir.
+a0695	Fur	plain	0		The lining's fluffier than the outside.	La doublure est plus touffue que l'extérieur.
+a0696	Fur	plain	0		I'd brush it, but what's left to brush?	Je brosserais bien, mais il reste quoi à brosser ?
+a0697	Fur	plain	0		That's a sorry end for a fine pelt.	Triste fin pour une belle fourrure.
+a0698	Fur	plain	0		Does the fur fly every time you sneeze?	Les poils volent chaque fois que tu éternues ?
+a0699	Fur	plain	0		The fleas are running out of room.	Les puces vont manquer de place.
+a0700	Fur	plain	0		I hope you've got wool underneath.	J'espère que tu portes de la laine dessous.
+p0128	Fire	kind	0		You're still smoking. Are you burnt?	Tu fumes encore. Ça te brûle ?
+p0129	Fire	teasing	0		Something smells well done. Oh. It's you.	Ça sent le rôti. Oh. C'est toi.
+p0130	Fire	teasing	0		Friendly advice: dragons breathe fire.	Un conseil d'ami : les dragons crachent du feu.
+p0352	Fire	kind	0		Those are burns. Let someone see to them.	Ce sont des brûlures. Fais-toi soigner.
+p0355	Fire	teasing	0		You're a little overcooked on one side.	Il y a un côté un peu trop cuit.
+a0701	Fire	plain	0		Your buckles are smoking.	Tes boucles fument.
+a0702	Fire	plain	0		I can see where the flame curled round.	Je vois où les flammes ont fait le tour.
+a0703	Fire	plain	0		That's soot right into the seams.	La suie a pénétré jusque dans les coutures.
+a0704	Fire	plain	0		I hope the lining stayed cool.	J'espère que la doublure est restée fraîche.
+a0705	Fire	plain	0		Your cloak smells like a burnt supper.	Ta cape sent le souper brûlé.
+a0706	Fire	plain	0		There's a coal caught in the fold.	Une braise est prise dans le pli.
+a0707	Fire	plain	0		That edge's turned to charcoal.	Ce bord est devenu du charbon.
+a0708	Fire	plain	0		The thread burned out of every hole.	Le fil a brûlé dans chaque trou.
+a0709	Fire	plain	0		I wouldn't touch those studs yet.	Je toucherais pas encore à ces clous.
+a0710	Fire	plain	0		That's a scorch no brush will lift.	Aucune brosse n'enlèvera cette marque de feu.
+a0711	Fire	plain	0		Did the fire get under the plates?	Le feu est passé sous les plaques ?
+a0712	Fire	plain	0		You could brand cattle with that clasp.	Tu pourrais marquer du bétail avec cette agrafe.
+a0713	Fire	plain	0		I see you've tried the black finish.	Je vois que tu as essayé la finition noire.
+a0714	Fire	plain	0		Your kit's still giving off sparks.	Ton équipement fait encore des étincelles.
+a0715	Fire	plain	0		Was that leather crackling I heard?	C'est le cuir que j'ai entendu crépiter ?
+a0716	Fire	plain	0		Everything's shrunk towards the flame.	Tout s'est rétracté vers la flamme.
+a0717	Fire	plain	0		That's ash where the trim used to be.	La bordure est réduite en cendres.
+a0718	Fire	plain	0		You smell like the wrong end of a torch.	Tu sens le mauvais bout d'une torche.
+a0719	Fire	plain	0		The heat's taken all the spring out of it.	La chaleur lui a ôté toute souplesse.
+a0720	Fire	plain	0		I bet the inside's worse.	Je parie que c'est pire à l'intérieur.
+a0721	Fire	plain	0		A little longer and you'd be wearing smoke.	Encore un peu et tu porterais de la fumée.
+a0722	Fire	plain	0		Your belt's burnt round the holes.	Ta ceinture a brûlé autour des trous.
+a0723	Fire	plain	0		Someone check the straps for embers.	Que quelqu'un vérifie les braises sous les sangles.
+a0724	Fire	plain	0		I smell hot metal and bad decisions.	Ça sent le métal chaud et les mauvaises décisions.
+a0725	Fire	plain	0		That fire left you the outline.	Le feu t'a laissé les contours.
+p0353	Ice	kind	0		There's still frost on your armour. Stand in the sun.	Il y a encore du givre sur ton armure. Mets-toi au soleil.
+a0726	Ice	plain	0		The ice is holding it together.	C'est la glace qui fait tenir le tout.
+a0727	Ice	plain	0		Don't bend that frozen strap.	Plie pas cette sangle gelée.
+a0728	Ice	plain	0		That crack's full of frost.	Cette fente est pleine de givre.
+a0729	Ice	plain	0		You'll lose a piece when it thaws.	Tu vas perdre un morceau au dégel.
+a0730	Ice	plain	0		I can hear the ice grinding in the joints.	J'entends la glace grincer dans les articulations.
+a0731	Ice	plain	0		That buckle's frozen wide open.	Le gel a bloqué cette boucle en position ouverte.
+a0732	Ice	plain	0		There's white in every split.	Il y a du blanc dans chaque fente.
+a0733	Ice	plain	0		Your gear's gone brittle.	Ton équipement est devenu cassant.
+a0734	Ice	plain	0		The snow's packing into the gaps.	La neige se tasse dans les trous.
+a0735	Ice	plain	0		I saw a strap snap like a twig.	J'ai vu une sangle casser comme une brindille.
+a0736	Ice	plain	0		Let the frost go before you tug.	Attends le dégel avant de tirer.
+a0737	Ice	plain	0		Your armour sounds like lake ice.	Ton armure fait le bruit d'un lac gelé.
+a0738	Ice	plain	0		That's cold enough to crack a bell.	Un froid à fendre une cloche.
+a0739	Ice	plain	0		The lining's frozen to the shell.	La doublure a gelé contre l'armure.
+a0740	Ice	plain	0		Little icicles where the fringe was.	Des petits glaçons à la place des franges.
+a0741	Ice	plain	0		That split's going to drink the meltwater.	Cette fente va boire l'eau du dégel.
+a0742	Ice	plain	0		Winter's locked that clasp for you.	L'hiver a verrouillé ton agrafe.
+a0743	Ice	plain	0		I hope the hinges survive the thaw.	J'espère que les charnières survivront au dégel.
+a0744	Ice	plain	0		Don't knock the ice off. It's holding the strap on.	Enlève pas la glace. C'est elle qui retient la sangle.
+a0745	Ice	plain	0		Even the torn bits stand stiff.	Même les lambeaux tiennent droit.
+a0746	Ice	plain	0		That frost went right through the padding.	Le gel a traversé le rembourrage.
+a0747	Ice	plain	0		No wonder you move like a statue.	Pas étonnant que tu bouges comme une statue.
+a0748	Ice	plain	0		Those cracks follow the ice.	Ces fissures suivent le tracé du givre.
+a0749	Ice	plain	0		You'll drip for hours by the fire.	Tu vas dégoutter des heures près du feu.
+a0750	Ice	plain	0		At least the snow's filling the holes.	Au moins, la neige bouche les trous.
+p0354	Shock	teasing	0		Your hair is standing up. Lightning?	Tu as les cheveux dressés. La foudre ?
+p0357	Acid	teasing	0		What ate through that? No, don't let it drip on me!	Qu'est-ce qui a rongé ça ? Non, ne fais pas couler ça sur moi !
+p0131	Magic	afraid	0		Was that magic? Stay over there, please.	C'était de la magie ? Reste là-bas, s'il te plaît.
+p0356	Magic	teasing	0		Next time, duck when the mage starts talking.	La prochaine fois, baisse-toi quand le mage commence à parler.
+p0358	Magic	unkind	0		Magic. That's what you get for dealing with wizards.	La magie. Voilà ce qu'on gagne à fréquenter des mages.
+p0078	Again	teasing	0		Still wearing that? I admire your confidence.	Tu portes encore ça ? J'admire ton assurance.
+p0079	Again	teasing	0		It didn't mend itself overnight, then.	Alors, elle ne s'est pas réparée toute seule pendant la nuit.
+p0080	Again	teasing	0		I was hoping it was a costume.	J'espérais que c'était un déguisement.
+p0081	Again	unkind	0		Same rags as before. Have you no shame?	Les mêmes loques qu'avant. Tu n'as pas honte ?
+p0082	Again	unkind	0		The smith is that way. He's the one with the hammer.	Le forgeron, c'est par là. Celui avec le marteau.
+p0083	Again	kind	0		You still haven't had it mended? I worry about you.	Tu ne l'as toujours pas fait réparer ? Je m'inquiète pour toi.
+p0084	Again	kind	0		If it's the gold, ask someone. People do help, here.	Si c'est une question d'or, demande. Les gens s'entraident, ici.
+p0283	Again	teasing	0		I see we're keeping the holes.	Je vois qu'on garde les trous.
+p0284	Again	teasing	0		Is it a vow? Did you swear to never fix it?	C'est un vœu ? Tu as juré de ne jamais la réparer ?
+p0285	Again	teasing	0		Days go by, and the armour stays the same. Worse, even.	Les jours passent, et l'armure ne change pas. Elle empire, même.
+p0286	Again	teasing	0		There are birds nesting in there by now.	Des oiseaux doivent y avoir fait leur nid, depuis.
+p0287	Again	unkind	0		Still alive? And still dressed like that?	Encore en vie ? Et encore dans cette tenue ?
+p0288	Again	unkind	0		I told everyone you'd fix it. You made a liar of me.	J'ai dit à tout le monde que tu la réparerais. Tu m'as fait mentir.
+p0289	Again	unkind	0		Laziness will kill you before any dragon does.	La paresse te tuera avant les dragons.
+p0290	Again	kind	0		Please. One visit to the forge. For me.	S'il te plaît. Un passage à la forge. Pour moi.
+p0291	Again	kind	0		You keep putting it off. I do the same with my roof.	Tu remets toujours à plus tard. Je fais pareil avec mon toit.
+a0751	Again	plain	0		I know that hole. It's got bigger.	Ce trou, je le connais. Il a grandi.
+a0752	Again	plain	0		You still haven't found a needle?	Tu as toujours pas trouvé d'aiguille ?
+a0753	Again	plain	0		I'm starting to feel attached to that flap.	Je commence à m'attacher à ce rabat.
+a0754	Again	plain	0		I could draw those dents from memory.	Je pourrais dessiner ces bosses de mémoire.
+a0755	Again	plain	0		That was loose when the snow came.	Ça pendait déjà aux premières neiges.
+a0756	Again	plain	0		You've walked past a forge since then.	Tu as bien croisé une forge depuis.
+a0757	Again	plain	0		I'm almost glad the buckle's still hanging on.	Ça me fait presque plaisir que la boucle tienne encore.
+a0758	Again	plain	0		Same armour. Less of it.	Même armure. En plus petite quantité.
+a0759	Again	plain	0		Should I start saving for you?	Je commence à économiser pour toi ?
+a0760	Again	plain	0		We spoke about that tear.	On en a parlé, de cette déchirure.
+a0761	Again	plain	0		I'm waiting for the other side to go.	J'attends que l'autre côté lâche.
+a0762	Again	plain	0		Has the smith barred the door to you?	Le forgeron t'a interdit l'entrée ?
+a0763	Again	plain	0		I recognise the rattle.	Je reconnais le cliquetis.
+a0764	Again	plain	0		You called that temporary last month.	Le mois dernier, tu disais que c'était provisoire.
+a0765	Again	plain	0		That's lasted longer than my marriage.	Ça a tenu plus longtemps que mon mariage.
+a0766	Again	plain	0		Still holding out for a miracle?	Tu attends toujours un miracle ?
+a0767	Again	plain	0		I see my hint was too subtle.	Je vois que mon allusion était trop subtile.
+a0768	Again	plain	0		Shall I say it again, slower?	Je le redis plus lentement ?
+a0769	Again	plain	0		I'd hoped that was a bad memory.	J'espérais que c'était un mauvais souvenir.
+a0770	Again	plain	0		You're determined to wear it to a thread.	Tu tiens vraiment à l'user jusqu'au dernier fil.
+a0771	Again	plain	0		You've given that crack time to settle in.	Tu lui as laissé le temps de s'installer, à cette fissure.
+a0772	Again	plain	0		I thought we agreed on a patch.	Je croyais qu'on s'était mis d'accord pour une pièce.
+a0773	Again	plain	0		How's my old friend the missing buckle?	Comment va ma vieille amie la boucle disparue ?
+a0774	Again	plain	0		You came back for the same advice?	Tu reviens chercher le même conseil ?
+a0775	Again	plain	0		That hole's old enough to pay taxes.	Ce trou est en âge de payer des impôts.
+p0068	Often	teasing	0		Again? Have you thought about retiring?	Encore ? Tu as pensé à prendre ta retraite ?
+p0069	Often	teasing	0		Farming is honest work. And nobody hits you.	Être fermier, c'est honnête. Et personne ne te tape dessus.
+p0070	Often	teasing	0		How many is that now? I've lost count.	Ça fait combien, maintenant ? J'ai arrêté de compter.
+p0071	Often	teasing	0		They should give you a bench with your name on it at the forge.	On devrait te mettre un banc à ton nom, à la forge.
+p0072	Often	teasing	0		At your age, I'd take up fishing.	À ta place, je me mettrais à la pêche.
+p0073	Often	unkind	0		Retire, before they bury you in pieces.	Prends ta retraite, avant qu'on t'enterre en morceaux.
+p0074	Often	unkind	0		Some people are born to fight. You were born to pay smiths.	Certains sont nés pour se battre. Toi, tu es né pour payer les forgerons.
+p0075	Often	unkind	0		Every time I see you, there's less of you.	À chaque fois que je te vois, il en manque un peu plus.
+p0076	Often	kind	0		You've done enough, you know. No one would blame you for stopping.	Tu en as assez fait, tu sais. Personne ne t'en voudrait d'arrêter.
+p0077	Often	kind	0		You always come back. Broken, but you come back.	Tu reviens toujours. En morceaux, mais tu reviens.
+p0269	Often	teasing	0		I hear the orphanage needs help. Quiet work.	Il paraît que l'orphelinat cherche de l'aide. C'est tranquille.
+p0270	Often	teasing	0		You could open an inn. You'd have plenty of stories.	Tu pourrais ouvrir une auberge. Des histoires, tu en as.
+p0271	Often	teasing	0		Ever thought of knitting? The needles don't hit back.	Tu as pensé au tricot ? Les aiguilles ne rendent pas les coups.
+p0272	Often	teasing	0		The smith bought a second house, thanks to you.	Le forgeron a acheté une deuxième maison, grâce à toi.
+p0273	Often	teasing	0		Some collect coins. You collect dents.	Certains collectionnent les pièces. Toi, les bosses.
+p0274	Often	teasing	0		Your armour has been buried more often than my uncle.	On a enterré ton armure plus souvent que mon oncle.
+p0275	Often	teasing	0		One day you'll come back wearing only the helmet.	Un jour, tu reviendras avec seulement le casque.
+p0276	Often	teasing	0		Is there a prize for the tenth one?	Il y a un cadeau, à la dixième ?
+p0277	Often	unkind	0		Give it up. The sword is wearing you.	Abandonne. C'est l'épée qui te porte, pas l'inverse.
+p0278	Often	unkind	0		There's a nice quiet grave with your name on it. Or a farm.	Il y a une tombe bien calme à ton nom. Ou une ferme.
+p0279	Often	unkind	0		How many suits must die before you understand?	Combien d'armures doivent mourir avant que tu comprennes ?
+p0280	Often	unkind	0		You're not unlucky. You're bad at this.	Ce n'est pas de la malchance. Tu te bats mal, c'est tout.
+p0281	Often	kind	0		Promise me you'll stop one day. While you still can.	Promets-moi d'arrêter un jour. Tant que tu le peux encore.
+p0282	Often	kind	0		There's no shame in a quiet life.	Il n'y a pas de honte à vivre tranquille.
+p0085	Fixed	kind	0		Now that's better. You look like yourself again.	Ah, voilà qui est mieux. On te reconnaît enfin.
+p0086	Fixed	kind	0		Good as new! I hardly knew you.	Comme neuve ! J'ai failli ne pas te reconnaître.
+p0087	Fixed	kind	0		I'm glad you had that mended.	Ça me fait plaisir que tu l'aies fait réparer.
+p0088	Fixed	teasing	0		Shiny. Let's see how long it lasts.	Ça brille. Voyons combien de temps ça dure.
+p0089	Fixed	teasing	0		So there was armour under all that damage.	Il y avait donc une armure sous tous ces dégâts.
+p0090	Fixed	teasing	0		I had a septim on you never fixing it.	J'avais parié un septim que tu ne la réparerais jamais.
+p0091	Fixed	unkind	0		Clean armour, same fool inside.	Une armure propre, et toujours la même tête vide dedans.
+p0092	Fixed	unkind	0		I give it a day.	Je lui donne une journée.
+p0292	Fixed	kind	0		Look at you! Ready for anything.	Regarde-toi ! Plus rien ne te fait peur.
+p0293	Fixed	kind	0		The smith did fine work. You stand taller.	Beau travail du forgeron. On dirait que tu as grandi.
+p0294	Fixed	kind	0		There you are. I was starting to worry.	Ah, te voilà. Je commençais à m'inquiéter.
+p0295	Fixed	teasing	0		Who are you, and what did you do with the other one?	Qui es-tu, et qu'as-tu fait de l'autre ?
+p0296	Fixed	teasing	0		So it does come in one piece.	Alors elle existe aussi en un seul morceau.
+p0297	Fixed	teasing	0		Careful, it's clean. You might blind someone.	Attention, elle est propre. Tu vas aveugler quelqu'un.
+p0298	Fixed	teasing	0		Don't lean on anything. You'll ruin it.	Ne t'appuie sur rien. Tu vas l'abîmer.
+p0299	Fixed	unkind	0		A fresh coat of polish on the same old failure.	Un peu de cirage sur le même vieil échec.
+p0300	Fixed	unkind	0		Enjoy it. It won't see the week out.	Profites-en. Elle ne passera pas la semaine.
+a0776	Fixed	plain	0		I almost miss the clatter.	Le vacarme me manque presque.
+a0777	Fixed	plain	0		Let me guess where the tear was.	Laisse-moi deviner où était la déchirure.
+a0778	Fixed	plain	0		You can barely see the join.	On distingue à peine le raccord.
+a0779	Fixed	plain	0		Now that's worth the wait.	Ça valait la peine d'attendre.
+a0780	Fixed	plain	0		I knew there was fine work under there.	Je savais qu'il y avait du beau travail dessous.
+a0781	Fixed	plain	0		Your shoulders sit level again.	Tes épaules sont de nouveau à la même hauteur.
+a0782	Fixed	plain	0		Whoever matched that colour deserves a drink.	La personne qui a retrouvé cette couleur mérite un verre.
+a0783	Fixed	plain	0		I thought you'd bought a new set.	Je croyais que tu avais acheté un nouvel ensemble.
+a0784	Fixed	plain	0		The smith kept the old pattern.	Le forgeron a gardé le motif d'origine.
+a0785	Fixed	plain	0		I can't hear you coming anymore.	Je t'entends plus arriver.
+a0786	Fixed	plain	0		So that's where the loose bit went.	Alors c'est là qu'allait le bout qui pendait.
+a0787	Fixed	plain	0		I'll sleep easier knowing that's mended.	Je dormirai mieux en sachant ça réparé.
+a0788	Fixed	plain	0		Well worth parting with the gold.	Ça valait bien de lâcher un peu d'or.
+a0789	Fixed	plain	0		Even the little scratches are gone.	Même les petites rayures ont disparu.
+a0790	Fixed	plain	0		You look wider now it's all back.	Ça te donne de la carrure d'avoir tout remis.
+a0791	Fixed	plain	0		I wouldn't have thought it salvageable.	J'aurais jamais cru qu'on pouvait sauver ça.
+a0792	Fixed	plain	0		Did they charge you for the miracle?	On t'a facturé le miracle ?
+a0793	Fixed	plain	0		New ties suit it.	Les attaches neuves lui vont bien.
+a0794	Fixed	plain	0		That's how I remember it.	C'est comme ça que je m'en souvenais.
+a0795	Fixed	plain	0		A bit stiff after the work, is it?	Un peu raide après la réparation, non ?
+a0796	Fixed	plain	0		Tell me who did that. I've got work for them.	Dis-moi qui a fait ça. J'ai du travail à proposer.
+a0797	Fixed	plain	0		You stand differently now.	Tu te tiens autrement maintenant.
+a0798	Fixed	plain	0		There goes my favourite joke.	Adieu ma blague préférée.
+a0799	Fixed	plain	0		Almost a shame to take it out again.	Presque dommage de ressortir avec.
+a0800	Fixed	plain	0		You listened. Wonders never cease.	Tu as écouté. Tout arrive.
+p0397	Intact	kind	0		Not a scratch on you. Impressive.	Pas une égratignure. Impressionnant.
+p0398	Intact	kind	0		Now that is how armour should be worn.	Voilà comment on porte une armure.
+p0399	Intact	teasing	0		So clean. Have you ever used it?	Si propre. Tu t'en es déjà servi ?
+p0400	Intact	teasing	0		Not a mark. Do you hide behind your friends?	Pas une marque. Tu te caches derrière tes amis ?
+p0401	Intact	unkind	0		Pretty armour. Someone will fix that soon enough.	Jolie armure. Quelqu'un va vite arranger ça.
+p0402	Intact	unkind	0		All shine and no scars. A tourist.	Ça brille, mais aucune cicatrice. Ça sent la promenade.
+p0449	Powder	teasing	0		Powder and prayers. That's your plan?	De la poudre et des prières. C'est ça, ton plan ?
+p0450	Powder	kind	0		That powder works wonders. Where did you get it?	Elle fait des merveilles, cette poudre. Où l'as-tu trouvée ?
+p0111	Inn	kind	1	host	Sit by the fire. The first drink is on me.	Viens près du feu. Je t'offre le premier verre.
+p0112	Inn	kind	1		You look like you need a drink and a bed. In that order.	Il te faut un verre et un lit. Dans cet ordre.
+p0113	Inn	teasing	2		There's a story in those holes. Buy me a drink and I'll listen.	Il y a une histoire, dans ces trous. Offre-moi un verre et je t'écoute.
+p0114	Inn	teasing	2	host	Wipe your feet. And pick up your elbow plate.	Essuie tes pieds. Et ramasse ta coudière.
+p0115	Inn	unkind	2	host	Try not to leave pieces of yourself on the floor.	Essaie de ne pas laisser de morceaux par terre.
+p0328	Inn	kind	1	host	Let me fetch some hot water. You stay there.	Je vais chercher de l'eau chaude. Ne bouge pas.
+p0329	Inn	kind	1	host	A room upstairs is free. Sleep, then talk.	Il y a une chambre libre en haut. Dors d'abord, parle ensuite.
+p0330	Inn	teasing	1	host	The usual, then? Ale, and a blanket?	Comme d'habitude ? Une bière et une couverture ?
+p0331	Inn	teasing	1		Sit carefully. That chair is the only one left.	Assieds-toi doucement. C'est la dernière chaise.
+p0332	Inn	teasing	2	host	We don't serve scrap. Oh, sorry, I didn't see you in there.	On ne sert pas la ferraille. Oh, pardon, je n'avais pas vu qu'il y avait quelqu'un dedans.
+p0333	Inn	unkind	2		You're putting people off their food.	Tu coupes l'appétit à tout le monde.
+p0334	Inn	unkind	2	host	Drink up and get out. You're bleeding on the rug.	Bois et sors. Tu saignes sur le tapis.
+a0801	Inn	plain	2	host	Leave the sharp bits by the door.	Laisse les morceaux pointus à l'entrée.
+a0802	Inn	plain	2	host	No shedding metal in the stew.	Pas de bouts de métal dans le ragoût.
+a0803	Inn	plain	2	host	I'll get you a stool without arms.	Je vais te chercher un siège sans accoudoirs.
+a0804	Inn	plain	2	host	That's going to catch on my good chairs.	Ça va accrocher mes belles chaises.
+a0805	Inn	plain	2		There's a loose rivet in my ale.	Un rivet est tombé dans ma bière.
+a0806	Inn	plain	2	host	I can trade a blanket for the tale.	J'échange une couverture contre l'histoire.
+a0807	Inn	plain	2		Mind the rushes with those buckles.	Attention à la paille avec ces boucles.
+a0808	Inn	plain	2		Take a corner. Less to snag.	Prends un coin. Moins de risques d'accrocher.
+a0809	Inn	plain	2	host	I charge for holes in the bedding.	Je facture les trous dans la literie.
+a0810	Inn	plain	2	host	You can hang the pieces behind the bar.	Tu peux suspendre les morceaux derrière le comptoir.
+a0811	Inn	plain	2		That's the loudest entrance all week.	C'est l'entrée la plus bruyante de la semaine.
+a0812	Inn	plain	2	host	My broom's going to earn its keep.	Mon balai va avoir du travail.
+a0813	Inn	plain	2		Are those your straps under the table?	C'est tes sangles sous la table ?
+a0814	Inn	plain	2		The bard's already looking for a rhyme.	Le barde cherche déjà une rime.
+a0815	Inn	plain	2		I'll hold your mug while you sort that out.	Je tiens ta chope pendant que tu arranges ça.
+a0816	Inn	plain	2		Keep that frayed edge away from the hearth.	Éloigne ce bord effiloché de l'âtre.
+a0817	Inn	plain	2		A round for whoever finds the missing piece!	Une tournée pour qui retrouve le morceau manquant !
+a0818	Inn	plain	2	host	Don't drop the rest on my cat.	Fais pas tomber le reste sur mon chat.
+a0819	Inn	plain	2	host	There's a peg for what's still in one piece.	Il y a une patère pour ce qui tient encore.
+a0820	Inn	plain	2	host	I'll fetch a bowl for the small parts.	Je vais chercher un bol pour les petites pièces.
+a0821	Inn	plain	2	host	You look like last call already.	On dirait déjà l'heure de la fermeture.
+a0822	Inn	plain	2		The floorboards have suffered enough.	Le plancher a assez souffert.
+a0823	Inn	plain	2		That's a tale for the big table.	Ça, c'est une histoire pour la grande table.
+a0824	Inn	plain	2	host	Need a room or a workbench?	Il te faut une chambre ou un établi ?
+a0825	Inn	plain	2		Drink first. Count the pieces later.	Bois d'abord. Compte les morceaux après.
+p0116	Court	kind	2		You come straight from battle. That deserves respect.	Tu reviens tout droit du combat. Ça mérite le respect.
+p0117	Court	teasing	2		The Jarl's dogs are better groomed.	Les chiens du jarl sont mieux tenus que toi.
+p0118	Court	unkind	2		You come before the Jarl dressed like that?	Tu te présentes devant le jarl dans cette tenue ?
+p0119	Court	unkind	2		The servants' door is at the back.	La porte des domestiques est derrière.
+p0335	Court	kind	2		The Jarl should hear of this. Go on in.	Le jarl doit entendre ça. Entre.
+p0336	Court	kind	2		You've bled for this hold. Stand proud.	Tu as saigné pour cette châtellerie. Garde la tête haute.
+p0337	Court	teasing	2		Is that your court dress?	C'est ta tenue de cour ?
+p0338	Court	teasing	2		Try to stand behind a pillar.	Essaie de rester derrière un pilier.
+p0339	Court	unkind	2		The steward will have you thrown out, and rightly so.	L'intendant va te faire jeter dehors, et à juste titre.
+p0340	Court	unkind	2		You're dripping on a carpet worth more than you.	Tu dégoulines sur un tapis qui vaut plus cher que toi.
+a0826	Court	plain	2		The jarl will notice the gap.	Le jarl remarquera la brèche.
+a0827	Court	plain	2		Perhaps stand behind the steward.	Mets-toi peut-être derrière l'intendant.
+a0828	Court	plain	2		Is this evidence or court dress?	C'est une pièce à conviction ou une tenue de cour ?
+a0829	Court	plain	2		Leave the loose steel outside the hall.	Laisse la ferraille dehors.
+a0830	Court	plain	2		You might bow very gently.	Incline-toi tout doucement.
+a0831	Court	plain	2		The court tailor just went pale.	Le tailleur de la cour vient de pâlir.
+a0832	Court	plain	2		Please don't kneel on the good carpet.	Évite de t'agenouiller sur le beau tapis.
+a0833	Court	plain	2		You'll want a cloak for the audience.	Il te faudra une cape pour l'audience.
+a0834	Court	plain	2		They'll hear your petition coming.	On va entendre arriver ta requête.
+a0835	Court	plain	2		That rip speaks before you do.	Cette déchirure parle avant toi.
+a0836	Court	plain	2		There's a mirror by the entrance. Use it.	Il y a un miroir à l'entrée. Sers-t'en.
+a0837	Court	plain	2		The throne has seen worse. Once.	Le trône a vu pire. Une fois.
+a0838	Court	plain	2		I'd keep the torn side to the pillar.	Je garderais le côté déchiré vers le pilier.
+a0839	Court	plain	2		Careful of the tapestries.	Gare aux tapisseries.
+a0840	Court	plain	2		Are you here to ask for armour?	Tu viens réclamer une armure ?
+a0841	Court	plain	2		A fine tribute to the last battle.	Bel hommage à la dernière bataille.
+a0842	Court	plain	2		The guards are counting the pieces.	Les gardes comptent les morceaux.
+a0843	Court	plain	2		The court prefers quieter clothes.	La cour préfère les tenues moins sonores.
+a0844	Court	plain	2		At least fasten what you can.	Attache au moins ce que tu peux.
+a0845	Court	plain	2		You'll start a fashion among the bored nobles.	Tu vas lancer une mode chez les nobles qui s'ennuient.
+a0846	Court	plain	2		That look might help a plea for coin.	Cette allure peut servir pour demander de l'argent.
+a0847	Court	plain	2		We usually announce visitors ourselves.	D'habitude, on annonce les visiteurs nous-mêmes.
+a0848	Court	plain	2		The servants are laying bets on that strap.	Les domestiques parient sur cette sangle.
+a0849	Court	plain	2		Try not to leave anything on the steps.	Essaie de rien laisser sur les marches.
+a0850	Court	plain	2		Well, you'll be remembered at court.	Bon, on se souviendra de toi à la cour.
+p0120	Temple	kind	1		The gods do not look at your armour, child.	Les dieux ne regardent pas ton armure, mon enfant.
+p0121	Temple	kind	1		Come in. Every wound is welcome here.	Entre. Ici, toutes les blessures sont les bienvenues.
+p0341	Temple	kind	1		Let me tend to you. It will only take a moment.	Laisse-moi te soigner. Ça ne prendra qu'un instant.
+p0342	Temple	kind	1		You carry more than broken steel. Rest here.	Tu portes plus que de l'acier brisé. Repose-toi ici.
+p0343	Temple	kind	1		The goddess spared you. Remember that.	La déesse a épargné ta vie. Souviens-t'en.
+p0344	Temple	teasing	1		Even our statues have fewer cracks.	Même nos statues sont moins fendues.
+p0122	Cold	kind	2		You'll freeze, with holes like those.	Tu vas geler, avec des trous pareils.
+p0123	Cold	teasing	2		Snow on the inside too, I imagine.	Tu as aussi de la neige à l'intérieur, j'imagine.
+p0124	Cold	unkind	2		The cold will finish what the bandits started.	Le froid finira ce que les bandits ont commencé.
+p0345	Cold	kind	2		Come by the fire before your fingers turn blue.	Viens près du feu avant d'avoir les doigts bleus.
+p0346	Cold	teasing	2		Fresh air is good for you, but this is a bit much.	L'air frais, c'est bon pour la santé, mais là, c'est beaucoup.
+p0347	Cold	teasing	2		Are those goosebumps, or more dents?	C'est la chair de poule, ou encore des bosses ?
+p0125	Rust	kind	0		Oil that armour before the rust eats it.	Huile cette armure avant que la rouille la mange.
+p0126	Rust	teasing	0		I could hear you squeak from across the street.	J'entendais ton armure grincer depuis l'autre bout de la rue.
+p0127	Rust	unkind	0		That's not armour. That's rust holding hands.	Ce n'est plus une armure. C'est de la rouille qui se tient la main.
+p0348	Rust	kind	0		Dry it and grease it. Rust never sleeps.	Sèche-la et graisse-la. La rouille ne dort jamais.
+p0349	Rust	teasing	0		You're a lovely shade of orange.	Quel joli ton orange.
+p0350	Rust	teasing	0		One good rain and you'll be a statue.	Encore une bonne pluie, et tu seras une statue.
+p0351	Rust	unkind	0		You leave brown puddles. It's disgusting.	Tu laisses des flaques brunes. C'est dégoûtant.
+p0431	Night	kind	2		It's late, and you're hurt. Find a bed.	Il est tard, et tu as mal. Trouve un lit.
+p0432	Night	teasing	0		Moonlight suits you. It hides most of it.	Le clair de lune te va bien. Il cache presque tout.
+p0433	Night	afraid	0		Gods! I took you for a draugr!	Par les dieux ! J'ai cru voir un draugr !
+p0434	Night	unkind	0		Clanking about at this hour. Some of us sleep.	Tout ce bruit à cette heure. Il y en a qui dorment.
+p0132	Shift	afraid	2		Those tears... they go outward.	Ces déchirures... elles viennent de l'intérieur.
+p0133	Shift	teasing	2		Did your clothes shrink, or did you grow?	Tes vêtements ont rétréci, ou c'est toi qui as grandi ?
+p0134	Shift	unkind	2		I know what does that to a shirt. Keep away from me.	Je sais ce qui déchire une chemise comme ça. Ne m'approche pas.
+p0359	Shift	afraid	2		There was howling last night. It was close.	On a entendu hurler, cette nuit. C'était tout près.
+p0360	Shift	afraid	2		Why is it torn from the inside?	Pourquoi c'est déchiré de l'intérieur ?
+p0361	Shift	teasing	2		Buy bigger shirts. Or fewer moons.	Achète des chemises plus grandes. Ou évite la pleine lune.
+p0362	Shift	unkind	2		The Vigilants would love to see you.	Les Vigiles seraient ravis de te rencontrer.
+a0851	Shift	plain	2		It tore from the inside.	Ça s'est déchiré de l'intérieur.
+a0852	Shift	plain	2		Did you forget to undress again?	Tu as encore oublié de te déshabiller ?
+a0853	Shift	plain	2		Those seams never stood a chance.	Ces coutures avaient aucune chance.
+a0854	Shift	plain	2		How much bigger did you get?	Tu as grandi de combien au juste ?
+a0855	Shift	plain	2		That's a strange place for claw marks.	Drôle d'endroit pour des traces de griffes.
+a0856	Shift	plain	2		The buckles burst outwards.	Les boucles ont sauté vers l'extérieur.
+a0857	Shift	plain	2		I know what a change of shape costs.	Je sais ce que coûte un changement de forme.
+a0858	Shift	plain	2		You need a tailor who keeps secrets.	Il te faut un tailleur discret.
+a0859	Shift	plain	2		No armour grows that fast.	Aucune armure ne grandit aussi vite.
+a0860	Shift	plain	2		The shoulders went first, didn't they?	Les épaules ont lâché en premier, hein ?
+a0861	Shift	plain	2		I'd practise getting out of those straps.	Je m'entraînerais à sortir de ces sangles.
+a0862	Shift	plain	2		You shed a whole outfit in one go.	Tu as changé de peau et de tenue d'un seul coup.
+a0863	Shift	plain	2		At least you came back the right size.	Au moins, tu as retrouvé la bonne taille.
+a0864	Shift	plain	2		Does the smith ask questions?	Le forgeron pose des questions ?
+a0865	Shift	plain	2		I won't tell anyone which way it split.	Je dirai à personne dans quel sens ça a craqué.
+a0866	Shift	plain	2		Another shape, another set of clothes.	Nouvelle forme, nouvelle tenue.
+a0867	Shift	plain	2		Even the belt gave up.	Même la ceinture a renoncé.
+a0868	Shift	plain	2		Next time, leave the good set home.	La prochaine fois, laisse la belle armure à la maison.
+a0869	Shift	plain	2		I heard the stitches go one by one.	J'ai entendu les points sauter un par un.
+a0870	Shift	plain	2		You outgrew that in a hurry.	Tu as vite dépassé cette taille.
+a0871	Shift	plain	2		The lining's on the outside now.	La doublure est à l'extérieur maintenant.
+a0872	Shift	plain	2		Nothing fits both of you, does it?	Rien ne va à tes deux formes, hein ?
+a0873	Shift	plain	2		You might try ties you can pull free.	Essaie des attaches qui se défont d'un coup.
+a0874	Shift	plain	2		That wasn't done by any blade.	Aucune lame n'a fait ça.
+a0875	Shift	plain	2		A little warning before the next change, please.	Préviens un peu avant la prochaine transformation, par pitié.
+p0435	Dragon	kind	0		You faced a dragon in that? Truly?	Tu as affronté un dragon avec ça ? Vraiment ?
+p0436	Dragon	kind	0		The whole town saw the fire. You went toward it.	Toute la ville a vu le feu. Et toi, tu as couru vers lui.
+p0437	Dragon	teasing	0		Dragon, one. Armour, nothing.	Un pour le dragon. Zéro pour l'armure.
+p0438	Dragon	afraid	0		If a dragon does that to steel, what does it do to a roof?	Si un dragon fait ça à de l'acier, qu'est-ce qu'il fait à un toit ?
+p0445	LowHealth	kind	0		You're pale as snow. Drink something, quickly.	Tu as le teint blanc comme neige. Bois quelque chose, vite.
+p0446	LowHealth	kind	0		Forget the armour. You need a healer, now.	Oublie l'armure. Il te faut des soins, tout de suite.
+p0447	LowHealth	teasing	0		I think that red part is meant to stay inside.	Je crois que la partie rouge doit rester à l'intérieur.
+p0448	LowHealth	unkind	0		Die quietly, would you?	Meurs en silence, tu veux bien ?
+p0392	FollowerOwn	kind	0		Mine's no better. We make quite a pair.	La mienne ne vaut pas mieux. On fait une belle paire.
+p0393	FollowerOwn	teasing	0		When you fix yours, remember I have one too.	Quand tu répareras la tienne, pense que j'en ai une aussi.
+p0394	FollowerOwn	unkind	0		My armour took that for you. Pay for it.	Mon armure a pris ce coup pour toi. Paie la réparation.
+p0395	FollowerOwn	kind	0		I can keep going, but this won't hold much longer.	Je peux continuer, mais ça ne tiendra plus longtemps.
+p0396	FollowerOwn	teasing	0		Look, we match now.	Regarde, on est assortis, maintenant.
+p0135	EnemyBreak	enemy	0		Look at that! It's falling to pieces!	Regardez ça ! Elle tombe en morceaux !
+p0136	EnemyBreak	enemy	0		Your armour's giving up! Why don't you?	Ton armure abandonne ! Fais pareil !
+p0137	EnemyBreak	enemy	0		I'll wear what's left of it!	Je porterai ce qu'il en reste !
+p0138	EnemyBreak	enemy	0		There! I can see skin!	Là ! Je vois la peau !
+p0139	EnemyBreak	enemy	0		One more hit and you're mine!	Encore un coup, et tu es à moi !
+p0140	EnemyBreak	enemy	0		You should have stayed at home!	Tu aurais dû rester chez toi !
+p0141	EnemyBreak	enemy	0		Is that all the armour you've got?	C'est tout ce que tu as, comme armure ?
+p0142	EnemyBreak	enemy	0		I'll peel you like an egg!	Je vais t'éplucher comme un œuf !
+p0403	EnemyBreak	enemy	0		That's a nice hole. Let me make it bigger!	Joli trou. Je vais l'agrandir !
+p0404	EnemyBreak	enemy	0		You're coming apart!	Tu pars en morceaux !
+p0405	EnemyBreak	enemy	0		Aim for the gap! Aim for the gap!	Visez le trou ! Visez le trou !
+p0406	EnemyBreak	enemy	0		Your smith robbed you!	Ton forgeron t'a volé !
+p0407	EnemyBreak	enemy	0		Hold still, I want the rest too!	Ne bouge pas, je veux le reste aussi !
+p0409	EnemyBreak	enemy	0		That piece is mine now!	Ce morceau est à moi, maintenant !
+p0410	EnemyBreak	enemy	0		Is that fear, or just a draught?	C'est de la peur, ou un courant d'air ?
+p0411	EnemyBreak	enemy	0		Beg, and I'll leave you your boots!	Supplie-moi, et je te laisse tes bottes !
+p0412	EnemyBreak	enemy	0		We'll bury you in what's left!	On t'enterrera dans ce qu'il en reste !
+p0413	EnemyBreak	enemy	0		Crack! I love that sound!	Crac ! J'adore ce bruit !
+p0414	EnemyBreak	enemy	0		You're bleeding steel!	Tu saignes de l'acier !
+p0415	EnemyBreak	enemy	0		Run home and get another one!	Cours chez toi en chercher une autre !
+a0876	EnemyBreak	plain	0		There! It gave!	Là ! Ça a cédé !
+a0877	EnemyBreak	plain	0		I found the seam!	J'ai trouvé la couture !
+a0878	EnemyBreak	plain	0		Aim for the tear!	Visez la déchirure !
+a0879	EnemyBreak	plain	0		That felt expensive!	Ça devait coûter cher !
+a0880	EnemyBreak	plain	0		You're peeling nicely!	Tu t'épluches bien !
+a0881	EnemyBreak	plain	0		Heard that snap?	Tu as entendu craquer ?
+a0882	EnemyBreak	plain	0		I'll widen it!	Je vais agrandir ça !
+a0883	EnemyBreak	plain	0		Right through the gap!	En plein dans le trou !
+a0884	EnemyBreak	plain	0		That's my opening!	Voilà mon ouverture !
+a0885	EnemyBreak	plain	0		Lost a little weight?	Tu as perdu du poids ?
+a0886	EnemyBreak	plain	0		I want the other half!	Je veux l'autre moitié !
+a0887	EnemyBreak	plain	0		One strap down!	Une sangle de moins !
+a0888	EnemyBreak	plain	0		There's the soft bit!	Voilà la partie tendre !
+a0889	EnemyBreak	plain	0		Watch the pieces fly!	Regarde voler les morceaux !
+a0890	EnemyBreak	plain	0		Looks cheaper inside!	C'est moins beau dedans !
+a0891	EnemyBreak	plain	0		Your smith lied!	Ton forgeron a menti !
+a0892	EnemyBreak	plain	0		You dropped something shiny!	Tu as perdu un truc brillant !
+a0893	EnemyBreak	plain	0		That's coming off next!	Ça, c'est le prochain morceau !
+a0894	EnemyBreak	plain	0		My blade likes that!	Ma lame aime ça !
+a0895	EnemyBreak	plain	0		Another hit, same spot!	Encore un coup, même endroit !
+a0896	EnemyBreak	plain	0		See that split?	Tu vois cette fente ?
+a0897	EnemyBreak	plain	0		I can reach you now!	Je peux t'atteindre maintenant !
+a0898	EnemyBreak	plain	0		There's my mark!	Voilà ma cible !
+a0899	EnemyBreak	plain	0		Should've bought thicker!	Fallait prendre plus épais !
+a0900	EnemyBreak	plain	0		I'll take it apart!	Je vais démonter tout ça !
+p0408	EnemyRuin	enemy	0		Not so tough without your shell!	Moins solide, sans ta carapace !
+p0416	EnemyRuin	enemy	0		Nothing left to hide behind!	Tu n'as plus rien pour te cacher !
+a0901	EnemyRuin	plain	0		Just you and me now!	Plus que toi et moi !
+a0902	EnemyRuin	plain	0		Where's your iron now?	Il est où, ton fer ?
+a0903	EnemyRuin	plain	0		All that noise for a heap of scrap!	Tout ce fracas pour un tas de ferraille !
+a0904	EnemyRuin	plain	0		Hear that? No more rattle!	Tu entends ? Ça cliquette plus !
+a0905	EnemyRuin	plain	0		All that coin wasted!	Tout cet or gâché !
+a0906	EnemyRuin	plain	0		Now I use the point!	Maintenant, la pointe !
+a0907	EnemyRuin	plain	0		You wore it for this?	Tout ça pour ça ?
+a0908	EnemyRuin	plain	0		Steel's gone. Your turn!	Fini l'acier. À toi !
+a0909	EnemyRuin	plain	0		I barely have to aim!	À peine besoin de viser !
+a0910	EnemyRuin	plain	0		That was the last piece!	C'était le dernier morceau !
+a0911	EnemyRuin	plain	0		Who's rattling now?	Qui tremble maintenant ?
+a0912	EnemyRuin	plain	0		Look at your feet! That's your armour!	À tes pieds ! C'est ton armure !
+a0913	EnemyRuin	plain	0		No need for the hammer now!	Plus besoin du marteau !
+a0914	EnemyRuin	plain	0		There goes my loot!	Adieu mon butin !
+a0915	EnemyRuin	plain	0		Nothing worth taking!	Rien à récupérer !
+a0916	EnemyRuin	plain	0		I see a clear shot!	J'ai le champ libre !
+a0917	EnemyRuin	plain	0		You should've run sooner!	Fallait courir plus tôt !
+a0918	EnemyRuin	plain	0		Your last defence just fell!	Ta dernière défense vient de tomber !
+a0919	EnemyRuin	plain	0		That all you brought?	Tu avais que ça ?
+a0920	EnemyRuin	plain	0		Still feel safe?	Tu te crois encore à l'abri ?
+a0921	EnemyRuin	plain	0		I'll finish the job!	Je finis le travail !
+a0922	EnemyRuin	plain	0		No shell left!	Plus de carapace !
+a0923	EnemyRuin	plain	0		You're down to luck!	Il te reste la chance !
+a0924	EnemyRuin	plain	0		Not a scrap between us!	Plus un bout de fer entre nous !
+a0925	EnemyRuin	plain	0		Try dodging this time!	Essaie d'esquiver cette fois !
+p0147	AllyBreak	kind	0		Your armour! Get behind me!	Ton armure ! Mets-toi derrière moi !
+p0148	AllyBreak	kind	0		Guard that side! It's open!	Protège ce côté ! Il est à découvert !
+p0149	AllyBreak	kind	0		Fall back! You can't take another one!	Recule ! Tu ne tiendras pas un coup de plus !
+p0150	AllyBreak	teasing	0		You needed that piece!	Tu en avais besoin, de ce morceau !
+p0424	AllyBreak	kind	0		Behind you! Watch the open side!	Derrière toi ! Attention au côté ouvert !
+p0425	AllyBreak	kind	0		I've got you! Keep your guard up!	Je te couvre ! Garde ta défense !
+p0426	AllyBreak	kind	0		You're hit! Are you still with me?	Quel coup ! Tu es encore là ?
+p0427	AllyBreak	teasing	0		Stop feeding them your armour!	Arrête de leur donner ton armure à manger !
+p0428	AllyBreak	teasing	0		I'm not picking that up for you!	Je ne vais pas te ramasser ça !
+p0429	AllyBreak	unkind	0		Fight back, or get out of the way!	Riposte, ou pousse-toi !
+p0430	AllyBreak	kind	0		Hold on! I'm coming!	Tiens bon ! J'arrive !
+a0926	AllyBreak	plain	0		Your side's open!	Ton flanc est à découvert !
+a0927	AllyBreak	plain	0		Turn the good side out!	Présente le bon côté !
+a0928	AllyBreak	plain	0		Let it fall!	Laisse tomber le morceau !
+a0929	AllyBreak	plain	0		Leave the strap!	Lâche la sangle !
+a0930	AllyBreak	plain	0		I saw it go!	J'ai vu ça lâcher !
+a0931	AllyBreak	plain	0		Shield the gap!	Couvre la brèche !
+a0932	AllyBreak	plain	0		Don't stop to fix it!	Répare pas ça maintenant !
+a0933	AllyBreak	plain	0		Step over it!	Enjambe ça !
+a0934	AllyBreak	plain	0		They're aiming low!	Ils visent bas !
+a0935	AllyBreak	plain	0		Cover that tear!	Protège cette déchirure !
+a0936	AllyBreak	plain	0		You're shedding plates!	Tu perds des plaques !
+a0937	AllyBreak	plain	0		That was your buckle!	C'était ta boucle !
+a0938	AllyBreak	plain	0		Swing round to me!	Tourne de mon côté !
+a0939	AllyBreak	plain	0		One side's enough!	Un côté suffira !
+a0940	AllyBreak	plain	0		I'll take the open flank!	Je prends le flanc exposé !
+a0941	AllyBreak	plain	0		Mind the loose end!	Attention au bout qui pend !
+a0942	AllyBreak	plain	0		I'll get it later!	Je ramasserai après !
+a0943	AllyBreak	plain	0		Fall in behind me!	Replie-toi derrière moi !
+a0944	AllyBreak	plain	0		Keep moving. It's gone!	Avance. C'est perdu !
+a0945	AllyBreak	plain	0		That hit broke through!	Ce coup a percé !
+a0946	AllyBreak	plain	0		Your straps are giving!	Tes sangles lâchent !
+a0947	AllyBreak	plain	0		I heard it split!	J'ai entendu craquer !
+a0948	AllyBreak	plain	0		Keep the hole away from them!	Tourne la brèche de l'autre côté !
+a0949	AllyBreak	plain	0		Don't reach for it!	Essaie pas de l'attraper !
+a0950	AllyBreak	plain	0		We can mend it later!	On réparera après !
+a0951	AllyRuin	plain	0		Back! You've nothing left!	Recule ! Tu as plus rien !
+a0952	AllyRuin	plain	0		My shield! Get in close!	Mon bouclier ! Rapproche-toi !
+a0953	AllyRuin	plain	0		Break away now!	Décroche maintenant !
+a0954	AllyRuin	plain	0		No armour! Stay low!	Plus d'armure ! Baisse-toi !
+a0955	AllyRuin	plain	0		We're done here!	On en a fini ici !
+a0956	AllyRuin	plain	0		Don't trade blows!	Évite le corps à corps !
+a0957	AllyRuin	plain	0		Get behind stone!	À couvert derrière la pierre !
+a0958	AllyRuin	plain	0		I'll draw their eyes!	Je détourne leur attention !
+a0959	AllyRuin	plain	0		Stay out of reach!	Reste hors de portée !
+a0960	AllyRuin	plain	0		Move when I move!	Bouge avec moi !
+a0961	AllyRuin	plain	0		You're bare to the arrows!	Rien contre les flèches !
+a0962	AllyRuin	plain	0		Find a wall, quick!	Trouve un mur, vite !
+a0963	AllyRuin	plain	0		Let me be the target!	Laisse-les me viser !
+a0964	AllyRuin	plain	0		They're through your last layer!	Ils ont percé la dernière couche !
+a0965	AllyRuin	plain	0		I'll buy you time!	Je les retiens un instant !
+a0966	AllyRuin	plain	0		Get clear of the blades!	Éloigne-toi des lames !
+a0967	AllyRuin	plain	0		Forget the armour! Go!	Oublie l'armure ! File !
+a0968	AllyRuin	plain	0		I'll hold this side!	Je tiens ce côté !
+a0969	AllyRuin	plain	0		You're lighter now! Run!	Ça fait du poids en moins ! Cours !
+a0970	AllyRuin	plain	0		Nothing's stopping the next one!	Rien n'arrêtera le prochain !
+a0971	AllyRuin	plain	0		You're fighting in rags!	Tu te bats en haillons !
+a0972	AllyRuin	plain	0		Back to back, now!	Dos à dos, vite !
+a0973	AllyRuin	plain	0		Give ground! I'll cover!	Recule ! Je te couvre !
+a0974	AllyRuin	plain	0		That was all of it!	Il reste plus rien !
+a0975	AllyRuin	plain	0		Alive first. Proud later!	Survis ! La fierté attendra !
+p0143	SelfBreak	enemy	0	foe	My armour! You'll pay for that!	Mon armure ! Tu vas me le payer !
+p0144	SelfBreak	enemy	0	foe	No! Do you know what this cost me?	Non ! Tu sais combien ça m'a coûté ?
+p0145	SelfBreak	enemy	0	foe	It's only a plate! I have more!	Ce n'est qu'une plaque ! J'en ai d'autres !
+p0146	SelfBreak	enemy	0	foe	Wait... wait! Let's talk about this!	Attends... attends ! On peut discuter !
+p0417	SelfBreak	enemy	0	foe	That was my father's!	C'était celle de mon père !
+p0418	SelfBreak	enemy	0	foe	You'll have to do better than that!	Il faudra faire mieux que ça !
+p0419	SelfBreak	enemy	0	bandit	I stole this fair and square!	Je l'avais volée honnêtement !
+p0420	SelfBreak	enemy	0	foe	Ha! I fight better without it!	Ha ! Je me bats mieux sans !
+p0421	SelfBreak	enemy	0	foe	Not the good one! Not the good one!	Pas la belle ! Pas la belle !
+p0422	SelfBreak	enemy	0	foe	I only bought it yesterday!	Je l'ai achetée hier !
+p0423	SelfBreak	enemy	0	foe	Curse you! That was expensive!	Malheur à toi ! Elle m'a coûté cher !
+a0976	SelfBreak	plain	0	friend	My straps!	Mes sangles !
+a0977	SelfBreak	plain	0	friend	That was new!	C'était neuf !
+a0978	SelfBreak	plain	0	friend	Damn cheap rivets!	Saletés de rivets au rabais !
+a0979	SelfBreak	plain	0	friend	Something gave!	Un truc a lâché !
+a0980	SelfBreak	plain	0	friend	My side's bare!	J'ai le flanc à nu !
+a0981	SelfBreak	plain	0	friend	I felt that one through!	Celui-là, je l'ai senti passer !
+a0982	SelfBreak	plain	0	friend	My best plate!	Ma meilleure plaque !
+a0983	SelfBreak	plain	0	friend	It's caught my arm!	Ça me coince le bras !
+a0984	SelfBreak	plain	0	friend	My buckle's gone!	J'ai perdu ma boucle !
+a0985	SelfBreak	plain	0	friend	I paid good gold for that!	Ça m'a coûté une fortune !
+a0986	SelfBreak	plain	0	friend	Can't bend in this!	Je peux plus me pencher !
+a0987	SelfBreak	plain	0	friend	There goes the padding!	Adieu le rembourrage !
+a0988	SelfBreak	plain	0	friend	That tore clean off!	Tout s'est arraché !
+a0989	SelfBreak	plain	0	friend	I've lost a piece!	J'ai perdu un morceau !
+a0990	SelfBreak	plain	0	friend	That went straight in!	C'est passé tout droit !
+a0991	SelfBreak	plain	0	friend	My mail's split!	Ma cotte de mailles a cédé !
+a0992	SelfBreak	plain	0	friend	I need a shield!	Il me faut un bouclier !
+a0993	SelfBreak	plain	0	friend	Felt the wind that time!	J'ai senti le vent, là !
+a0994	SelfBreak	plain	0	friend	That'll cost you!	Tu vas me le payer !
+a0995	SelfBreak	plain	0	friend	My smith's a dead man!	Mon forgeron va y passer !
+a0996	SelfBreak	plain	0	friend	I can't shake it loose!	J'arrive pas à le dégager !
+a0997	SelfBreak	plain	0	friend	Stop hitting that spot!	Arrête de taper là !
+a0998	SelfBreak	plain	0	friend	My last good strap!	Ma dernière bonne sangle !
+a0999	SelfBreak	plain	0	friend	The lining held! Barely!	La doublure a tenu ! De justesse !
+a1000	SelfBreak	plain	0	friend	Still got my sword!	Il me reste mon épée !
+# 0.34.0: the one whose armour is broken, by part. Needs: "foe" an enemy of yours, "bandit" an enemy who is a bandit, "friend" anyone else
+b0001	SelfHelmet	enemy	0	bandit	My helmet! I took that off a dead man!	Mon casque ! Je l'avais pris sur un mort !
+b0002	SelfHelmet	enemy	0	bandit	I robbed a guard for that helmet!	J'ai dépouillé un garde pour ce casque !
+b0003	SelfHelmet	enemy	0	bandit	Not the helmet! It hid my face!	Pas le casque ! Il cachait mon visage !
+b0004	SelfHelmet	enemy	0	bandit	You've seen my face now. Bad luck for you!	Tu as vu mon visage, maintenant. Pas de chance pour toi !
+b0005	SelfHelmet	enemy	0	bandit	The chief will laugh at me for this!	Le chef va bien rire de moi !
+b0006	SelfHelmet	enemy	0	foe	My ears are ringing!	J'ai les oreilles qui sifflent !
+b0007	SelfHelmet	enemy	0	foe	My helmet! You cracked it like an egg!	Mon casque ! Tu l'as fendu comme un œuf !
+b0008	SelfHelmet	enemy	0	foe	That could have been my skull!	Ça aurait pu être mon crâne !
+b0009	SelfHelmet	enemy	0	foe	I see better without it anyway!	J'y vois mieux sans, de toute façon !
+b0010	SelfHelmet	enemy	0	foe	I'll have your head for that!	Je vais prendre ta tête pour ça !
+b0011	SelfHelmet	enemy	0	foe	Stay away from my head!	Ne t'approche pas de ma tête !
+b0012	SelfHelmet	enemy	0	foe	Everything's spinning!	Tout tourne autour de moi !
+b0013	SelfShoulder	enemy	0	bandit	My shoulder plate! I stole that last week!	Mon épaulière ! Je l'avais volée la semaine dernière !
+b0014	SelfShoulder	enemy	0	bandit	That plate was my share of the loot!	Cette plaque, c'était ma part du butin !
+b0015	SelfShoulder	enemy	0	bandit	I won that shoulder plate at dice!	Cette épaulière, je l'avais gagnée aux dés !
+b0016	SelfShoulder	enemy	0	bandit	Fine, I'll take yours to replace it!	Très bien, je prendrai la tienne à la place !
+b0017	SelfShoulder	enemy	0	bandit	Boys! They're breaking my armour!	Les gars ! On me casse mon armure !
+b0018	SelfShoulder	enemy	0	foe	My shoulder! You've stripped it bare!	Mon épaule ! Il n'y a plus rien dessus !
+b0019	SelfShoulder	enemy	0	foe	My arm's gone numb!	Je ne sens plus mon bras !
+b0020	SelfShoulder	enemy	0	foe	Lighter on that side. Good for swinging!	Plus léger de ce côté. Parfait pour frapper !
+b0021	SelfShoulder	enemy	0	foe	You were aiming for my neck, weren't you?	Tu visais mon cou, hein ?
+b0022	SelfShoulder	enemy	0	foe	One shoulder's enough to kill you!	Une épaule me suffit pour te tuer !
+b0023	SelfArm	enemy	0	bandit	My arm! That's my thieving arm!	Mon bras ! C'est celui qui me sert à voler !
+b0024	SelfArm	enemy	0	bandit	I need that hand to count my gold!	J'ai besoin de cette main pour compter mon or !
+b0025	SelfArm	enemy	0	bandit	I cut a merchant's purse to buy those!	J'ai coupé la bourse d'un marchand pour me payer ça !
+b0026	SelfArm	enemy	0	bandit	I'll take your fingers for that!	Je vais te prendre les doigts pour ça !
+b0027	SelfArm	enemy	0	bandit	You'll owe me a new pair, corpse!	Tu m'en devras une paire neuve, cadavre !
+b0028	SelfArm	enemy	0	foe	My fingers! I can still feel them. Good!	Mes doigts ! Je les sens encore. Bien !
+b0029	SelfArm	enemy	0	foe	You nearly took my hand off!	Tu as failli m'arracher la main !
+b0030	SelfArm	enemy	0	foe	My arm's wide open!	Mon bras n'a plus rien pour le protéger !
+b0031	SelfArm	enemy	0	foe	I can still hold a weapon!	Je peux encore tenir une arme !
+b0032	SelfArm	enemy	0	foe	Bare hands will do for you!	Mes mains nues suffiront pour toi !
+b0033	SelfLeg	enemy	0	bandit	My leg! How do I outrun the guards now?	Ma jambe ! Comment je sème les gardes, maintenant ?
+b0034	SelfLeg	enemy	0	bandit	I pulled those off a dead legionnaire!	Je les avais pris sur un légionnaire mort !
+b0035	SelfLeg	enemy	0	bandit	Going for my legs? That's my trick!	Tu vises les jambes ? C'est mon truc, ça !
+b0036	SelfLeg	enemy	0	bandit	I'll have the boots off your corpse!	Je prendrai les bottes de ton cadavre !
+b0037	SelfLeg	enemy	0	bandit	I walked from Riften in those!	J'ai marché depuis Faillaise avec ça !
+b0038	SelfLeg	enemy	0	foe	Not my knee! Anything but my knee!	Pas mon genou ! Tout sauf mon genou !
+b0039	SelfLeg	enemy	0	foe	You want me on the ground? Try harder!	Tu me veux à terre ? Fais mieux que ça !
+b0040	SelfLeg	enemy	0	foe	My leg! It nearly folded!	Ma jambe ! Elle a failli plier !
+b0041	SelfLeg	enemy	0	foe	There's a cold wind down there now!	Il y a un vent froid par là, maintenant !
+b0042	SelfLeg	enemy	0	foe	I'm still standing!	Je tiens encore debout !
+b0043	SelfShield	enemy	0	bandit	My shield! That was a cellar door once!	Mon bouclier ! C'était une porte de cave, avant !
+b0044	SelfShield	enemy	0	bandit	I hid behind that for three winters!	Je me suis caché derrière pendant trois hivers !
+b0045	SelfShield	enemy	0	bandit	Someone throw me another shield!	Que quelqu'un me lance un autre bouclier !
+b0046	SelfShield	enemy	0	bandit	I was going to sell that shield!	J'allais le vendre, ce bouclier !
+b0047	SelfShield	enemy	0	foe	My shield! It's kindling!	Mon bouclier ! C'est du petit bois !
+b0048	SelfShield	enemy	0	foe	No more hiding, then!	Fini de se cacher, alors !
+b0049	SelfShield	enemy	0	foe	My arm! You split it right through!	Mon bras ! Tu l'as fendu de part en part !
+b0050	SelfShield	enemy	0	foe	Good. That thing was heavy!	Tant mieux. Ce truc était lourd !
+b0051	SelfShield	enemy	0	foe	Now I've a free hand to strangle you!	J'ai une main libre pour t'étrangler, maintenant !
+b0052	SelfWeapon	enemy	0	bandit	It broke? I killed a man for that!	Cassée ? J'ai tué un homme pour l'avoir !
+b0053	SelfWeapon	enemy	0	bandit	Hold on! Let me find another one!	Minute ! Laisse-moi en trouver une autre !
+b0054	SelfWeapon	enemy	0	bandit	That trader swore it was unbreakable!	Le marchand jurait qu'elle était incassable !
+b0055	SelfWeapon	enemy	0	bandit	Wait! You can have my gold! Some of it!	Attends ! Tu peux prendre mon or ! Un peu !
+b0056	SelfWeapon	enemy	0	bandit,sword	My blade! The best I ever stole!	Ma lame ! La meilleure que j'aie jamais volée !
+b0057	SelfWeapon	enemy	0	foe	My weapon! No, no, no!	Mon arme ! Non, non, non !
+b0058	SelfWeapon	enemy	0	foe	Then I'll use my teeth!	Alors je me servirai de mes dents !
+b0059	SelfWeapon	enemy	0	foe	There's enough left to stick in you!	Il en reste assez pour te la planter dans le corps !
+b0060	SelfWeapon	enemy	0	foe,sword	My blade! It snapped in two!	Ma lame ! Elle s'est brisée en deux !
+b0061	SelfWeapon	enemy	0	foe,axe	My axe! It's only a stick now!	Ma hache ! Ce n'est plus qu'un bâton !
+b0062	SelfRuin	enemy	0	bandit	All my armour! Ten robberies, that cost me!	Toute mon armure ! Ça m'a coûté dix cambriolages !
+b0063	SelfRuin	enemy	0	bandit	I should have stayed a farmer!	J'aurais dû rester à la ferme !
+b0064	SelfRuin	enemy	0	bandit	Take the loot! Just let me go!	Prends le butin ! Laisse-moi partir !
+b0065	SelfRuin	enemy	0	bandit	The chief will skin me for this!	Le chef va m'écorcher vif pour ça !
+b0066	SelfRuin	enemy	0	bandit	I'm not paid enough to die here!	On ne me paie pas assez pour mourir ici !
+b0067	SelfRuin	enemy	0	bandit	Now I'll have to kill you for yours!	Il va falloir que je te tue pour avoir la tienne !
+b0068	SelfRuin	enemy	0	bandit	Who robs a robber? Who does that?	Qui dépouille un voleur ? Qui fait ça ?
+b0069	SelfRuin	enemy	0	bandit	Help! Somebody get over here!	À l'aide ! Que quelqu'un vienne !
+b0070	SelfRuin	enemy	0	foe	There's nothing left of it!	Il n'en reste plus rien !
+b0071	SelfRuin	enemy	0	foe	What are you? A troll?	Tu es quoi ? Un troll ?
+b0072	SelfRuin	enemy	0	foe	No armour? Then nothing slows me down!	Plus d'armure ? Alors plus rien ne me ralentit !
+b0073	SelfRuin	enemy	0	foe	Look what you did! Look at it!	Regarde ce que tu as fait ! Regarde ça !
+b0074	SelfRuin	enemy	0	foe	I'll fight you in my smallclothes if I must!	Je te combattrai en sous-vêtements s'il le faut !
+b0075	SelfRuin	enemy	0	foe	My chest! It's open to the wind!	Ma poitrine ! Elle est ouverte au vent !
+b0076	SelfHelmet	enemy	0	bandit	That helmet was older than my whole gang!	Ce casque était plus vieux que toute ma bande !
+b0077	SelfHelmet	enemy	0	bandit	I traded two goats for that helmet! Stolen goats!	Je l'avais échangé contre deux chèvres ! Des chèvres volées !
+b0078	SelfHelmet	enemy	0	bandit	There's a bounty on this face, you know!	Il y a une prime sur cette tête, tu sais !
+b0079	SelfHelmet	enemy	0	bandit	Now the guards will know me anywhere!	Maintenant les gardes vont me reconnaître partout !
+b0080	SelfHelmet	enemy	0	bandit	I kept my lucky coin in there!	Je gardais ma pièce porte-bonheur là-dedans !
+b0081	SelfHelmet	enemy	0	bandit	Nice trick! I'll wear your skull instead!	Joli coup ! Je porterai ton crâne à la place !
+b0082	SelfHelmet	enemy	0	bandit	First my luck, now my helmet!	D'abord ma chance, maintenant mon casque !
+b0083	SelfHelmet	enemy	0	bandit	That helmet scared travellers for years!	Ce casque a fait peur aux voyageurs pendant des années !
+b0084	SelfHelmet	enemy	0	foe	My head! It rang like a bell!	Ma tête ! Ça a sonné comme une cloche !
+b0085	SelfHelmet	enemy	0	foe	I can taste blood!	J'ai un goût de sang dans la bouche !
+b0086	SelfHelmet	enemy	0	foe	Half my helmet's gone!	La moitié de mon casque est partie !
+b0087	SelfHelmet	enemy	0	foe	I can hear you better now. Keep whining!	Je t'entends mieux, maintenant. Continue à geindre !
+b0088	SelfHelmet	enemy	0	foe	It pinched my ears anyway!	Il me pinçait les oreilles, de toute façon !
+b0089	SelfHelmet	enemy	0	foe	A hard head needs no helmet!	Une tête dure n'a pas besoin de casque !
+b0090	SelfHelmet	enemy	0	foe	The strap nearly choked me!	La jugulaire a failli m'étrangler !
+b0091	SelfHelmet	enemy	0	foe	Two of you now? I'll kill you both!	Vous êtes deux, maintenant ? Je vous tuerai tous les deux !
+b0092	SelfHelmet	enemy	0	foe	Cold air on my head. That wakes you up!	De l'air froid sur la tête. Ça réveille !
+b0093	SelfHelmet	enemy	0	foe	Next one, I duck!	Le prochain, je l'esquive !
+b0094	SelfShoulder	enemy	0	bandit	I had that plate off a knight's grave!	Je l'avais prise sur la tombe d'un chevalier !
+b0095	SelfShoulder	enemy	0	bandit	Nobody touch that plate! It's still mine!	Que personne ne touche à cette plaque ! Elle est encore à moi !
+b0096	SelfShoulder	enemy	0	bandit	That's two plates I've lost this month!	Ça fait deux plaques perdues ce mois-ci !
+b0097	SelfShoulder	enemy	0	bandit	I should have robbed a better smith!	J'aurais dû voler un meilleur forgeron !
+b0098	SelfShoulder	enemy	0	bandit	I carried loot on that shoulder!	Je portais mon butin sur cette épaule !
+b0099	SelfShoulder	enemy	0	bandit	You break it, you pay for it! In blood!	Tu casses, tu paies ! Avec ton sang !
+b0100	SelfShoulder	enemy	0	bandit	Somebody flank this one, quick!	Que quelqu'un passe derrière, vite !
+b0101	SelfShoulder	enemy	0	bandit	There goes my share of the last raid!	Adieu ma part du dernier pillage !
+b0102	SelfShoulder	enemy	0	foe	My shoulder! I heard it crack!	Mon épaule ! Je l'ai entendue craquer !
+b0103	SelfShoulder	enemy	0	foe	It's hanging by a rivet! No, it's gone!	Elle tient par un rivet ! Non, elle est partie !
+b0104	SelfShoulder	enemy	0	foe	I can still lift my arm. Watch!	Je peux encore lever le bras. Regarde !
+b0105	SelfShoulder	enemy	0	foe	That was meant to stop an axe!	C'était censé arrêter une hache !
+b0106	SelfShoulder	enemy	0	foe	You'll not get the other one!	Tu n'auras pas l'autre !
+b0107	SelfShoulder	enemy	0	foe	A hand lower and you'd have had my heart!	Une main plus bas et tu avais mon cœur !
+b0108	SelfShoulder	enemy	0	foe	Take the plate! The arm stays!	Prends la plaque ! Le bras, je le garde !
+b0109	SelfShoulder	enemy	0	foe	I felt that down to my fingers!	Je l'ai senti jusque dans les doigts !
+b0110	SelfShoulder	enemy	0	foe	That side's open. Come and try it!	Ce côté est ouvert. Viens donc essayer !
+b0111	SelfArm	enemy	0	bandit	I pick locks with that hand!	C'est la main avec laquelle je crochète !
+b0112	SelfArm	enemy	0	bandit	Those came from a rich man's trunk!	Ça venait du coffre d'un richard !
+b0113	SelfArm	enemy	0	bandit	I lost a finger to get those!	J'ai perdu un doigt pour les avoir !
+b0114	SelfArm	enemy	0	bandit	Yours look about my size!	Les tiens ont l'air d'être à ma taille !
+b0115	SelfArm	enemy	0	bandit	How do I hold my cards now?	Comment je tiens mes cartes, maintenant ?
+b0116	SelfArm	enemy	0	bandit	No plate? I've robbed men in less!	Plus de plaque ? J'ai volé des gens avec moins que ça !
+b0117	SelfArm	enemy	0	bandit	The boys will never let me forget this!	Les gars vont m'en parler toute ma vie !
+b0118	SelfArm	enemy	0	bandit	I never even paid for those!	Et dire que je ne les avais même pas payés !
+b0119	SelfArm	enemy	0	foe	My wrist! You bent the plate into it!	Mon poignet ! Tu m'as enfoncé la plaque dedans !
+b0120	SelfArm	enemy	0	foe	Look at my arm! It's scraped raw!	Regarde mon bras ! Il est à vif !
+b0121	SelfArm	enemy	0	foe	I nearly dropped my guard. Nearly!	J'ai failli baisser ma garde. Failli !
+b0122	SelfArm	enemy	0	foe	My grip's better this way!	Ma prise est meilleure comme ça !
+b0123	SelfArm	enemy	0	foe	You're cutting me up piece by piece!	Tu me découpes morceau par morceau !
+b0124	SelfArm	enemy	0	foe	That stung like a wasp!	Ça pique comme une guêpe !
+b0125	SelfArm	enemy	0	foe	Go on, hit it again. I dare you!	Vas-y, frappe encore. Ose un peu !
+b0126	SelfArm	enemy	0	foe	Bone's still whole. That's all I need!	L'os est entier. Ça me suffit !
+b0127	SelfArm	enemy	0	foe	One more there and I lose the arm!	Encore un coup là et je perds le bras !
+b0128	SelfLeg	enemy	0	bandit	I stole the pair! What good is one?	J'avais volé la paire ! À quoi sert une seule ?
+b0129	SelfLeg	enemy	0	bandit	I need my legs! It's a long way to the hideout!	J'ai besoin de mes jambes ! La planque est loin !
+b0130	SelfLeg	enemy	0	bandit	I've run from the law on those!	J'ai fui les gardes avec ça !
+b0131	SelfLeg	enemy	0	bandit	There was gold sewn in the lining!	Il y avait de l'or cousu dans la doublure !
+b0132	SelfLeg	enemy	0	bandit	Leave my legs, take my purse!	Laisse mes jambes, prends ma bourse !
+b0133	SelfLeg	enemy	0	bandit	The last one who kicked me is in a ditch!	Le dernier qui m'a fait mal à la jambe est dans un fossé !
+b0134	SelfLeg	enemy	0	bandit	I'll be limping back to camp for this!	Je vais rentrer au camp en boitant, avec ça !
+b0135	SelfLeg	enemy	0	bandit	You fight dirty! I like that!	Tu te bats salement ! Ça me plaît !
+b0136	SelfLeg	enemy	0	foe	My shin! Curse you!	Mon tibia ! Maudit sois-tu !
+b0137	SelfLeg	enemy	0	foe	Now I can move faster!	Maintenant je bouge plus vite !
+b0138	SelfLeg	enemy	0	foe	That was nearly my knee!	C'était presque mon genou !
+b0139	SelfLeg	enemy	0	foe	I won't kneel for you!	Je ne m'agenouillerai pas devant toi !
+b0140	SelfLeg	enemy	0	foe	Fight me up here, not down there!	Bats-toi ici, en haut, pas en bas !
+b0141	SelfLeg	enemy	0	foe	There's mud in everything now!	J'ai de la boue partout, maintenant !
+b0142	SelfLeg	enemy	0	foe	I tripped on my own plate!	J'ai trébuché sur ma propre plaque !
+b0143	SelfLeg	enemy	0	foe	One good leg's plenty!	Une bonne jambe, c'est bien assez !
+b0144	SelfLeg	enemy	0	foe	My thigh! That was too close!	Ma cuisse ! C'est passé trop près !
+b0145	SelfShield	enemy	0	bandit	That shield stopped a whole patrol once!	Ce bouclier a arrêté toute une patrouille, un jour !
+b0146	SelfShield	enemy	0	bandit	I ate my dinner off that shield!	Je mangeais mon souper sur ce bouclier !
+b0147	SelfShield	enemy	0	bandit	I took that from a hold guard!	Je l'avais pris à un garde de la châtellerie !
+b0148	SelfShield	enemy	0	bandit	Get in front of me, somebody!	Que quelqu'un se mette devant moi !
+b0149	SelfShield	enemy	0	bandit	I'll use your body as a shield, then!	Je me servirai de ton corps comme bouclier, alors !
+b0150	SelfShield	enemy	0	bandit	I knew I should have stolen the steel one!	Je savais que j'aurais dû voler celui en acier !
+b0151	SelfShield	enemy	0	bandit	The whole gang signed that shield!	Toute la bande avait signé ce bouclier !
+b0152	SelfShield	enemy	0	foe	There's only the handle left!	Il ne reste que la poignée !
+b0153	SelfShield	enemy	0	foe	It held longer than you will!	Il a tenu plus longtemps que toi !
+b0154	SelfShield	enemy	0	foe	All right, no more blocking!	Très bien, finies les parades !
+b0155	SelfShield	enemy	0	foe	Splinters! In my hand!	Des échardes ! Dans ma main !
+b0156	SelfShield	enemy	0	foe	How hard do you hit?	Mais tu frappes avec quoi ?
+b0157	SelfShield	enemy	0	foe	Shields are for cowards anyway!	Les boucliers, c'est pour les lâches, de toute façon !
+b0158	SelfShield	enemy	0	foe	Now it's you or me!	Maintenant, c'est toi ou moi !
+b0159	SelfShield	enemy	0	foe	That shield saved my life ten times!	Ce bouclier m'a sauvé la vie dix fois !
+b0160	SelfShield	enemy	0	foe	My arm's shaking from that one!	J'ai le bras qui tremble encore !
+b0161	SelfWeapon	enemy	0	bandit	I should have stolen two!	J'aurais dû en voler deux !
+b0162	SelfWeapon	enemy	0	bandit	Truce! Truce until I find another!	Trêve ! Trêve, le temps d'en trouver une autre !
+b0163	SelfWeapon	enemy	0	bandit	Throw me something sharp, quick!	Lancez-moi un truc qui coupe, vite !
+b0164	SelfWeapon	enemy	0	bandit	I'll loot yours when you're dead!	Je prendrai la tienne quand tu seras à terre !
+b0165	SelfWeapon	enemy	0	bandit	Bad steel! That's what I get for robbing the poor!	Mauvais acier ! Voilà ce qu'on gagne à voler les pauvres !
+b0166	SelfWeapon	enemy	0	bandit	That thing killed a bear! Well, a small one!	Avec ça j'ai tué un ours ! Enfin, un petit !
+b0167	SelfWeapon	enemy	0	bandit	Not now! Not in the middle of a robbery!	Pas maintenant ! Pas en plein vol !
+b0168	SelfWeapon	enemy	0	bandit	I still have my boot knife!	J'ai encore le couteau dans ma botte !
+b0169	SelfWeapon	enemy	0	foe	Useless piece of junk!	Saleté de camelote !
+b0170	SelfWeapon	enemy	0	foe	Broken or not, it still hurts!	Cassée ou pas, elle fait encore mal !
+b0171	SelfWeapon	enemy	0	foe	I've got fists! I've got plenty of fists!	J'ai mes poings ! Ça me suffit largement !
+b0172	SelfWeapon	enemy	0	foe	It broke in my hand!	Elle m'a cassé dans la main !
+b0173	SelfWeapon	enemy	0	foe	Of all the times to break!	Il fallait que ça casse maintenant !
+b0174	SelfWeapon	enemy	0	foe	You think that saves you?	Tu crois que ça va te sauver ?
+b0175	SelfWeapon	enemy	0	foe,sword	Half a blade still cuts!	Une moitié de lame, ça coupe encore !
+b0176	SelfWeapon	enemy	0	foe,sword	My grandfather carried that blade!	Mon grand-père portait cette lame !
+b0177	SelfWeapon	enemy	0	foe,axe	The axe head's gone flying!	Le fer de ma hache s'est envolé !
+b0178	SelfRuin	enemy	0	bandit	Spare me! I'll tell you where we hide the gold!	Épargne-moi ! Je te dirai où on cache l'or !
+b0179	SelfRuin	enemy	0	bandit	All this for a few coins!	Tout ça pour quelques pièces !
+b0180	SelfRuin	enemy	0	bandit	You were supposed to be easy prey!	Tu devais être une proie facile !
+b0181	SelfRuin	enemy	0	bandit	Next time I rob a beggar!	La prochaine fois, je vole un mendiant !
+b0182	SelfRuin	enemy	0	bandit	I took that armour from a better fighter than you!	J'ai pris cette armure à bien plus fort que toi !
+b0183	SelfRuin	enemy	0	bandit	They said this road was safe for thieves!	On m'avait dit que cette route était sûre pour les voleurs !
+b0184	SelfRuin	enemy	0	bandit	I'll quit! I swear, I'll go honest!	J'arrête ! Je le jure, je deviens honnête !
+b0185	SelfRuin	enemy	0	bandit	Where is everyone? Don't leave me here!	Où sont les autres ? Ne me laissez pas ici !
+b0186	SelfRuin	enemy	0	bandit	That armour was going to buy me a tavern!	Cette armure devait me payer une taverne !
+b0187	SelfRuin	enemy	0	foe	My ribs! I've nothing over my ribs!	Mes côtes ! Je n'ai plus rien sur les côtes !
+b0188	SelfRuin	enemy	0	foe	It's all on the ground!	Tout est par terre !
+b0189	SelfRuin	enemy	0	foe	The breastplate! It's split wide open!	Le plastron ! Il est grand ouvert !
+b0190	SelfRuin	enemy	0	foe	Stop! Stop, I can't take another!	Arrête ! Arrête, je n'en supporterai pas un autre !
+b0191	SelfRuin	enemy	0	foe	My skin's tougher than that armour!	Ma peau est plus solide que cette armure !
+b0192	SelfRuin	enemy	0	foe	At last! I can breathe again!	Enfin ! Je respire de nouveau !
+b0193	SelfRuin	enemy	0	foe	Then we finish this in rags!	Alors on finira ça en haillons !
+b0194	SelfRuin	enemy	0	foe	Years I wore that! Years!	Je l'ai portée des années ! Des années !
+b0195	SelfRuin	enemy	0	foe	Don't look at me like that. Fight!	Ne me regarde pas comme ça. Bats-toi !

@@ -23,6 +23,15 @@ namespace PAD
 		int   repairKey = 0;        // a key of its own for the free repair (0 = none: Shift + the test key does it)
 		bool  debugLog = true;
 		std::string language;          // 0.29.4: [General] sLanguage, the language of our texts; "" = the game's (not in Table: a word, not a number)
+		// 0.32.0 (KSAB's sUnderBodyFemaleModel): [Break] sOwnBodyFemaleModel / sOwnBodyMaleModel, the body lent in third person (a path under
+		// Data\meshes, the _1 model; its _0 twin beside it): for a game whose body is not the one its armours were made for (a 3BA body
+		// built in BodySlide for 3BA outfits under GT Softbody...). "" = the skin's own body, as before. Not in the menu (a path)
+		std::string ownBodyFemaleModel, ownBodyMaleModel;
+		// 0.32.5 (his tests of 0.32.3 and 0.32.4): two choices instead of iOwnBodyWay (1 a copy where a part is gone, 2 an equipped body, removed: invisible
+		// in his game, 3 the whole copy). An old iOwnBodyWay of 2 or 3 in the INI ticks bWholeBody when bWholeBody is not there yet
+		// 0.32.7 (his wish: a choice, not a box): 1 = where a part is gone (the whole body, the armour's own skin hidden, when it carries one), 2 = always the whole body
+		int         bodyUnder = 1;         // [Break] iBodyUnder (Cut.cpp ShowBody)
+		int         bodyBounce = 1;        // [Break] iBodyBounce: the lent body's own physics: 1 as the armour allows, 2 everywhere, 3 plate by plate (BounceCore.h)
 		bool  shaderInject = true;
 		bool  keepFollowers = true;      // co-save: the player's pieces always, followers' too if set
 		bool  notifyFollowers = true;    // a message when a follower's piece breaks
@@ -50,7 +59,9 @@ namespace PAD
 		float coverMin = 0.5f;           // ... for this share of its vertices
 		bool  weldedPlates = true;       // 0.9.2: a pauldron welded to the rest is cut out where skin is right under it
 		bool  ownBodyMorphs = true;      // 0.16.3: RaceMenu / OBody may morph the lent body (off until 0.16.1's RaceMenu fix is seen in the game)
-		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part
+		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part. 0.31.2 (his test: two bodies on
+		                                 // 3BA, an arm through the gauntlets): off by default; a hole opens and a part falls only where the armour has something under it.
+		                                 // 0.32.1 (his test of the 0.32.0: he prefers pieces coming off and the body showing): on again (Cut.cpp MissingSoftBone)
 		bool  underBody = true;          // 0.18.0 on (group 3: his gauntlets one side at a time): option: a one-layer gauntlet/boot side comes off and the actor's own hand/foot shows
 		// [Pieces] the whole piece: damaged at 50, destroyed at 100
 		bool  perCopy = true;            // 0.20.0: each copy of an item has its own wear
@@ -65,6 +76,8 @@ namespace PAD
 		bool  weaponBlood = true;        // 0.26.0 (idea 25): blood stays on what struck flesh, until a grindstone or a forge cleans it
 		float weaponSpellWear = 1.5f;
 		float weaponBrittle = 2.5f;
+		int   preWornChance = 0;         // 0.33.0: bandits and Forsworn met with armour already worn, in a hundred (0: none)
+		float preWornStrength = 0.6f;    // ... and how much, at most
 		float enemyMult = 2.5f;          // 0.18.0: pieces of enemies (not the player, not followers) suffer this much more: they fight for a few blows only
 		bool  creatures = false;         // 0.18.0, trial: automatons and the undead whose armour is part of their skin are marked too
 		bool  destroyBody = true;        // the cuirass too (else it stops at "damaged")
@@ -117,9 +130,15 @@ namespace PAD
 		float enchantPersonal = 0.25f;   // share of the wearer's other resistances that counts for the piece
 		float enchantSturdier = 0.2f;    // any enchanted piece suffers this much less
 		float withLocationalDamage = 1.0f;  // with Locational Damage AE loaded: our extra damage is scaled by this (stacking)
+		bool  withTrueArmor = true;      // 0.30.1: with TrueArmor, the loss of a worn piece is counted on the blow
+		bool  withArmourZones = true;    // 0.30.6: Zones.h
+		bool  armourZonesFound = false;  // set at start-up, not in the INI
+		bool  trueArmorFound = false;    // set at start-up, not in the INI
 		bool  locationalDamageFound = false;  // set at start-up, not in the INI
+		bool  archeryDamageFound = false;     // 0.30.1: Archery Locational Damage: the same, for arrows and bolts only. Not in the INI
 		// [Repair]
 		bool  repairAtArmorTable = true;
+		int   benchScars = 3;             // 0.32.0 (idea 6): blows a metal or leather piece mended at the armour table or grindstone keeps, faint (0: as new)
 		bool  repairAtForge = true;
 		bool  repairByImprove = true;  // 0.27.0 (his wish): Improve on a worn-down piece mends it first; nothing is mended just by sitting at a bench
 		int   materialPerBroken = 2;     // a broken-off pauldron
@@ -185,6 +204,7 @@ namespace PAD
 		bool  hangingParts = true;     // pauldrons and tassets hang askew before they fall
 		float hangFrom = 60.0f;        // their wear from which they do
 		bool  materialSounds = true;   // what breaks and lands sounds like its material
+		float creakAt = 90.0f;         // 0.32.0 (idea 12): a low creak when a piece of the player or a follower passes this wear (0: never)
 		bool  flyingBits = true;       // sparks, splinters, dust where a piece breaks
 		// [Tears] cloth and leather: holes where blows land, once the piece is worn enough
 		bool  tears = true;
@@ -207,8 +227,26 @@ namespace PAD
 		bool  fieldRepair = true;     // step 11
 		int   fieldRepairKey = 0;     // a key for it (0 = menu only)
 		bool  smithRepair = true;     // step 10
+		bool  kit = true;             // 0.35.0: the repair kit: kneel and work; off: mended at once
+		bool  kitCost = true;         // one iron ingot and one leather strips each time
+		int   kitTurns = 2;           // how long: turns of 6 seconds
 		float smithPrice = 0.3f;      // x the piece's value, by its wear
 		float smithRange = 400.0f;    // the blacksmith within this distance (units)
+		int   smithKey = 0;           // 0.30.1: off (G is also Bonds of Skyrim's; one asks by dialogue). 0.30.0: looking at a blacksmith, have them mend everything (SkyPrompt shows it if installed; 0 = off)
+		bool  beastShred = true;      // 0.30.0: turning into a werewolf or a vampire lord tears the worn pieces
+		float beastDamage = 100.0f;   // ... by this much each (100: destroyed or in ruins)
+		bool  beastShield = false;    // ... the shield too
+		bool  react = true;           // 0.30.0: people comment on the state of the player's armour
+		float reactRange = 350.0f;    // ... within this distance
+		float reactEvery = 45.0f;     // ... seconds at least between two remarks
+		float reactSame = 600.0f;     // ... seconds before the same person speaks of it again
+		bool  reactVoice = true;      // ... a voice file is played when one exists (Sound\PAD\Voice\...)
+		float reactVolume = 1.0f;
+		bool  reactCombat = true;     // 0.31.0: enemies and followers speak when a piece breaks in a fight
+		float reactCombatEvery = 15.0f;  // ... seconds at least between two
+		bool  reactUnkind = true;     // ... unkind remarks too
+		bool  reactGreet = true;      // 0.32.0 (his wish 3.5): someone the player starts talking to may say a line about the armour first
+		float smithMax = 300.0f;      // 0.30.0: at most this many gold a piece (0 = no cap); the price is on the value without enchantment
 		float bluntVsMetal = 1.3f;    // step 12: maces, hammers, fists on metal
 		float bladeVsSoft = 1.3f;     // swords, axes, daggers, claws on leather and cloth
 		float pierceMult = 0.8f;      // arrows and bolts (they go through)
@@ -262,6 +300,8 @@ namespace PAD
 				{ "Pieces", "bHairHold", T::kBool, &hairHold, 0, 1, "Split helmet: covered hair does not swing", "Hair with physics (SMP): what the metal covers follows the head, the rest moves freely" },
 				{ "Pieces", "fHairMargin", T::kFloat, &hairMargin, 0.1f, 2, "Split helmet: hair under the metal by", "In game units. More: if strands still come through" },
 				{ "Pieces", "bShieldSplit", T::kBool, &shieldSplit, 0, 1, "Shields split in two", "At 100 a shield splits along its length and both halves fall; it stays in your bag, unusable until a forge mends it. Off: it falls whole" },
+				{ "Pieces", "iPreWorn", T::kInt, &preWornChance, 0, 100, "Bandits with armour already damaged", "In a hundred; bandits and Forsworn. Always the same for one person. Their armour protects less and sells for less. 0 = none" },
+				{ "Pieces", "fPreWornStrength", T::kFloat, &preWornStrength, 0.05f, 1, "... how damaged, at most", "0.3 = marks and small holes, 1 = big holes; now and then a part is missing. Never in ruins" },
 				{ "Pieces", "iWho", T::kInt, &who, 0, 2, "Who wears armour down", "0 = you only, 1 = you and your followers, 2 = everyone. Fewer people, more frames a second in big fights. Takes effect at once" },
 				{ "Pieces", "fHelmetSplitAt", T::kFloat, &helmetSplitAt, 50, 100, "Helmets split at", "From this wear, a half falls; at 100 the other half falls too and the helmet is taken off, kept in the bag until a forge mends it" },
 				{ "Pieces", "bHelmetSplit", T::kBool, &helmetSplit, 0, 1, "Helmets split in two", "In ruins, a helmet splits; the half on the struck side falls, the other stays on (under it, the head: the game hides the hair under a helmet)" },
@@ -308,13 +348,17 @@ namespace PAD
 				{ "Break", "fCoverRadius", T::kFloat, &coverRadius, 1, 20, "Part: something under it within", "Advanced, game units. A part with nothing under it never comes off (the hand would vanish)" },
 				{ "Break", "fCoverMin", T::kFloat, &coverMin, 0, 1, "Part: share of it covered", "Advanced" },
 				{ "Break", "bOwnBodyMorphs", T::kBool, &ownBodyMorphs, 0, 1, "Real body follows OBody / RaceMenu", "The body shown in a hole or in place of a part has the wearer's own shape (RaceMenu or OBody sliders)" },
+				{ "Break", "iBodyUnder", T::kInt, &bodyUnder, 1, 2, "Body under the armour", "1: where a part is gone. 2: your whole body under any broken piece. Never two bodies" },
+				{ "Break", "iBodyBounce", T::kInt, &bodyBounce, 1, 3, "Body bounce under the armour", "1: all stiff or all free, as the armour is. 2: free everywhere, may go through. 3: held under the plates left, free elsewhere" },
 				{ "Break", "bOwnBody", T::kBool, &ownBody, 0, 1, "Show the real body where the armour has none", "Sleeves, greaves and pauldrons with nothing under them can come off: the arm or leg of the wearer is added" },
 				{ "Break", "bUnderBody", T::kBool, &underBody, 0, 1, "Show the hand / foot under a broken gauntlet / boot", "Experimental: the actor's own hands or feet (its skin) are shown, so one side of a one-layer gauntlet or boot can break off" },
 				{ "Break", "bWeldedPlates", T::kBool, &weldedPlates, 0, 1, "Also break welded pauldrons", "Metal and leather: a pauldron that is one with the rest of the mesh is cut out, only where the skin is right under it" },
 
-				{ "Protection", "bLeaveToSimple", T::kBool, &leaveToSimple, 0, 1, "Leave the numbers to Simple Degradation", "When that mod is there and switched on: it lowers the tempering of your gear, so ours no longer lowers your armour rating and weapon damage little by little (ruins and snapped weapons still count). Off: both" },
+				{ "Protection", "bLeaveToSimple", T::kBool, &leaveToSimple, 0, 1, "Leave the numbers to Simple Degradation / Equipment Durability System", "When one of them is there and switched on: it lowers the tempering of your gear, so ours no longer lowers your armour rating and weapon damage little by little (ruins and snapped weapons still count). Off: both" },
 				{ "Protection", "fBareDamageMult", T::kFloat, &bareDamageMult, 1, 3, "Bare shoulder: damage taken", "x damage on a shoulder whose pauldron broke off. Stacks with locational damage mods" },
-				{ "Protection", "fWithLocationalDamage", T::kFloat, &withLocationalDamage, 0, 1, "With Locational Damage AE: our extra damage x", "Its head x2 / limbs x0.75 stack with ours. 1 = keep ours whole, 0 = leave the extra damage to it" },
+				{ "Protection", "fWithLocationalDamage", T::kFloat, &withLocationalDamage, 0, 1, "With Locational Damage AE, Accuracy or Archery Locational Damage: our extra damage x", "Their own damage by zone (head, limbs) stacks with ours (Archery Locational Damage: arrows and bolts only). 1 = keep ours whole, 0 = leave the extra damage to them" },
+				{ "Protection", "bWithArmourZones", T::kBool, &withArmourZones, 0, 1, "With Armour Zones: work together", "A blow in a hole of the armour counts as on bare skin, a blow on bare skin wears no armour, and its piece and place are taken for the wear. With its armour system, the loss of a worn piece is counted on the blow. No effect without Armour Zones" },
+				{ "Protection", "bWithTrueArmor", T::kBool, &withTrueArmor, 0, 1, "With TrueArmor: worn pieces protect less", "TrueArmor protects by the kind of armour and hardly looks at the armour rating: the loss of a worn piece is counted on the blow instead (Worn piece: protection lost). No effect without TrueArmor" },
 				{ "Protection", "fRatingLoss", T::kFloat, &ratingLoss, 0, 1, "Worn pieces lose armour rating", "The number shown in the inventory goes down with their wear: this share of it just before they are destroyed. Nothing is kept in the save. 0 = off" },
 				{ "Enchanted", "bFades", T::kBool, &enchantFades, 0, 1, "Enchantments fade with wear", "Trial, you and your followers: the bonus a worn piece gives goes down as it wears, and comes back when it is mended" },
 				{ "Enchanted", "fFade", T::kFloat, &enchantFade, 0, 1, "Enchantment: share lost", "Just before the piece is destroyed" },
@@ -340,6 +384,7 @@ namespace PAD
 
 				{ "Repair", "bByImprove", T::kBool, &repairByImprove, 0, 1, "Mend with Improve", "At the armour table or the grindstone, Improve on a worn-down piece mends it (the armour's own material); once whole, Improve improves it. What the menu does not list (followers' pieces, enchanted ones without Arcane Blacksmith, pieces with no improving recipe) is mended as soon as you sit down. Off: everything is mended as soon as you sit at the bench" },
 				{ "Repair", "bAtArmorTable", T::kBool, &repairAtArmorTable, 0, 1, "Repair at the armour table", "Pays with the armour's own material" },
+				{ "Repair", "iBenchScars", T::kInt, &benchScars, 0, 8, "Marks kept when mended by hand", "Metal and leather mended at the armour table or the grindstone keep this many faint dents and scratches. The forge and a blacksmith make it new. 0 = always new" },
 				{ "Repair", "bAtForge", T::kBool, &repairAtForge, 0, 1, "Repair at the forge", "" },
 				{ "Repair", "iMaterialPerBroken", T::kInt, &materialPerBroken, 0, 10, "Broken pauldron costs", "units of material" },
 				{ "Repair", "iMaterialPerDamaged", T::kInt, &materialPerDamaged, 0, 10, "Damaged pauldron costs", "" },
@@ -396,6 +441,7 @@ namespace PAD
 				{ "Feel", "bHangingParts", T::kBool, &hangingParts, 0, 1, "Pauldrons hang before they fall", "A strap gives first: the pauldron or tasset hangs askew. Only parts that are separate in the model" },
 				{ "Feel", "fHangFrom", T::kFloat, &hangFrom, 10, 99, "They hang from wear", "The part falls at 100" },
 				{ "Feel", "bMaterialSounds", T::kBool, &materialSounds, 0, 1, "Sounds by material", "What breaks off and lands: metal, wood, leather, cloth. The sound of the blow itself is left to the game and your other mods" },
+				{ "Feel", "fCreakAt", T::kFloat, &creakAt, 0, 99, "Warning creak at this wear", "A piece of yours or a follower's that passes this wear gives a low creak of its material: it will break soon. 0 = never" },
 				{ "Feel", "bFlyingBits", T::kBool, &flyingBits, 0, 1, "Sparks, splinters and dust", "Where a piece breaks off" },
 				{ "Dents", "bDents", T::kBool, &dents, 0, 1, "Dents where blows land", "Metal and leather: the mesh is pressed in. No Community Shaders needed" },
 				{ "Dents", "fDepth", T::kFloat, &meshDentDepth, 0, 3, "Dent depth", "Game units, metal (leather: half)" },
@@ -420,9 +466,27 @@ namespace PAD
 				{ "Dents", "bGrow", T::kBool, &dentsGrow, 0, 1, "Dents deepen with wear", "Twice as deep when the piece is about to be destroyed" },
 				{ "Repair", "bField", T::kBool, &fieldRepair, 0, 1, "Patch up in the field", "Menu button (or key): half the material, destroyed -> damaged, damaged -> 25" },
 				{ "Repair", "iFieldKey", T::kKey, &fieldRepairKey, 0, 255, "Key: patch up in the field", "DirectX code, 0 = menu only" },
+				{ "Repair", "bKit", T::kBool, &kit, 0, 1, "Repair kit: kneel and work", "Click the kit in the inventory (or drop it), then activate it: you kneel before its small anvil and mend all you carry. A blow or a fight stops it. Off: mended at once" },
+				{ "Repair", "bKitCost", T::kBool, &kitCost, 0, 1, "Repair kit: takes materials", "One iron ingot and one leather strips each time. The kit itself is never used up" },
+				{ "Repair", "iKitTurns", T::kInt, &kitTurns, 1, 5, "Repair kit: how long", "Turns of 6 seconds, shared between your armour, your shield and your weapon: at least one for each that is damaged" },
 				{ "Repair", "bSmith", T::kBool, &smithRepair, 0, 1, "Repair by a blacksmith", "Menu button: a blacksmith near you mends everything for gold" },
 				{ "Repair", "fSmithPrice", T::kFloat, &smithPrice, 0, 2, "Blacksmith: price", "x the piece's value, by its wear (+10 % of it per part that came off)" },
 				{ "Repair", "fSmithRange", T::kFloat, &smithRange, 50, 3000, "Blacksmith: within", "Game units" },
+				{ "Repair", "fSmithMax", T::kFloat, &smithMax, 0, 5000, "Blacksmith: at most per piece", "Gold; 0 = no cap. Enchantments do not count in the price" },
+				{ "Repair", "iSmithKey", T::kKey, &smithKey, 0, 255, "Blacksmith: key to ask for a repair", "Off by default: ask them in their dialogue (ProceduralArmorDestruction.esp). Or a key while looking at them (DirectX code, 0 = off); SkyPrompt shows it when installed" },
+				{ "Pieces", "bBeastShred", T::kBool, &beastShred, 0, 1, "Werewolf / vampire lord: armour torn to shreds", "The worn pieces are damaged as the change begins; they stay so when you turn back" },
+				{ "Pieces", "fBeastDamage", T::kFloat, &beastDamage, 0, 100, "Werewolf / vampire lord: damage to each piece", "100: destroyed or in ruins" },
+				{ "Pieces", "bBeastShield", T::kBool, &beastShield, 0, 1, "Werewolf / vampire lord: the shield too", "" },
+				{ "React", "bReact", T::kBool, &react, 0, 1, "People comment on your armour", "Guards, blacksmiths, merchants, followers and others, by its state" },
+				{ "React", "fRange", T::kFloat, &reactRange, 100, 1500, "Reactions: within", "Game units" },
+				{ "React", "fEvery", T::kFloat, &reactEvery, 5, 600, "Reactions: seconds between two", "" },
+				{ "React", "fSamePerson", T::kFloat, &reactSame, 30, 3600, "Reactions: seconds before the same person again", "" },
+				{ "React", "bVoice", T::kBool, &reactVoice, 0, 1, "Reactions: voice files", "Played when the voice pack is installed; else subtitles only" },
+				{ "React", "bCombat", T::kBool, &reactCombat, 0, 1, "Reactions in combat", "Enemies and followers speak when a piece of armour breaks" },
+				{ "React", "fCombatEvery", T::kFloat, &reactCombatEvery, 3, 120, "Reactions in combat: seconds between two", "" },
+				{ "React", "bUnkind", T::kBool, &reactUnkind, 0, 1, "Reactions: unkind remarks too", "Off: only kind and teasing ones" },
+				{ "React", "bGreet", T::kBool, &reactGreet, 0, 1, "Reactions: when you start talking", "The person you start a conversation with may first say a line about your armour (once their greeting is over; never in a quest's own dialogue)" },
+				{ "React", "fVolume", T::kFloat, &reactVolume, 0, 2, "Reactions: volume", "" },
 				{ "Weapons", "fBluntVsMetal", T::kFloat, &bluntVsMetal, 0.5f, 3, "Maces and hammers on metal", "x damage to the piece" },
 				{ "Weapons", "fBladeVsSoft", T::kFloat, &bladeVsSoft, 0.5f, 3, "Blades and claws on leather and cloth", "x damage to the piece" },
 				{ "Weapons", "fPierceMult", T::kFloat, &pierceMult, 0.1f, 3, "Arrows and bolts", "x damage to the piece" },
@@ -514,6 +578,22 @@ namespace PAD
 			language = lang;
 			while (!language.empty() && (language.back() == ' ' || language.back() == '\t'))
 				language.pop_back();
+			// 0.32.7: an INI of the 0.32.3 to 0.32.6 (iOwnBodyWay of 2 or 3, bWholeBody=1), when iBodyUnder has never been written
+			if (char probe[8]{}; GetPrivateProfileStringA("Break", "iBodyUnder", "", probe, sizeof(probe), kPath) == 0 &&
+								 (GetPrivateProfileIntA("Break", "iOwnBodyWay", 1, kPath) >= 2 || GetPrivateProfileIntA("Break", "bWholeBody", 0, kPath) == 1))
+				bodyUnder = 2;
+			bodyUnder = bodyUnder == 2 ? 2 : 1;
+			// 0.36.1: an INI of the 0.32.5 to 0.36.0 (bOwnBodyBounce=1), when iBodyBounce has never been written
+			if (char probe[8]{}; GetPrivateProfileStringA("Break", "iBodyBounce", "", probe, sizeof(probe), kPath) == 0 && GetPrivateProfileIntA("Break", "bOwnBodyBounce", 0, kPath) == 1)
+				bodyBounce = 2;
+			bodyBounce = bodyBounce == 2 || bodyBounce == 3 ? bodyBounce : 1;
+			for (auto [key, out] : { std::pair{ "sOwnBodyFemaleModel", &ownBodyFemaleModel }, std::pair{ "sOwnBodyMaleModel", &ownBodyMaleModel } }) {
+				char path[260]{};
+				GetPrivateProfileStringA("Break", key, "", path, sizeof(path), kPath);
+				*out = path;
+				while (!out->empty() && (out->back() == ' ' || out->back() == '\t'))
+					out->pop_back();
+			}
 		}
 
 		// the menu's values into the INI (comments in the file are kept: only the values change)

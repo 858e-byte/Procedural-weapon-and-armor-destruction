@@ -18,6 +18,19 @@ namespace PAD::Hair
 	// Main thread. Called again every second (Wear::Rebuild): it only acts when something changed
 	void Sync(RE::Actor* a_actor, int a_side, RE::TESObjectARMO* a_helmet);
 	void Tick();  // 0.20.1: every frame, main thread: what the game hides again is shown again
+	// 0.30.5 (a player's picture: bald where the helmet had split): Dynamic Helmet Hair fits the hair under an open helmet when it is put on,
+	// and again only when its 3D is another one: a helmet cut or holed by us keeps its 3D. It is told to look again.
+	// a_open: what is open in the helmet now (0: whole); a_shown: the cut is on screen. Main thread, every second (Wear::Rebuild)
+	struct Open
+	{
+		RE::Actor*    actor = nullptr;
+		std::uint64_t open = 0;
+		bool          shown = false;
+	};
+	bool OtherHandles(RE::Actor* a_actor);  // Dynamic Helmet Hair takes care of this actor's hair under open helmets
+	// 0.32.6: an older Dynamic Helmet Hair, to be told. The one that exports DHH_IsHandlingActor sees our cuts and dents by itself
+	bool OtherToTell();
+	void TellOther(const std::vector<Open>& a_worn);
 	void Housekeeping();
 	void Clear();  // a save is loaded
 }

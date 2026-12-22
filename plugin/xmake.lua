@@ -2,13 +2,13 @@
 -- Copyright (C) 2026 nozarashi001
 -- Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 --
--- Build: build.cmd (portable xmake, caches under H:\sbx\CLAUDE\MODS-STUDY\toolchain, nothing on C:).
+-- Build: build.cmd (portable xmake, caches under C:\skyrim-dev\toolchain, nothing on C:).
 set_xmakever("3.0.0")
 set_config("skyrim_vr", false)
-includes(path.join(os.getenv("PAD_TOOLCHAIN") or "H:/sbx/CLAUDE/MODS-STUDY/toolchain", "src/commonlibsse-ng"))
+includes(path.join(os.getenv("PAD_TOOLCHAIN") or "C:/skyrim-dev/toolchain", "src/commonlibsse-ng"))
 
 set_project("ProceduralArmorDestruction")
-set_version("0.29.4")
+set_version("0.36.2")
 set_languages("c++23")
 set_warnings("allextra")
 add_rules("mode.release")

@@ -12,6 +12,10 @@ namespace PAD::Local
 {
 	struct Source;
 }
+namespace PAD::Weapon
+{
+	struct Ask;
+}
 
 namespace PAD::Cut
 {
@@ -46,6 +50,13 @@ namespace PAD::Cut
 		float             strength = 1.0f;
 		float             radius = 6.0f;
 	};
+	// 0.32.0: a blow kept on a piece (Wear's blows) holds its kind + 1 in radius, and a blade's edge in tenths: + 0.2 an axe, + 0.4 a dagger.
+	// Saves of before read as swords; lround(radius) still gives the kind
+	inline std::uint8_t EdgeOf(float a_radius)
+	{
+		const float tenths = (a_radius - static_cast<float>(std::lround(a_radius))) * 5.0f;
+		return static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(tenths)), 0, 2));
+	}
 
 	// what a worn piece shows: the zones taken off, and the dents (no Community Shaders: the vertices move)
 	struct Look
@@ -89,6 +100,7 @@ namespace PAD::Cut
 	// 0.11.0, shared with Rigid.cpp
 	bool IsCollisionShape(RE::BSGeometry* a_geom);
 	bool IsSkinShape(RE::BSGeometry* a_geom);  // 0.21.0
+	std::string DiffuseOf(RE::BSGeometry* a_geom);  // 0.30.3: its colour texture's path in small letters, "" when not known
 	void NameSource(RE::BSGeometry* a_geom, RE::TESObjectARMO* a_armor, Local::Source& o_s);  // its name, words and textures (o_s.skin already set)
 	std::vector<std::uint8_t> Compact(const Damage::Mesh& a_m, std::vector<std::array<std::uint32_t, 3>>& io_tris);  // only the vertices io_tris use
 
@@ -121,6 +133,11 @@ namespace PAD::Cut
 	// 0.16.3: a snapped bow's string, hidden (a_hide) or shown again, in both views. Main thread. False: the bow is not drawn
 	bool BowString(RE::Actor* a_actor, RE::TESObjectWEAP* a_bow, bool a_hide);
 	void ClearBows();  // a save is loaded: every string shown again
+	// 0.30.4: weapons hung on bones (claws, flails, whips: BonedCore.h). Main thread. a_view: bit 0 first person, bit 1 the left hand
+	std::vector<RE::BSGeometry*> BonedShapes(RE::NiAVObject* a_root);
+	int  BonedKind(RE::NiAVObject* a_root);  // Boned::Kind, -1: it hangs on no bones
+	bool ShowBoned(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, RE::NiAVObject* a_root, int a_view, const Weapon::Ask& a_ask, std::uint32_t a_freshKey);  // as Rigid::ShowWeapon
+	void TakeBoned(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, int a_view);  // whole again
 	// 0.22.0: the hair under a split helmet (Hair.cpp, HairFit.h). Main thread.
 	// what a skinned shape draws now: its vertices in the space of the head's bone, its triangles (over all its partitions, in order). A head's
 	// shape keeps its vertices apart from its lists ("dynamic"). Null when read, else why not
@@ -143,6 +160,12 @@ namespace PAD::Cut
 	// once a second: cuts lost with a 3D reload are put back by the caller (Apply again); here, old partitions are freed
 	// and parts gone from the scene forgotten
 	void Housekeeping();
+	// 0.30.10: a_actor takes a_armor off: the body lent under it goes at once. Main thread
+	void TakenOff(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
+	// 0.30.10: each frame: the body lent stays drawn (the game switches its parts off at each change of equipment). Main thread
+	void KeepDrawn(int a_frames = 1);  // 0.33.0: a_frames: how many frames have gone by since the last time
+	// 0.32.7: a_actor put a piece on or took one off: the bodies lent to it are made again a moment later. Main thread
+	void EquipmentChanged(RE::FormID a_actor);
 	// 0.26.0 (idea 22): how many enemies show a cut or a dent now (main thread), for the log
 	std::size_t ActorsCut();
 	// reads a_armor's worn meshes on a_actor into the cache if not there yet (step 16); returns how many it read
@@ -157,6 +180,8 @@ namespace PAD::Cut
 	// step 14: for the menu, what can come off a_armor as a_actor wears it: one line per zone with parts
 	std::vector<std::string> Analyze(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_plates);
 	// whether a_armor on a_actor shows a_look (false after a 3D reload)
+	// 0.30.6: a_do with a_actor's pieces as they were made (for a mod that reads the meshes); ours are back when it returns. Main thread
+	void WithOriginals(RE::Actor* a_actor, const std::function<void()>& a_do);
 	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look);
 	// 0.28.2 (his wish: "everything must be able to be destroyed"): no part of this worn piece can take local holes (too many
 	// vertices, made at another size, its lists keep failing). False when one can, or when nothing is known yet

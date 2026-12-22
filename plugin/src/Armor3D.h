@@ -2,10 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "Rule.h"
+
 #include <unordered_set>
 
 namespace PAD
 {
+	// 0.31.1: whether a mark kept on a_name belongs to this bone (FSMP gives its own bones another number each time a piece is put on)
+	inline bool OnBone(const RE::NiAVObject* a_bone, const RE::BSFixedString& a_name)
+	{
+		return a_bone->name == a_name || (a_bone->name.c_str() && a_name.c_str() && Rule::SameBone(a_bone->name.c_str(), a_name.c_str()));
+	}
+
 	// the piece of the actor's own body shown where a part came off (0.9.4): hung under the armour's 3D, never part of it
 	inline constexpr const char* kOwnBodyName = "PAD own body";
 
@@ -106,6 +114,31 @@ namespace PAD
 		RE::NiUpdateData ud{};
 		made->Update(ud);
 		return made;
+	}
+
+	// 0.30.8 (his captures: a gap at the wrist, though the forearm was there): the parts of a skin carry a body slot, and the game switches off, at each
+	// change of equipment, those whose slot another piece wears: the lent forearm (slot 32, the body's) under a gauntlet. Ours get a slot that no
+	// piece has, and stay drawn. a_of: the loaded model's own, never written. How many had been switched off
+	inline int StayDrawn(RE::NiSkinInstance* a_skin, const RE::NiSkinInstance* a_of)
+	{
+		constexpr std::uint16_t kNoSlot = 0xFFFE;
+		auto*                   parts = netimmerse_cast<RE::BSDismemberSkinInstance*>(a_skin);
+		if (!parts)
+			return 0;
+		auto& rd = parts->GetRuntimeData();
+		if (auto* of = netimmerse_cast<const RE::BSDismemberSkinInstance*>(a_of); !rd.partitions || (of && of->GetRuntimeData().partitions == rd.partitions)) {
+			static bool told = false;
+			if (rd.partitions && !std::exchange(told, true))
+				logger::warn("own body: its parts are the loaded model's own - the game may switch them off");
+			return 0;
+		}
+		int off = 0;
+		for (std::int32_t j = 0; j < rd.numPartitions && j < 64; ++j) {
+			off += rd.partitions[j].visible ? 0 : 1;
+			rd.partitions[j].visible = true;
+			rd.partitions[j].slot = kNoSlot;
+		}
+		return off;
 	}
 
 	// 0.23.0: of a model bound to the actor's bones, only its shapes: its own bones would be found in the actor's place

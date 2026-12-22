@@ -42,6 +42,21 @@ namespace PAD::Remorph
 		uint32_t             votesOurs = 0, votesClean = 0, undecided = 0;
 	};
 
+	// 0.31.1 (a player: "every few seconds the armour slightly changes shape and then changes back"): the newcomer brings nothing new: its
+	// vertices are our original's, or those we show. Many mods have every shape made again at an interval
+	inline bool Unchanged(const std::vector<P3>& a_orig, const std::vector<P3>& a_shown, const std::vector<P3>& a_fresh, float a_eps = 0.02f)
+	{
+		const auto same = [&](const std::vector<P3>& a_was) {
+			if (a_was.size() != a_fresh.size())
+				return false;
+			for (std::size_t v = 0; v < a_was.size(); ++v)
+				if (!(Len(Sub(a_fresh[v], a_was[v])) <= a_eps))
+					return false;
+			return !a_was.empty();
+		};
+		return same(a_orig) || same(a_shown);
+	}
+
 	// a_orig: our original (clean, full); a_shown: our copy that was shown (dented); a_fresh: the newcomer's.
 	// Same vertex count. a_tris: the original's triangles (for the neighbours).
 	inline Result Decide(const std::vector<P3>& a_orig, const std::vector<P3>& a_shown, const std::vector<P3>& a_fresh,

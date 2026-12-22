@@ -9,6 +9,7 @@
 !/plugin/src/
 !/plugin/shaders/
 !/plugin/tools/
+!/plugin/kit/
 !/plugin/data/
 !/plugin/xmake.lua
 !/plugin/build.cmd
@@ -22,6 +23,8 @@
 /extern/*
 !/extern/SKSEMenuFramework/
 !/extern/CoreImpactFramework/
+!/extern/SkyPromptAPI/
+!/extern/ArmourZonesAPI/
 
 # working scripts with paths of his own computer
 /plugin/tools/doc_check.py

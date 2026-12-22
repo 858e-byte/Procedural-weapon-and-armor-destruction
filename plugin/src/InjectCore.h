@@ -127,9 +127,24 @@ namespace PAD::Inject
 			"#\tendif\n";
 	}
 
-	// a_llRuntime (0.29.2): Community Shaders Lite, where ENABLE_LL is the in-game switch of Linear Lighting, always defined: the marks
-	// are told so (PAD_LL_RUNTIME), else they would take every colour for linear
-	inline Result Run(std::string_view a_src, bool a_llRuntime = false)
+	// how the shader pack turns the albedo into its working colour, read in its Common\Color.hlsli
+	enum class Colour
+	{
+		kCompiled,  // Community Shaders 1.9 / 2.x, Bottled Shaders, Rogue Shaders: ENABLE_LL is a word given at compilation
+		kLite,      // 0.29.2: Community Shaders Lite: ENABLE_LL is the in-game switch of Linear Lighting, always defined
+		kOpen       // 0.29.5: Open Shaders: the in-game switch too, and the texture calibrated (CalibrateDiffuse) before our place
+	};
+	inline Colour ColourOf(std::string_view a_colorHlsli)
+	{
+		if (a_colorHlsli.find("CalibrateDiffuse(") != std::string_view::npos && a_colorHlsli.find("ENABLE_LL SharedData::") != std::string_view::npos)
+			return Colour::kOpen;
+		if (a_colorHlsli.find("#define ENABLE_LL SharedData::") != std::string_view::npos)
+			return Colour::kLite;
+		return Colour::kCompiled;
+	}
+
+	// the marks are told how the pack's colour is made (PAD_LL_RUNTIME, PAD_OPEN_LL), else they would take every colour for linear
+	inline Result Run(std::string_view a_src, Colour a_colour = Colour::kCompiled)
 	{
 		Result r;
 		if (a_src.find(kMark) != std::string_view::npos) {
@@ -140,7 +155,10 @@ namespace PAD::Inject
 		std::string t = detail::Unix(a_src);
 		std::string note;
 		if (!detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n",
-				a_llRuntime ? "\n#define PAD_LL_RUNTIME 1  // Procedural Armor Destruction: Linear Lighting is switched in game" + detail::kInclude : detail::kInclude, "include", note)) {
+				a_colour == Colour::kLite ? "\n#define PAD_LL_RUNTIME 1  // Procedural Armor Destruction: Linear Lighting is switched in game" + detail::kInclude :
+				a_colour == Colour::kOpen ? "\n#define PAD_OPEN_LL 1  // Procedural Armor Destruction: Open Shaders' calibrated colour" + detail::kInclude :
+											detail::kInclude,
+				"include", note)) {
 			r.note = note;
 			return r;
 		}
@@ -155,6 +173,8 @@ namespace PAD::Inject
 			{ "Community Shaders Lite / GitHub",  // the normal map read where it is declared
 				"baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n"
 				"\tfloat4 normalColor = TexNormalSampler.SampleBias(SampNormalSampler, uv, SharedData::MipBias);\n" },
+			{ "Open Shaders",  // 0.29.5: its sampling macro takes a fifth word (colour or not); the base colour converted inside it
+				"\tfloat4 normalColor;\n\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv, false);\n" },
 		};
 		for (auto& [name, anchor] : kForms) {
 			std::string n;

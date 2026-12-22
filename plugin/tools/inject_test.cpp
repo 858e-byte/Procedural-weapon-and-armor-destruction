@@ -19,7 +19,8 @@ int main(int argc, char** argv)
 	// 0.29.2: as ShaderHook.cpp Prepare: Community Shaders Lite switches Linear Lighting in game
 	std::ifstream color(std::filesystem::path(argv[1]).parent_path() / "Common" / "Color.hlsli", std::ios::binary);
 	const std::string colorText{ std::istreambuf_iterator<char>(color), std::istreambuf_iterator<char>() };
-	auto              r = PAD::Inject::Run(src, colorText.find("#define ENABLE_LL SharedData::") != std::string::npos);
+	auto              r = PAD::Inject::Run(src, PAD::Inject::ColourOf(colorText));
+	std::printf("form: %s\n", r.form.c_str());
 	if (!r.injected) {
 		std::printf("NOT injected: %s\n", r.note.c_str());
 		return 1;

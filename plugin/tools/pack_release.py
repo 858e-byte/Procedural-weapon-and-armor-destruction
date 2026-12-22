@@ -73,6 +73,19 @@ def installer():
         </group>
       </optionalFileGroups>
     </installStep>
+    <installStep name="Extras">
+      <optionalFileGroups order="Explicit">
+        <group name="Optional" type="SelectAny">
+          <plugins order="Explicit">
+            <plugin name="Blacksmith dialogue and repair kit">
+              <description>Adds one small plugin, ProceduralArmorDestruction.esp, flagged ESL (it takes no slot in your load order): a line of dialogue to have a blacksmith mend your armour for gold, lips that move when people comment on it (with the optional voice pack), and a Field Repair Kit made at a forge (3 iron ingots, 1 leather, 2 leather strips, 1 firewood). Click it in the inventory and put it down, or drop it, then activate it: you kneel before a small anvil and mend all your armour and weapons (one iron ingot and one leather strips each time). Its animations need Open Animation Replacer. Without it, the mod has no plugin file at all.</description>
+              <files><file source="extras\\ProceduralArmorDestruction.esp" destination="ProceduralArmorDestruction.esp" priority="0"/><file source="extras\\ProceduralArmorDestruction.seq" destination="SEQ\\ProceduralArmorDestruction.seq" priority="0"/><folder source="extras\\kit" destination="" priority="0"/></files>
+              <typeDescriptor><type name="Optional"/></typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
     <installStep name="Community Shaders">
       <optionalFileGroups order="Explicit">
         <group name="Optional" type="SelectAny">
@@ -110,13 +123,20 @@ def main():
     dll = read('build', 'windows', 'x64', 'release', P + '.dll')
     long_ = re.compile(rb'[A-Z]:[\\/]' + ME[1] + rb'[\\/][\x20-\x7e]*?(src[\\/][\x20-\x7e]+)')
     f['core/SKSE/Plugins/' + P + '.dll'] = long_.sub(lambda m: m.group(1).ljust(len(m.group(0)), b'\0'), dll)
-    for n in ('_FRENCH', '_Materials', '_Spells'):
-        f[f'core/SKSE/Plugins/{P}{n}.ini'] = read('data', 'SKSE', 'Plugins', P + n + '.ini')
+    for n in ('_FRENCH.ini', '_Materials.ini', '_Spells.ini', '_Lines.tsv'):
+        f[f'core/SKSE/Plugins/{P}{n}'] = read('data', 'SKSE', 'Plugins', P + n)
     for n in ('LICENSE.txt', 'THIRD_PARTY.txt'):
         f[f'core/Docs/{NAME}/{n}'] = read(n)
     for n, _, change in PROFILES:
         f[f'profiles/{n}/{P}.ini'] = ini(**QUIET, **change)
     f['communityshaders/Shaders/PAD/Wear.hlsli'] = read('shaders', 'PAD', 'Wear.hlsli')
+    f['extras/ProceduralArmorDestruction.esp'] = read('data', 'ProceduralArmorDestruction.esp')  # 0.30.0: the dialogue, the repair kit (tools\make_powder_esp.py)
+    for d in ('meshes', 'textures'):  # 0.35.0: the field repair kit: models, pictures, animations
+        for at, _, names in os.walk(os.path.join(ROOT, 'data', d)):
+            for n in names:
+                rel = os.path.relpath(os.path.join(at, n), os.path.join(ROOT, 'data'))
+                f['extras/kit/' + rel.replace(os.sep, '/')] = read('data', rel)
+    f['extras/ProceduralArmorDestruction.seq'] = read('data', 'SEQ', 'ProceduralArmorDestruction.seq')
     f['fomod/ModuleConfig.xml'] = installer().encode('utf-8')
     f['fomod/info.xml'] = f'''<?xml version="1.0" encoding="utf-8"?>
 <fomod>
@@ -128,7 +148,7 @@ def main():
 '''.encode('utf-8')
 
     src = {}
-    for top in ('src', 'shaders', 'tools', 'data'):
+    for top in ('src', 'shaders', 'tools', 'data', 'kit'):
         for d, dirs, names in os.walk(os.path.join(ROOT, top)):
             dirs[:] = [x for x in dirs if x != '__pycache__']
             for n in names:
@@ -138,14 +158,14 @@ def main():
                 src['plugin/' + os.path.relpath(p, ROOT).replace('\\', '/')] = open(p, 'rb').read()
     for n in ('xmake.lua', 'build.cmd', 'LICENSE.txt', 'THIRD_PARTY.txt'):
         src['plugin/' + n] = read(n)
-    for lib in ('SKSEMenuFramework', 'CoreImpactFramework'):
+    for lib in ('SKSEMenuFramework', 'CoreImpactFramework', 'SkyPromptAPI', 'ArmourZonesAPI'):
         base = os.path.join(ROOT, '..', 'extern', lib)
         for d, _, names in os.walk(base):
             for n in names:
                 p = os.path.join(d, n)
                 src[f'extern/{lib}/' + os.path.relpath(p, base).replace('\\', '/')] = open(p, 'rb').read()
     # the author's folders out of the sources (the toolchain's place is given by PAD_TOOLCHAIN)
-    swaps = [(rb'H:(\\|/|\\\\)' + ME[1] + rb'(\\|/|\\\\)CLAUDE(\\|/|\\\\)MODS-STUDY', b'C:\\\\skyrim-dev'), (rb'C:(\\|/|\\\\)Users(\\|/|\\\\)' + ME[0], b'%USERPROFILE%')]
+    swaps = [(rb'H:(\\|/|\\\\)' + ME[1] + rb'(\\|/|\\\\)CLAUDE(\\|/|\\\\)MODS-STUDY', b'C:\\\\skyrim-dev'), (rb'H:(\\|/|\\\\)' + ME[1] + rb'(\\|/|\\\\)CLAUDE', b'C:\\\\skyrim-dev'), (rb'C:(\\|/|\\\\)Users(\\|/|\\\\)' + ME[0], b'%USERPROFILE%')]
     for files in (src,):
         for k, b in files.items():
             for a, c in swaps:

@@ -54,6 +54,12 @@ namespace PAD::Hair
 			std::vector<std::pair<RE::NiPointer<RE::BSGeometry>, std::uint16_t>> parts;  // 0.18.0: ... and their skin partitions (body part number)
 		};
 		std::map<RE::FormID, Shown_> g_shown;
+		struct Told
+		{
+			std::uint64_t open = 0;  // what Dynamic Helmet Hair was last told of
+			int           waits = 0;
+		};
+		std::map<RE::FormID, Told> g_told;  // main thread
 		std::recursive_mutex         g_lock;  // 0.20.1: Tick comes from the player's update, Sync from tasks
 
 		// 0.20.1 (his tests of the 0.17.6 to the 0.20.0: never a face; his log: every shape of the head and every partition on, "1 shape
@@ -236,7 +242,7 @@ namespace PAD::Hair
 						r.hidden = static_cast<std::size_t>(std::ranges::count(r.hide, std::uint8_t{ 1 }));
 						a_w->done.push_back(std::move(r));
 					} else {
-						a_w->done.push_back(HairFit::Fit(scene, pos, a_w->made[i]->tris, a_w->physics[i] != 0, a_w->params.blend));
+						a_w->done.push_back(HairFit::Fit(scene, pos, a_w->made[i]->tris, a_w->physics[i] != 0, a_w->params.blend, a_w->params.ease));
 					}
 				}
 				a_w->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -321,13 +327,18 @@ namespace PAD::Hair
 				return;  // under way
 			if (std::ranges::any_of(io_s.strands, [](const Strand& t) { return !t.geom->parent; }))
 				LooseAll(io_s);  // another hairdo (RaceMenu): read again
-			const auto key = KeyOf(a_actor, a_helmet);
+			// Dynamic Helmet Hair already fits the hair under open helmets (not under those that cover the whole head). 0.32.6: asked each time,
+			// for this actor: its settings change in game (off, no NPCs, followers only)
+			const bool theirs = !a_helmet->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHead) && OtherHandles(a_actor);
+			const auto key = theirs ? KeyOf(a_actor, a_helmet) ^ 2 : KeyOf(a_actor, a_helmet);
 			if (key == io_s.fitKey)
 				return;
 			io_s.fitKey = key;
-			// Dynamic Helmet Hair already fits the hair under open helmets (not under those that cover the whole head)
-			static const bool other = GetModuleHandleA("DynamicHelmetHair.dll") != nullptr;
-			if (other && !a_helmet->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHead)) {
+			if (theirs) {
+				if (!io_s.strands.empty()) {
+					LooseAll(io_s);  // ours until now: the hair as it was before us
+					io_s.fitKey = key;
+				}
 				logger::info("hair: {}: left to Dynamic Helmet Hair (open helmet)", a_actor->GetDisplayFullName());
 				return;
 			}
@@ -613,6 +624,91 @@ namespace PAD::Hair
 		}
 	}
 
+	// 0.32.6: the function its author (hasaryo) exports for us. Main thread; the answer is not to be kept
+	using Handling = bool (*)(RE::Actor*);
+	static Handling OtherAsked()
+	{
+		static const auto f = []() -> Handling {
+			const auto other = GetModuleHandleA("DynamicHelmetHair.dll");
+			const auto it = other ? reinterpret_cast<Handling>(GetProcAddress(other, "DHH_IsHandlingActor")) : nullptr;
+			if (other)
+				logger::info("hair: Dynamic Helmet Hair found, {}", it ? "asked for each actor (DHH_IsHandlingActor)" : "an older version: every open helmet is left to it");
+			return it;
+		}();
+		return f;
+	}
+
+	bool OtherHandles(RE::Actor* a_actor)
+	{
+		static const bool there = GetModuleHandleA("DynamicHelmetHair.dll") != nullptr;
+		if (!there || !a_actor)
+			return false;
+		const auto ask = OtherAsked();
+		return !ask || ask(a_actor);
+	}
+
+	bool OtherToTell()
+	{
+		static const bool there = GetModuleHandleA("DynamicHelmetHair.dll") != nullptr;
+		return there && !OtherAsked();
+	}
+
+	// 0.30.5: it fits the hair again when SKSE says that someone's 3D was rebuilt (NiNodeUpdateEvent). Only its own listener is called: the
+	// event sent to all would have the other mods (physics, RaceMenu) work for nothing. It only notes the actor, and works later, as for the game's
+	static bool Tell(RE::Actor* a_actor)
+	{
+		using Event = SKSE::NiNodeUpdateEvent;
+		auto* source = SKSE::GetNiNodeUpdateEventSource();
+		const auto other = GetModuleHandleA("DynamicHelmetHair.dll");
+		if (!source || !other)
+			return false;
+		std::vector<RE::BSTEventSink<Event>*> its;
+		{
+			RE::BSSpinLockGuard l(source->lock);
+			for (auto* sink : source->sinks) {
+				HMODULE of = nullptr;
+				if (sink && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, *reinterpret_cast<const char* const*>(sink), &of) && of == other)
+					its.push_back(sink);
+			}
+		}
+		const Event e{ a_actor };
+		for (auto* sink : its)
+			sink->ProcessEvent(&e, source);
+		return !its.empty();
+	}
+
+	void TellOther(const std::vector<Open>& a_worn)
+	{
+		if (!OtherToTell())
+			return;
+		std::set<RE::FormID> seen;
+		const auto           say = [](RE::Actor* a_actor, bool a_open) {
+            const bool told = Tell(a_actor);
+            logger::info("hair: {}: the helmet is {}: {}", a_actor->GetDisplayFullName(), a_open ? "open" : "whole again or off",
+                told ? "Dynamic Helmet Hair told to fit the hair again" : "Dynamic Helmet Hair could not be told (no listener of its own found)");
+		};
+		for (auto& w : a_worn) {
+			const auto id = w.actor->GetFormID();
+			seen.insert(id);
+			const auto it = g_told.find(id);
+			if (it == g_told.end() ? w.open == 0 : it->second.open == w.open)
+				continue;
+			auto& t = g_told[id];
+			if (!w.shown && ++t.waits < 5)
+				continue;  // the cut is still being worked out: the next second
+			t = { w.open, 0 };
+			say(w.actor, w.open != 0);
+		}
+		std::erase_if(g_told, [&](auto& e) {
+			if (seen.contains(e.first))
+				return e.second.open == 0 && e.second.waits == 0;
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(e.first);  // mended and forgotten, or taken off
+			if (actor && actor->Is3DLoaded() && !actor->IsDead() && e.second.open)
+				say(actor, false);
+			return true;
+		});
+	}
+
 	void Housekeeping()
 	{
 		std::scoped_lock l(g_lock);
@@ -631,5 +727,6 @@ namespace PAD::Hair
 		for (auto& [id, s] : g_shown)
 			Take(id, s);
 		g_shown.clear();
+		g_told.clear();
 	}
 }
