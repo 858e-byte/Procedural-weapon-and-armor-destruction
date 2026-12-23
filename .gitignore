@@ -1,38 +1,14 @@
-# Procedural Armor Destruction - only the mod's own sources go to GitHub.
-# Everything is left out, then the parts to share are let back in.
-/*
-!/.gitignore
-!/README.md
-
-!/plugin/
-/plugin/*
-!/plugin/src/
-!/plugin/shaders/
-!/plugin/tools/
-!/plugin/kit/
-!/plugin/data/
-!/plugin/xmake.lua
-!/plugin/build.cmd
-!/plugin/pack.ps1
-!/plugin/LICENSE.txt
-!/plugin/THIRD_PARTY.txt
-!/plugin/LISEZMOI_TEST.md
-
-# the menu's public API header only (Core Impact Framework and Precision are not used any more)
-!/extern/
-/extern/*
-!/extern/SKSEMenuFramework/
-!/extern/CoreImpactFramework/
-!/extern/SkyPromptAPI/
-!/extern/ArmourZonesAPI/
-
-# working scripts with paths of his own computer
-/plugin/tools/doc_check.py
-/plugin/tools/previews.ps1
-/plugin/tools/previews_welded.ps1
-/plugin/tools/test_shader.ps1
+# Procedural Armor Destruction, VR edition - this branch holds the sources only (made by plugin/tools/pack_public.py).
 __pycache__/
 *.pyc
 *.exe
 *.obj
 *.pdb
+*.dll
+*.zip
+/plugin/build/
+/plugin/build_all/
+/plugin/dist/
+/plugin/work/
+/plugin/.home/
+/plugin/.xmake/

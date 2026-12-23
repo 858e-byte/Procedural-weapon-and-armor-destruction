@@ -20,7 +20,7 @@ namespace PAD::Element
 		kShock,
 		kAcid,
 		kStone,  // a blow, as a mace's
-		// 0.19.0 (his wish: "poison that corrodes", "abstract spells of some mods"): what most of his mods' spells are (1909 of
+		// 0.19.0: what most of the author's mods' spells are (1909 of
 		// 3204 harmful effects did nothing to armour)
 		kPoison,  // a slow acid
 		kShadow,  // shadow, necrotic, void, abyss, plague: leather and cloth rot, metal tarnishes

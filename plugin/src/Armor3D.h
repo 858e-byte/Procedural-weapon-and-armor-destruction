@@ -39,7 +39,7 @@ namespace PAD
 		}
 	}
 
-	// 0.23.0 (his captures of the 0.22.0: a lent forearm or hand hanging beside the real one): the actor's own bones by name. The game's search by name goes
+	// 0.23.0: the actor's own bones by name. The game's search by name goes
 	// through all its 3D, and worn models bring still copies of the bones they use: it could give one of those. Worn models and ours are left out
 	class Bones
 	{
@@ -78,7 +78,7 @@ namespace PAD
 		}
 	};
 
-	// 0.25.0 (his log: "Bandit Chief has no bone 'VaginaB1' - the part stays on"; a woman's body of 3BA has bones that not every skeleton has): what hangs on
+	// 0.25.0: what hangs on
 	// a bone that is missing follows the nearest one that is there, at its place of rest. Null: none is there at all
 	inline RE::NiAVObject* RestBone(const Bones& a_bones, RE::NiSkinInstance* a_skin, std::uint32_t a_which)
 	{
@@ -116,7 +116,7 @@ namespace PAD
 		return made;
 	}
 
-	// 0.30.8 (his captures: a gap at the wrist, though the forearm was there): the parts of a skin carry a body slot, and the game switches off, at each
+	// 0.30.8: the parts of a skin carry a body slot, and the game switches off, at each
 	// change of equipment, those whose slot another piece wears: the lent forearm (slot 32, the body's) under a gauntlet. Ours get a slot that no
 	// piece has, and stay drawn. a_of: the loaded model's own, never written. How many had been switched off
 	inline int StayDrawn(RE::NiSkinInstance* a_skin, const RE::NiSkinInstance* a_of)
@@ -176,7 +176,7 @@ namespace PAD
 		const auto mask = static_cast<std::uint32_t>(a_armor->GetSlotMask().underlying());
 		if (mask == 0 || (mask & ~kOnly) != 0)
 			return false;
-		// 0.21.0 (his test of the 0.20.1: "the iron or the dragon helmet could not be broken"): the game's open helmets sit on the hair's and
+		// 0.21.0: the game's open helmets sit on the hair's and
 		// the circlet's places only, as a wig does, and were taken for hair since the 0.7.9. A helmet, or a hood by its name, is not
 		if (!(mask & (static_cast<std::uint32_t>(S::kHair) | static_cast<std::uint32_t>(S::kCirclet))))
 			return true;
@@ -194,7 +194,7 @@ namespace PAD
 		return !(a_armor->HasKeywordString("ClothingHead") && says({ "hood", "hat", "cap", "cowl", "coif", "helm", "mask" }));
 	}
 
-	// 0.15.4 (seen in his game, 10/12): an object worn for the body, not an armour - GT Softbody's invisible
+	// 0.15.4 (seen in the author's game, 10/12): an object worn for the body, not an armour - GT Softbody's invisible
 	// "HDTSMPObjectBase" (HDT SMP Object - Simple.esp: the body's soft physics), The New Gentleman's "TNG GenitalCover"...
 	// It was worn down and "destroyed", which took the body's physics off. Never worn down, cut, listed or destroyed:
 	// a non-playable object, one with no name, or one whose name or plugin says it is a body object.

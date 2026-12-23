@@ -95,7 +95,7 @@ namespace PAD::React
 				return kRoleFollower;
 			if (Wear::IsSmith(a_actor))
 				return kRoleSmith;
-			// 0.30.3 (his log: "Riverwood Guard (Folk)"): the game's flag is not set on every guard: their factions too (IsGuardFaction, GuardDialogueFaction)
+			// 0.30.3: the game's flag is not set on every guard: their factions too (IsGuardFaction, GuardDialogueFaction)
 			if (a_actor->IsGuard() || IsIn(a_actor, { 0x86EEE, 0x2BE3B }))
 				return kRoleGuard;
 			if (IsIn(a_actor, { 0x50920, 0x50922 }))  // jarls, stewards
@@ -588,7 +588,7 @@ namespace PAD::React
 
 	namespace
 	{
-		// 0.32.0 (his wish 3.5): the person the player starts talking to, once their greeting is over, may say a line about the armour, as when
+		// 0.32.0: the person the player starts talking to, once their greeting is over, may say a line about the armour, as when
 		// the player passes by (the same choice, the same waits). One try per conversation. Not while a quest holds the talk (blocking branches)
 		RE::FormID        g_greetFor = 0;
 		Clock::time_point g_greetOpened{};

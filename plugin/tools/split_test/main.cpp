@@ -1,5 +1,5 @@
 // Procedural Armor Destruction 0.17.4 - the plugin's shield split (src\Split.h) against the Python one (tools\shield_split.py),
-// on 30 of his rigid shields that shield_split.py --dump wrote. Usage: split_test <dump.bin>. "ALL OK" when every triangle
+// on 30 of the author's rigid shields that shield_split.py --dump wrote. Usage: split_test <dump.bin>. "ALL OK" when every triangle
 // falls on the same half.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <array>

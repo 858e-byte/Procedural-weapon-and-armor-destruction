@@ -22,7 +22,7 @@ namespace PAD::Compat
 	// whether the loss of a worn piece is counted on the blow. a_ratingFollowed: the game follows our lower armour rating;
 	// a_left: the player's numbers are left to Simple Degradation / Equipment Durability System (bLeaveToSimple)
 	// 0.36.3: with TrueArmor always: it hardly looks at the rating, and a piece in ruins for us still protected the player as that
-	// other mod's own count said (his test: gauntlets destroyed here, 84 there)
+	// other mod's own count said
 	constexpr bool LossOnBlow(bool a_ratingFollowed, bool a_trueArmor, bool a_zonesArmour, bool a_left)
 	{
 		return a_trueArmor || (!a_left && (a_zonesArmour || !a_ratingFollowed));

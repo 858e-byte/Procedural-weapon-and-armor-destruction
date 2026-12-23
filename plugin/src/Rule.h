@@ -129,7 +129,7 @@ namespace PAD::Rule
 	static_assert(NameBeforePhysics("hdtSSEPhysics_AutoRename_Head_0000002F Hair 1").empty());
 
 	// 0.31.3: a bone that body physics moves on its own (CBPC, SMP): breasts, butt, belly, the soft parts of 3BA, UBE, CBBE and the
-	// others. Codex's study of his Fur Kilt: the outfit's body is an old CBBE ("NPC L Breast", 2 bones) and his body 3BA ("L Breast01" to 03,
+	// others. Codex's study of the author's Fur Kilt: the outfit's body is an old CBBE ("NPC L Breast", 2 bones) and the author's body 3BA ("L Breast01" to 03,
 	// 6 bones): the body lent under it swung on bones the outfit never follows, two bodies. A body is lent only where the armour itself is
 	// bound to every such bone its triangles need (Cut.cpp, ShowBody). The skeleton's own bones (NPC L Thigh [LThg]) are not ones
 	constexpr bool IsSoftBone(std::string_view a_name)
@@ -150,7 +150,7 @@ namespace PAD::Rule
 	static_assert(IsSoftBone("NPC L FrontThigh") && IsSoftBone("NPC R RearCalf [RrClf]") && IsSoftBone("hdtSSEPhysics_AutoRename_Armor_0000002F L Breast02"));
 	static_assert(!IsSoftBone("NPC L Thigh [LThg]") && !IsSoftBone("NPC Spine2 [Spn2]") && !IsSoftBone("NPC L Forearm [LLar]") && !IsSoftBone("NPC L Calf [LClf]"));
 
-	// 0.32.2: to which bone the lent body binds one of its own (Cut.cpp ShowBody), from what the armour has. Checked here, out of the game, on his
+	// 0.32.2: to which bone the lent body binds one of its own (Cut.cpp ShowBody), from what the armour has. Checked here, out of the game, on the author's
 	// cases: the 0.32.1 bound a UBE body to the wrong breast bones because the armour used the skeleton's very bones (a_armourHasIt and a_sameNode)
 	enum class Bind
 	{
@@ -180,7 +180,7 @@ namespace PAD::Rule
 	static_assert(BindOf(true, true, false, false, true, true) == Bind::kArmourRenamed);
 	// FSMP renamed it, resting elsewhere -> follow it through a node of ours
 	static_assert(BindOf(true, false, false, false, true, true) == Bind::kFollowSame);
-	// his 3BA Fur Kilt: old CBBE "NPC L Breast" only, the body's L Breast01 nowhere in it -> follow the armour's nearest
+	// the author's 3BA Fur Kilt: old CBBE "NPC L Breast" only, the body's L Breast01 nowhere in it -> follow the armour's nearest
 	static_assert(BindOf(true, false, false, false, false, true) == Bind::kFollowNearest);
 	// a rigid plate (no physics bone at all) -> the skeleton's: the body keeps its own physics where the plate fell
 	static_assert(BindOf(true, false, false, false, false, false) == Bind::kSkeleton);
@@ -1372,7 +1372,7 @@ namespace PAD::Rule
 		return out;
 	}
 
-	// 0.20.1 (his captures of the 0.20.0: patches of arm with the world seen between them): BodyUnder takes the skin straight under
+	// 0.20.1: BodyUnder takes the skin straight under
 	// what went, and a little around. In a loose sleeve that is the front of the arm only: the skin whose own straight line leaves
 	// by the hole's rim, and the far side of the limb, were left out, and one saw through. Here, around the hole, all the body
 	// is shown that does not come out of what stays: hidden by it, or bare with no armour (nor skin of the armour) just under it.
@@ -1467,7 +1467,7 @@ namespace PAD::Rule
 		out.seen = seen / total;
 		if (out.seen >= 0.93) {
 			out.open = true;
-			// 0.27.2 (his wish: a longer study of the armours; tools\hole_test on 200 of his cuirasses): a hole opened on a layer seen behind it, and
+			// 0.27.2: a hole opened on a layer seen behind it, and
 			// the body behind that was never shown: looked at a little aside, one saw the world or the dark inside in its place. The body there
 			// too, when it can be shown as under any hole (BodyUnder); the hole opens either way
 			if (a_body)

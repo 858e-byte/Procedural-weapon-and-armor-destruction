@@ -17,12 +17,13 @@ namespace PAD::Text
 			static const std::unordered_map<std::string, std::string> t{
 				{ "OwnerPlayer", "Your " },
 				{ "Shredded", "{}{} is torn to shreds!" },  // 0.30.0
+				{ "KitHands", "Strike the anvil with your hand or your weapon until the piece is mended" },  // VR edition
 				{ "KitTitle", "Field Repair Kit" },  // 0.36.0: laid on the ground, activated
 				{ "KitDoMend", "Mend a piece" },
 				{ "KitDoMove", "Move it" },
 				{ "KitDoTake", "Take it back" },
 				{ "KitDoLeave", "Leave it" },
-				{ "KitLaid", "The repair kit is laid out: activate it to mend your gear" },
+				{ "KitLaid", "The repair kit is laid out: activate it to mend a piece" },
 				{ "KitMoving", "Look where it goes. Activate: put it there. Ready Weapon: leave it where it was" },
 				{ "KitPlacing", "Look where it goes. Activate: put it there. Ready Weapon: back in your bag" },  // 0.36.2
 				{ "KitTaken", "You take the repair kit back" },

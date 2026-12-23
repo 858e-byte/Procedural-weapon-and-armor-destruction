@@ -132,7 +132,7 @@ namespace PAD::UnderBody
 			return false;
 		}
 		OnlyShapes(clone);
-		// 0.27.2 (his capture: a follower's hand and forearm orange, not her skin): the model's own file names the race's usual textures; the game
+		// 0.27.2: the model's own file names the race's usual textures; the game
 		// gives the skin's addon its texture set (a follower's own skin), as Cut.cpp ShowBody does for the lent body
 		if (auto* txst = arma->skinTextures[sex]) {
 			int given = 0;

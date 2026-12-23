@@ -84,7 +84,7 @@ int main()
 		fails += ok ? 0 : 1;
 		std::printf("%-42s %s\n", "the same shape given back", ok ? "OK" : "FAIL");
 	}
-	// 0.36.4: what RaceMenu keeps against what is drawn, with the sizes of his crash (2473 vertices of 44 bytes; 18834 in ruins)
+	// 0.36.4: what RaceMenu keeps against what is drawn, with the sizes of the author's crash (2473 vertices of 44 bytes; 18834 in ruins)
 	{
 		const std::size_t own = 2473 * 44, ours = 18834 * 44;
 		bool              ok = KeptTooShort(own, ours) && !KeptTooShort(ours, ours) && !KeptTooShort(ours, own) && !KeptTooShort(0, ours) && ours == 828696;

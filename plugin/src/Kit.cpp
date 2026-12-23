@@ -1,12 +1,13 @@
 // Procedural Armor Destruction - the field repair kit (0.35.0)
-// His idea: "instead of a magic powder, a small repair kit, hammer and anvil, with an animation, for armours, shields and swords".
-// The way to kneel, hold still and get up is the one of his Laundry Day, seen working in game: the same calls of the game's own scripts,
+// .
+// The way to kneel, hold still and get up is the one of another mod, seen working in game: the same calls of the game's own scripts,
 // the marker effect that lets Open Animation Replacer put our clips in place of the game's kneel. Without OAR: the game's kneel.
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Kit.h"
 
 #include "Feel.h"
+#include "HandCore.h"
 #include "KitCore.h"
 #include "KitLay.h"
 #include "Material.h"
@@ -14,6 +15,7 @@
 #include "Rule.h"
 #include "Settings.h"
 #include "Text.h"
+#include "Vr.h"
 #include "Weapons.h"
 #include "Wear.h"
 
@@ -39,7 +41,7 @@ namespace PAD::Kit
 		constexpr RE::FormID   kSoundHammer = 0xEA51B, kSoundGrind = 0x6D937;            // NPCHumanBlacksmithRepairHammerSD, NPCHumanBladeGrindLPMSD
 		constexpr std::uint32_t kRecord = 'PADK';
 
-		enum class Phase { kNone, kMenu, kSheathe, kWalk, kTurn, kStill, kDown, kLoop, kUp, kMove };
+		enum class Phase { kNone, kMenu, kSheathe, kWalk, kTurn, kStill, kDown, kLoop, kUp, kMove, kHands };  // kHands: VR edition
 		struct State
 		{
 			Phase                                       phase = Phase::kNone;
@@ -77,6 +79,8 @@ namespace PAD::Kit
 			RE::BSSoundHandle                           grind;
 			float                                       grindFor = 0.0f;
 			int                                         beats = 0;
+			HandCore::Hand                              hand[2];     // VR edition: left, right
+			float                                       unread = 0.0f;  // ... seconds without knowing where they are
 		};
 		State             g;
 		std::atomic<bool> g_struck{ false }, g_loopBegan{ false }, g_run{ false };
@@ -127,7 +131,7 @@ namespace PAD::Kit
 
 		void Controls(bool a_on)
 		{
-			// as Laundry Day: no moving, fighting, sneaking, menus, activating nor camera switch; looking around stays free
+			// as another mod: no moving, fighting, sneaking, menus, activating nor camera switch; looking around stays free
 			if (a_on)
 				Static("Game", "EnablePlayerControls", true, true, true, true, true, true, true, true, std::int32_t{ 0 });
 			else
@@ -135,7 +139,7 @@ namespace PAD::Kit
 			g.held = !a_on;
 		}
 
-		// 0.36.0: the kit is moved as Laundry Day moves its machines: by the game's own scripts
+		// 0.36.0: the kit is moved as another mod moves its machines: by the game's own scripts
 		void PlaceRef(RE::TESObjectREFR* a_ref, float a_x, float a_y, float a_z, float a_turn)
 		{
 			OnRef(a_ref, "ObjectReference", "SetAngle", 0.0f, 0.0f, a_turn * 180.0f / std::numbers::pi_v<float>);
@@ -204,7 +208,7 @@ namespace PAD::Kit
 			io_what.reset();
 		}
 
-		// 0.35.4 (his question: "will it take the model of the game's shields and weapons?"): what they wear, with its holes and its
+		// 0.35.4: what they wear, with its holes and its
 		// breaks, copied onto the anvil. False: not worn, or made with bones: our own broken piece lies there, as before
 		bool Copy()
 		{
@@ -599,7 +603,7 @@ namespace PAD::Kit
 			return Piece::Wall(player, { s.x, s.y, at + 45.0f }, { a_kit.x, a_kit.y, at + 45.0f }) ? "KitNoRoom" : nullptr;
 		}
 
-		// one stretch of the way: the game walks the player to a marker (Laundry Day: seen working in game)
+		// one stretch of the way: the game walks the player to a marker (another mod: seen working in game)
 		void Leg()
 		{
 			auto player = RE::PlayerCharacter::GetSingleton();
@@ -647,6 +651,56 @@ namespace PAD::Kit
 			g_run = false;
 		}
 
+		// VR edition: nothing is taken from the player, who stays in first person and strikes the anvil themselves
+		void Hands(float a_dt)
+		{
+			auto player = RE::PlayerCharacter::GetSingleton();
+			if (g.refs.empty() || !g.refs.front() || g.refs.front()->IsDisabled() || g.refs.front()->IsDeleted())
+				return Abort("the kit is gone", nullptr);
+			if (g_struck.exchange(false) || player->IsInCombat())
+				return Abort("a fight", "KitStopped");
+			const auto kit = g.refs.front()->GetPosition();
+			if (g.t > 90.0f || player->GetPosition().GetDistance(kit) > 300.0f) {
+				logger::info("kit: {} blow(s) felt; the left hand came within {:.0f} units aside, {:.0f} a second down; the right {:.0f}, {:.0f}", g.beats, g.hand[0].nearest, g.hand[0].fastest,
+					g.hand[1].nearest, g.hand[1].fastest);
+				return Abort(g.t > 90.0f ? "no more blows for too long" : "the player walked away", "KitStopped");
+			}
+			const RE::NiPoint3 face{ kit.x, kit.y, kit.z + KitCore::kTop * g.scale };
+			const float        reach = player->AsActorState()->IsWeaponDrawn() ? HandCore::kArmed : HandCore::kBare;
+			bool               any = false;
+			for (int i = 0; i < 2; ++i) {
+				RE::NiPoint3 at;
+				if (!Vr::HandAt(i == 0, at))
+					continue;
+				any = true;
+				const auto blow = g.hand[i].Look({ at.x - face.x, at.y - face.y, at.z - face.z }, a_dt, reach);
+				if (!blow)
+					continue;
+				Beat();
+				g.t = 0.0f;
+				logger::info("kit: blow {} of {}, {} hand, {:.0f} units a second, {:.0f} above the anvil, {:.0f} aside", g.beats, Settings::Get().vrKitBlows, i ? "right" : "left", blow->speed, blow->height, blow->aside);
+				if (g.beats >= Settings::Get().vrKitBlows) {
+					const auto item = g.item;
+					const auto ref = g.refs.front()->CreateRefHandle();
+					PutAway();
+					g = {};
+					g_run = false;
+					logger::info("kit: the last blow");
+					if (Mend(item))
+						Again(ref, item.kind);
+					return;
+				}
+			}
+			if ((g.unread = any ? 0.0f : g.unread + a_dt) > 2.0f) {
+				logger::warn("kit: the hands cannot be read: mended at once. Please send this log");
+				const auto item = g.item;
+				PutAway();
+				g = {};
+				g_run = false;
+				Mend(item);
+			}
+		}
+
 		void Step(float a_dt)
 		{
 			auto player = RE::PlayerCharacter::GetSingleton();
@@ -658,6 +712,8 @@ namespace PAD::Kit
 			g.t += a_dt;
 			if (!player->Is3DLoaded() || player->IsDead())
 				return Abort("the player is gone", nullptr);
+			if (g.phase == Phase::kHands)
+				return Hands(a_dt);
 			if (g.phase == Phase::kMove) {
 				if (g.refs.empty() || !g.refs.front() || g.refs.front()->IsDeleted() || g_struck.exchange(false) || player->IsInCombat() || g.t > 90.0f)
 					return Moved(false);
@@ -930,7 +986,7 @@ namespace PAD::Kit
 		g_look = 120;
 	}
 
-	// 0.36.2 (his test of the 0.36.1: the kit stayed rolled in the air, nothing in the log): the game's own news of a drop did not bring the thing dropped.
+	// 0.36.2: the game's own news of a drop did not bring the thing dropped.
 	// It is looked for around the player instead, once out of the inventory
 	void Tick()
 	{
@@ -996,7 +1052,37 @@ namespace PAD::Kit
 
 	}
 
-	// 0.36.2 (his idea: "how does Campfire do it?"): its rolled things are clicked in the inventory, shown before the player, and put down by them
+	namespace
+	{
+		// VR edition: out of the bag and onto the ground before the player, in one go. What does not fit never leaves the bag
+		void LayDown(RE::TESObjectMISC* a_item, RE::TESObjectACTI* a_ground)
+		{
+			auto        player = RE::PlayerCharacter::GetSingleton();
+			const auto  me = player->GetPosition();
+			const float turn = player->GetAngleZ(), size = player->GetScale();
+			const auto  p = KitCore::ToWorld({ me.x, me.y, me.z }, turn, size, KitCore::kKit);
+			RE::NiPoint3 head;
+			if (float facing = 0.0f; Vr::HeadAt(head, facing))
+				logger::info("kit: the game turns the player to {:.0f} degrees, the headset looks to {:.0f}", turn * 57.3f, facing * 57.3f);
+			float z = me.z;
+			if (const char* no = Fits({ p.x, p.y, me.z }, turn, size, nullptr, z)) {
+				logger::info("kit: not laid down ({})", no);
+				return Say(no);
+			}
+			auto kit = player->PlaceObjectAtMe(a_ground, true);
+			if (!kit)
+				return Say("KitNotNow");
+			if (std::fabs(size - 1.0f) > 0.005f)
+				kit->SetScale(size);
+			kit->SetAngle(RE::NiPoint3(0.0f, 0.0f, turn));
+			kit->SetPosition(p.x, p.y, z);
+			player->RemoveItem(a_item, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			logger::info("kit: laid down from the bag");
+			Say("KitLaid");
+		}
+	}
+
+	// 0.36.2: its rolled things are clicked in the inventory, shown before the player, and put down by them
 	void Take()
 	{
 		auto player = RE::PlayerCharacter::GetSingleton();
@@ -1012,6 +1098,8 @@ namespace PAD::Kit
 			return Say("KitCombat");
 		if (player->IsOnMount() || player->AsActorState()->IsSwimming() || player->IsInMidair())
 			return Say("KitNotNow");
+		if (Vr::Is())  // no following the look, no button to put it there: it is laid down where a dropped one is
+			return LayDown(item, ground);
 		auto kit = player->PlaceObjectAtMe(ground, true);
 		if (!kit)
 			return Say("KitNotNow");
@@ -1036,6 +1124,8 @@ namespace PAD::Kit
 			Answer(RE::ObjectRefHandle a_kit, Then a_then) : kit(a_kit), then(std::move(a_then)) {}
 			void Run(std::uint8_t a_button) override
 			{
+				if (Vr::Is())
+					logger::info("kit: answer {}", a_button);
 				SKSE::GetTaskInterface()->AddTask([a_button, ref = kit, what = then]() {
 					auto k = ref.get();
 					if (k && !k->IsDisabled() && !k->IsDeleted() && g.phase == Phase::kNone)
@@ -1047,11 +1137,11 @@ namespace PAD::Kit
 		};
 
 		// the game's own message box; the last button is the way out
-		void Box(RE::ObjectRefHandle a_kit, const std::string& a_text, const std::vector<std::string>& a_buttons, Then a_then)
+		bool Box(RE::ObjectRefHandle a_kit, const std::string& a_text, const std::vector<std::string>& a_buttons, Then a_then)
 		{
 			auto box = RE::UIMessageDataFactory::Create<RE::MessageBoxData>();
-			if (!box)
-				return;
+			if (!Vr::BoxFits(box))
+				return false;
 			box->bodyText = a_text.c_str();
 			for (const auto& b : a_buttons)
 				box->buttonText.push_back(RE::BSString(b.c_str()));
@@ -1062,6 +1152,7 @@ namespace PAD::Kit
 			box->buttonPressOffset = 0;
 			box->isCancellable = true;
 			RE::MessageBoxMenu::QueueMessage(box);
+			return true;
 		}
 
 		void Use(const RE::NiPointer<RE::TESObjectREFR>& a_kit, const KitCore::Item& a_item);
@@ -1167,8 +1258,34 @@ namespace PAD::Kit
 		{
 			auto k = a_kit.get();
 			auto player = RE::PlayerCharacter::GetSingleton();
+			if (Vr::Is() && !Settings::Get().vrKitMenu)
+				return;  // no question there
 			if (k && !k->IsDisabled() && !k->IsDeleted() && player && !player->IsInCombat() && !Things().empty())
 				Pieces(k, a_kind, 0);
+		}
+	}
+
+	namespace
+	{
+		// VR edition, no question asked: what can be paid for is mended, the most damaged first (with bKitHands, that one only: it is struck).
+		// Nothing to mend, or nothing that can be paid for: the kit is taken back
+		void NoQuestion(const RE::NiPointer<RE::TESObjectREFR>& a_kit)
+		{
+			const auto all = Things();
+			int        done = 0;
+			for (const auto& i : all) {
+				if (!PriceOf(i).Enough())
+					continue;
+				if (Settings::Get().vrKitHands)
+					return Use(a_kit, i);
+				done += Mend(i) ? 1 : 0;
+			}
+			logger::info("kit: activated, no question asked: {} of {} mended", done, all.size());
+			if (done)
+				return;
+			if (!all.empty())
+				Say("KitShort");
+			TakeUp(a_kit);
 		}
 	}
 
@@ -1176,10 +1293,15 @@ namespace PAD::Kit
 	{
 		if (g.phase != Phase::kNone || !a_ref.get())
 			return;
+		if (Vr::Is() && !Settings::Get().vrKitMenu)
+			return NoQuestion(a_ref.get());
 		std::vector<std::string> buttons;
 		for (const char* k : { "KitDoMend", "KitDoMove", "KitDoTake", "KitDoLeave" })
-			buttons.push_back(Text::Get(k));
-		Box(a_ref, Text::Get("KitTitle"), buttons, [](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+			if (!Vr::Is() || std::string_view(k) != "KitDoMove")
+				buttons.push_back(Text::Get(k));
+		const bool asked = Box(a_ref, Text::Get("KitTitle"), buttons, [](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+			if (Vr::Is() && a_b >= 1)
+				++a_b;  // "move it" is not offered there
 			if (a_b == 0)
 				Kinds(a_k);
 			else if (a_b == 1)
@@ -1187,6 +1309,8 @@ namespace PAD::Kit
 			else if (a_b == 2)
 				TakeUp(a_k);
 		});
+		if (!asked && Vr::Is())
+			NoQuestion(a_ref.get());
 	}
 
 	void OnButton(const RE::ButtonEvent& a_button)
@@ -1219,6 +1343,39 @@ namespace PAD::Kit
 		const auto jobs = KitCore::Jobs(weapon ? KitCore::Worst{} : a_item.worst, {}, weapon ? a_item.worst : KitCore::Worst{}, std::clamp(s.kitTurns, 1, 5));
 		if (!thing || jobs.empty())
 			return Say("KitNothing");
+		if (Vr::Is() && !s.vrKitHands) {  // whatever bKit says: a camera or a walk that is not one's own makes one sick with a headset on
+			if (Mend(a_item))
+				Again(a_kit->CreateRefHandle(), a_item.kind);
+			return;
+		}
+		if (Vr::Is()) {
+			if (player->IsInCombat())
+				return Say("KitCombat");
+			g = {};
+			g.item = a_item;
+			g.refs.push_back(a_kit);
+			const auto k = a_kit->GetPosition();
+			g.heading = a_kit->GetAngleZ();
+			g.scale = a_kit->GetScale();
+			g.kitZ = k.z;
+			g.feet = KitCore::Spot({ k.x, k.y, k.z }, g.heading, g.scale);
+			g.plan = jobs.front().plan;
+			// our own broken piece on the anvil: theirs is only copied from a body, and which one shows in VR is not known
+			const auto what = g.plan.work == Work::kReal ? Work::kPlate : g.plan.work;
+			Put(Own<RE::TESObjectSTAT>(kStatWork[static_cast<int>(what)]), { KitCore::kKit.x, KitCore::kKit.y, KitCore::kTop }, what == Work::kPlate ? std::numbers::pi_v<float> * 0.5f : 0.0f);
+			g.plan.gesture = Gesture::kHammer;  // heard and seen at each blow
+			for (int i = 0; i < 2; ++i) {
+				RE::NiPoint3 at;
+				std::string  name;
+				const bool   seen = Vr::HandAt(i == 0, at, &name);
+				logger::info("kit: {} hand: {}", i ? "right" : "left", seen ? std::format("node '{}', {:.0f} units above the ground, {:.0f} from the kit", name, at.z - k.z, std::hypot(at.x - k.x, at.y - k.y)) : std::string("not readable"));
+			}
+			g_struck = false;
+			To(Phase::kHands);
+			Say("KitHands");
+			Clock();
+			return;
+		}
 		if (!s.kit) {  // no kneeling: at once, as the powder did
 			if (Mend(a_item))
 				Again(a_kit->CreateRefHandle(), a_item.kind);

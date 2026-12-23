@@ -299,7 +299,7 @@ namespace PAD::Piece
 	}
 	bool  Wall(RE::Actor* a_actor, const RE::NiPoint3& a_from, const RE::NiPoint3& a_to)
 	{
-		// 0.35.5 (his first try of the kit: refused on flat ground, everywhere): the look starts inside the actor, and stopped on
+		// 0.35.5: the look starts inside the actor, and stopped on
 		// their own body. It now goes through every body, and says in the log what stops it
 		auto cell = Settings::Get().groundRayCast && a_actor ? a_actor->GetParentCell() : nullptr;
 		auto world = cell ? cell->GetbhkWorld() : nullptr;

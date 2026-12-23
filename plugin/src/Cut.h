@@ -78,7 +78,7 @@ namespace PAD::Cut
 		bool*                    lastChipOff = nullptr;  // out: whether the newest chip took something off (its part goes to the pieces)
 		std::int8_t              split = 0;       // 0.17.0: a helmet split in two: -1 its left half is gone, +1 its right half
 		bool                     splitFresh = false;  // ... just now: the half goes to the pieces (it falls)
-		std::int8_t              chest = 0;       // 0.28.2 (his wish): a cuirass in ruins, the front of its breastplate split: -1 the left half is gone, +1 the right
+		std::int8_t              chest = 0;       // 0.28.2: a cuirass in ruins, the front of its breastplate split: -1 the left half is gone, +1 the right
 		bool                     chestFresh = false;  // ... just now: that half falls
 	};
 
@@ -185,7 +185,7 @@ namespace PAD::Cut
 	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look);
 	// 0.36.3: a_armor has HDT-SMP / FSMP physics and bCutPhysicsParts is off: it wears down and is destroyed whole, never cut nor dented
 	bool LeftWhole(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
-	// 0.28.2 (his wish: "everything must be able to be destroyed"): no part of this worn piece can take local holes (too many
+	// 0.28.2: no part of this worn piece can take local holes (too many
 	// vertices, made at another size, its lists keep failing). False when one can, or when nothing is known yet
 	bool LocalRefused(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
 }

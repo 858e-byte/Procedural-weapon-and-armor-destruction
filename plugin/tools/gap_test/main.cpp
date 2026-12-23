@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - is the body there wherever one sees in, from any side (0.30.8, his captures: the sky seen between the chest and the strap
+// Procedural Armor Destruction - is the body there wherever one sees in, from any side (0.30.8, the author's captures: the sky seen between the chest and the strap
 // of a ruined iron armour)? Each piece is struck, with or without half its breastplate gone, then looked at from all around. A look that goes in through
 // what is gone must not meet a place of the body that is not shown, unless the armour's own skin is there.
 // Usage: gap_test <in.padm> [blows] [chest 0/1]

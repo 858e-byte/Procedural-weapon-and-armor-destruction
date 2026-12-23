@@ -50,7 +50,7 @@ namespace PAD::Local
 			return fixes;
 		}
 
-		// 0.27.1 (his log of the 0.27.0: the fights with a second under 30 frames had 6.7 s of this work in their 30 s, the others 4.0): the lowest
+		// 0.27.1: the lowest
 		// priority, the game's threads first; a mark comes a little later
 		void Quiet() { ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_LOWEST); }
 
@@ -90,7 +90,7 @@ namespace PAD::Local
 		static std::once_flag started;
 		std::call_once(started, []() { std::thread(Run).detach(); });  // lives as long as the game
 		{
-			// 0.26.0 (idea 19; his log: a piece of his waited behind others): the player's pieces first, then followers', then the rest;
+			// 0.26.0 (idea 19; the author's log: a piece of the author's waited behind others): the player's pieces first, then followers', then the rest;
 			// in the order asked within each
 			std::scoped_lock l(g_lock);
 			const int        rank = a_ask.rank;

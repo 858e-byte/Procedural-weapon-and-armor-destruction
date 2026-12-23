@@ -1,11 +1,11 @@
-r"""0.35.0: kneeling at the repair kit, our own clips (22/12), with the solver of other-project (read only):
+r"""0.35.0: kneeling at the repair kit, our own clips (22/12), with the solver of blender (read only):
   blender -b --factory-startup --python gestures.py -- <hammer|awl|stone> <out folder> <pictures prefix> <kit.blend> [quick|probe]
 The loop is 6 s; going down and up are the game's own kneel, blended into it. The kit's foot is at KIT in front of the one who kneels.
 SPDX-License-Identifier: GPL-3.0-or-later"""
 import os, sys
 a_ = sys.argv[sys.argv.index('--') + 1:]; import bpy
 from mathutils import Quaternion
-HERE = r'C:\skyrim-dev\other-project\studio\tests'; sys.path.insert(0, HERE); __file__ = os.path.join(HERE, 'x.py')
+HERE = r'C:\skyrim-dev\blender\tests'; sys.path.insert(0, HERE); __file__ = os.path.join(HERE, 'x.py')
 exec(compile(open(os.path.join(HERE, 'make_garden2.py'), encoding='utf-8').read().split('# ---------------------------------------------------------------- watering')[0], 'g', 'exec'))
 MODE, OUT_, PRE, BLEND = a_[0], os.path.abspath(a_[1]), os.path.abspath(a_[2]), os.path.abspath(a_[3]); QUICK_, PROBE = 'quick' in a_, 'probe' in a_
 WK = os.path.join(os.path.dirname(PRE), 'work_' + MODE + '_' + os.path.basename(PRE)); os.makedirs(WK, exist_ok=True)  # each gesture its own work folder: they can run together

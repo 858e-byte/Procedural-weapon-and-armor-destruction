@@ -1,27 +1,8 @@
-# Procedural Weapon and Armor Destruction
+# Procedural Weapon and Armor Destruction VR 0.3.1 - sources
 
-An SKSE plugin for Skyrim Special Edition / Anniversary Edition: armour, shields and weapons that dent, crack and break
-**where the blows land**, on any armour (base game or mods), without preparing the meshes and without Community Shaders.
+Skyrim VR edition of Procedural Weapon and Armor Destruction (GPL-3.0-or-later: plugin/LICENSE.txt; others' work: plugin/THIRD_PARTY.txt).
+A beta: built and tested outside the game only.
 
-- Each blow marks the place it hits, by its kind: a mace or hammer dents metal, a blade cuts a groove or slits cloth and
-  leather, an arrow punches a hole. Past a few blows on the same place, a piece of the plate comes off and falls.
-- Separate parts (pauldrons, tassets, arm and leg plates) come off whole when something stays under them.
-- Shields break where they parry; weapons get nicked, a blade bends, then snaps.
-- Spells act by element and material: fire melts metal and burns cloth, frost cracks, lightning runs through steel, acid and
-  poison corrode; spells from other mods are recognised. Bone, scales and chitin crack instead of denting.
-- Each copy of an item has its own wear; loot stays damaged; worn things are worth less. The armour rating goes down with the wear.
-- Repair at the armour table or the forge with the armour's own material, in the field, or by a blacksmith.
-- In-game menu with SKSE Menu Framework (status, test buttons, every setting, profiles).
-
-**Status: beta (0.37.1).** Built with CommonLibSSE-NG and xmake (`plugin\build.cmd`), packed by
-`plugin\pack.ps1`.
-
-## Requirements
-SKSE, Address Library for SKSE Plugins. Recommended: Core Impact Framework (tells the mod about each blow; without it, blows are
-read from the game). Optional: SKSE Menu Framework (in-game menu), Community Shaders (extra fine marks).
-
-## Licence
-GPL-3.0-or-later (`plugin\LICENSE.txt`), as required by CommonLibSSE-NG. Credits and the notices of what it is built with:
-`plugin\THIRD_PARTY.txt`.
-
-Author: nozarashi001
+To build: Visual Studio build tools, xmake, and CommonLibSSE-NG 7.5.4 (commit c542446) in `<toolchain>/src/commonlibsse-ng`. Set
+PAD_TOOLCHAIN to that toolchain folder, edit TOOL in plugin/build.cmd, then run it. tools/address_test/ids.py checks the addresses
+against the VR Address Library (give it the csv).

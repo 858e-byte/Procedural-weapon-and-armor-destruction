@@ -89,7 +89,7 @@ namespace PAD::Wear
 
 	// 0.3: the player sits at a smithing bench: mend what is damaged or broken, paying with the armour's own material.
 	// a_forge: the forge (else the armour table). Main thread.
-	// a_only (0.27.0, his wish: no bench that mends by magic): only that piece of the player's, the first worn down. Returns how many were
+	// a_only (0.27.0, the author's wish: no bench that mends by magic): only that piece of the player's, the first worn down. Returns how many were
 	// mended, -1 when the material was missing
 	// 0.27.4: a_skip, the player's pieces the improve menu shows (Improve mends those); the others, and the followers', are mended at once
 	// 0.30.1 (idea 27): a_copy, with a_only: that very copy (its number), not the first worn down

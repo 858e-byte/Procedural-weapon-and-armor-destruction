@@ -8,7 +8,7 @@
 // bones), and for every race of people: the races whose skin is not the game's human body (UBE, beast races) get an addon of their own, made
 // at load from their skin's body. While it is on, the skin the piece carries is hidden (two skins would flicker), the feet of shoes
 // excepted. Never when KSAB is installed (it puts its own body under the clothes).
-// 0.32.5: removed (invisible in his game, UBE and 3BA): only takes off the item still worn from a save of 0.32.0 to 0.32.4.
+// 0.32.5: removed (invisible in the author's game, UBE and 3BA): only takes off the item still worn from a save of 0.32.0 to 0.32.4.
 #pragma once
 
 namespace PAD::UnderLay

@@ -8,6 +8,7 @@
 #include "Rating.h"
 
 #include "Settings.h"
+#include "Vr.h"
 
 #include <shared_mutex>
 
@@ -45,9 +46,10 @@ namespace PAD::Rating
 			auto&       kept = actor->GetActorRuntimeData().armorRating;
 			const float was = kept;
 			kept = actor->CalcArmorRating();
-			// 0.33.0 (his question: "a damaged armour protects as well as before?"; his log: the number read right after was always the one before): the
+			// 0.33.0: the
 			// game keeps the last value it worked out for each actor value; that one is asked again
-			if (auto* process = actor->GetActorRuntimeData().currentProcess; process && process->cachedValues)
+			// VR: where that is kept is not proven, and this writes there: left alone, the number follows when the game asks again by itself
+			if (auto* process = Vr::Is() ? nullptr : actor->GetActorRuntimeData().currentProcess; process && process->cachedValues)
 				if (auto& cache = process->cachedValues->actorValueCache; cache.size() > static_cast<std::uint32_t>(RE::ActorValue::kDamageResist))
 					cache[static_cast<std::uint32_t>(RE::ActorValue::kDamageResist)].invalid = true;
 			const float after = values->GetActorValue(RE::ActorValue::kDamageResist);
@@ -62,8 +64,8 @@ namespace PAD::Rating
 	void Install()
 	{
 		REL::Relocation<std::uintptr_t> npc{ RE::VTABLE_Character[0] }, player{ RE::VTABLE_PlayerCharacter[0] };
-		Hook<Npc>::func = npc.write_vfunc(0xE6, Hook<Npc>::thunk);
-		Hook<Player>::func = player.write_vfunc(0xE6, Hook<Player>::thunk);
+		Hook<Npc>::func = npc.write_vfunc(Vr::Slot(0xE6, 0xE8), Hook<Npc>::thunk);
+		Hook<Player>::func = player.write_vfunc(Vr::Slot(0xE6, 0xE8), Hook<Player>::thunk);
 	}
 
 	void Publish(std::unordered_map<RE::FormID, float> a_left)

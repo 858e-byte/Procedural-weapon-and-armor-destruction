@@ -270,8 +270,7 @@ namespace PAD::Menu
 				UI::TextDisabled("%s", g_saveNote.c_str());
 		}
 
-		// 0.27.1 (his test: "Who wears armour down" not found; "a menu of its own for this kind of thing would be better, everything in Settings gets
-		// hard to find"): one page per subject instead of one long page; the settings asked for most, on the first one
+		// 0.27.1: one page per subject instead of one long page; the settings asked for most, on the first one
 		struct Page
 		{
 			const char*                                   name;   // SKSE Menu Framework's, and the key of its French title
@@ -287,7 +286,7 @@ namespace PAD::Menu
 				{ "Settings: weapons", { { "WeaponWear", "Weapons wear down and snap" }, { "Weapons", "Weapons" } } },
 				{ "Settings: spells", { { "Magic", "Spells: fire, frost, lightning, acid, stone" } } },
 				{ "Settings: repair and wear", { { "Repair", "Repair" }, { "Wear", "Blows" } } },
-				{ "Settings: general", { { "General", "General" }, { "React", "Reactions of the people around" } } },
+				{ "Settings: general", { { "General", "General" }, { "VR", "Skyrim VR" }, { "React", "Reactions of the people around" } } },
 			};
 			return pages;
 		}

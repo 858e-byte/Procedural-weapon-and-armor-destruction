@@ -3,7 +3,7 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// His rule (12/12): the whole hair shows, on both sides; what the helmet still covers is tucked under it. So, in the space of the head's bone:
+// the author's rule (12/12): the whole hair shows, on both sides; what the helmet still covers is tucked under it. So, in the space of the head's bone:
 //   1. a ray from the middle of the skull through each vertex: the shell it meets is how far that vertex may go;
 //   2. next to the shell (its rim, the broken edge, a hole) that limit opens little by little, so the hair leaves it without a step;
 //   3. hair past its limit is pressed under it, its layers kept in order, never into the skull;
@@ -583,7 +583,7 @@ namespace PAD::HairFit
 		return hide;
 	}
 
-	// 0.23.0 (his capture: the gums seen in the middle of a helmet): the mouth, the eyes, the brows: what the metal covers is not drawn at all
+	// 0.23.0: the mouth, the eyes, the brows: what the metal covers is not drawn at all
 	inline std::vector<std::uint8_t> Covered(const Scene& a_s, const std::vector<V>& a_pos, const std::vector<Tri>& a_tris)
 	{
 		std::vector<std::uint8_t> in(a_pos.size(), 0), hide(a_tris.size(), 0);

@@ -172,7 +172,7 @@ namespace PAD::Local
 		std::vector<Part>                 parts;
 		std::vector<Damage::Hit>          hits;  // oldest first
 		std::shared_ptr<const Rule::Mesh> body;  // the naked body, same rest pose; null: none to lend
-		// 0.37.1 (his test: a belt, a skirt, stockings worn apart from the body piece never opened): what the wearer's other pieces and skin draw, same
+		// 0.37.1: what the wearer's other pieces and skin draw, same
 		// rest pose: a hole may open on it. Only for a piece not worn on the body slot, which has no body to lend; nothing is added to the picture
 		std::shared_ptr<const std::vector<Rule::Mesh>> under;
 		std::uint64_t                     underPrint = 0;  // of which they are: another print, the holes are asked again
@@ -278,8 +278,7 @@ namespace PAD::Local
 		}
 		if (out.part >= 0 && !skin)
 			return out;
-		// 0.21.0 (his log of the 0.20.1: a third of the blows 15 to 28 units from the nearest bone, beside the armour: it wore down and
-		// nothing showed): the nearest place of the piece, as far as a weapon is wide. 9 up to the 0.20.1. On its bare skin: close by only
+		// 0.21.0: the nearest place of the piece, as far as a weapon is wide. 9 up to the 0.20.1. On its bare skin: close by only
 		double far_ = skin ? 7.0 : 24.0;
 		const D3 from = skin ? out.pos : a_h.pos;
 		out = {};
@@ -317,7 +316,7 @@ namespace PAD::Local
 		return best > 8.0 ? 99.0 : (std::max)(0.0, (best - 0.5) * 0.85 - 0.1);
 	}
 
-	// 0.25.0 (his tests: frames lost in fights; a piece took up to four seconds): only what is around a hole says what is seen through it. The
+	// 0.25.0: only what is around a hole says what is seen through it. The
 	// triangles with a corner within a_far of a_at, on vertices of their own; o_of: which they were
 	inline Rule::Mesh Around_(const std::vector<std::array<std::uint32_t, 3>>& a_tris, const std::vector<D3>& a_pos, const D3& a_at, double a_far, std::vector<std::uint32_t>& o_of)
 	{
@@ -471,16 +470,16 @@ namespace PAD::Local
 		return io_mem.behind.emplace(print, std::move(b)).first->second;
 	}
 
-	// 0.23.0 (his captures of the 0.22.0: arms of the lent body coming out beside the sleeves): how far each vertex of the body must go in to be under
+	// 0.23.0: how far each vertex of the body must go in to be under
 	// the armour as its author made it. From the vertex, straight in: a face of the armour that looks outward there means it is outside of it
-	// 0.24.0 (his test: the body under the armour stretched, odd): an arm pushed in by more than its own half came out on its other side, and from an
+	// 0.24.0: an arm pushed in by more than its own half came out on its other side, and from an
 	// arm or a thigh the ray went on to the armour of the trunk or of the other leg. Never past a share of the limb's own thickness (o_limit);
 	// where that is not enough the place is still outside (o_out): it is not drawn there, the armour is
 	constexpr float kPress = 1.9f;  // 0.25.0: how far a dent may press the flesh, at most
 
 	inline std::vector<Rule::Vec3> Inside(const std::vector<Part>& a_parts, const Rule::Mesh& a_body, std::vector<float>* o_limit = nullptr, std::vector<std::uint8_t>* o_out = nullptr, std::vector<Rule::Vec3>* o_way = nullptr)
 	{
-		constexpr float kMost = 6.0f, kUnder = 0.25f, kDeep = 4.5f;  // 0.30.10: 3 deep before (his captures: full hips, by RaceMenu, came out through the armour)
+		constexpr float kMost = 6.0f, kUnder = 0.25f, kDeep = 4.5f;  // 0.30.10: 3 deep before
 		using HairFit::V;
 		const std::size_t       n = a_body.pos.size();
 		std::vector<Rule::Vec3> out(n, Rule::Vec3{});
@@ -639,7 +638,7 @@ namespace PAD::Local
 		return out;
 	}
 
-	// 0.30.9 (study of his 1 901 body armours: on UBE, whose groin is modelled fold by fold, the skin was drawn out there, each side of a fold going its
+	// 0.30.9 (study of the author's 1 901 body armours: on UBE, whose groin is modelled fold by fold, the skin was drawn out there, each side of a fold going its
 	// own way): an edge of the skin shown that is drawn out gives: its two ends go nearer to what both do. The other edges are not touched
 	inline void Slacken(const Rule::Mesh& a_body, const std::vector<std::uint8_t>& a_show, std::vector<Rule::Vec3>& o_sunk)
 	{
@@ -741,7 +740,7 @@ namespace PAD::Local
 					o_over[t] = 0;
 		}
 	}
-	// 0.30.8 (his captures: the sky seen between the chest and the strap of a ruined iron armour): the body shown was what lies right behind a hole and
+	// 0.30.8: the body shown was what lies right behind a hole and
 	// a little around it. From the side or from below one sees farther in, where the armour has no skin of its own. A place of the body is shown when it
 	// is seen through what is gone (a_gone) and nothing that stays (a_stay) is in the way; one seen as much beside the whole armour is not ours to show.
 	// a_not: triangles never shown (over the armour's own skin: they are not looked at, which saves most of the time)
@@ -933,7 +932,7 @@ namespace PAD::Local
 			return out;
 		// 0.26.0 (idea 18): splitting and pushing in on a few threads more, as the places of step 2 (the same result)
 		a.params.quiet = a.quiet;
-		a.params.helpers = static_cast<int>((std::min)(1u, std::thread::hardware_concurrency() / 8));  // 0.27.1: one at most (his frames in fights)
+		a.params.helpers = static_cast<int>((std::min)(1u, std::thread::hardware_concurrency() / 8));  // 0.27.1: one at most
 		auto& mem = *a.memory;
 		if (a.fresh && mem.landed.empty() && a.hits.size() > 1) {
 			// nothing known of the older blows (a save loaded, a new body shape): what they took off fell long ago
@@ -1075,7 +1074,7 @@ namespace PAD::Local
 						mem.bodyTris.push_back({ t[0], t[1], t[2] });
 				}
 			}
-			// 0.30.9 (study of his 9 634 gauntlets, boots, helmets and small pieces: boots of 25 000 triangles took 38 s for twelve blows): without a body too
+			// 0.30.9 (study of the author's 9 634 gauntlets, boots, helmets and small pieces: boots of 25 000 triangles took 38 s for twelve blows): without a body too
 			if (!a.openAll) {
 				if (!mem.layers) {
 					mem.layers = std::make_shared<HairFit::Surface>();
@@ -1101,7 +1100,7 @@ namespace PAD::Local
 			std::mutex lock;
 			const auto One = [&](std::size_t k) {
 				auto& site = sites[i][k];
-				// 0.25.0 (his question: the skin misshapen under what came off): a dent pushed the flesh in with it, by as much, and the hole then showed it
+				// 0.25.0: a dent pushed the flesh in with it, by as much, and the hole then showed it
 				// beaten like the plate. The plate stops against the body instead, and presses it by kPress at most
 				if (a.body && !a.openAll && a.body->pos.size() <= 65535) {
 					const auto  V_ = [](const D3& q) { return HairFit::V{ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) }; };
@@ -1177,7 +1176,7 @@ namespace PAD::Local
 			Stage("2 may open");
 			// 3. the mesh as it is now
 			auto& o = out.parts[i];
-			// 0.30.10 (his log: the Shinobi suit of UBE, 49 888 triangles made 67 000: more than one list of the game holds; it was never cut again): a
+			// 0.30.10: a
 			// heavy part is refined less
 			auto part = a.params;
 			if (const auto n = static_cast<int>(base[i].tris.size()); n > 30000)
@@ -1253,7 +1252,7 @@ namespace PAD::Local
 						all.push_back({ l.pos, l.normal, x.energy, x.weapon });
 				}
 			std::ranges::sort(all, [](auto& x, auto& y) { return x.energy > y.energy; });
-			// 0.24.0 (his test: shadow never seen): each element's strongest place first, then the second ones: none hides another
+			// 0.24.0: each element's strongest place first, then the second ones: none hides another
 			{
 				std::array<int, 32>                         of{};
 				std::vector<std::pair<int, Damage::Tint>> ranked;
@@ -1329,13 +1328,12 @@ namespace PAD::Local
 			}
 		}
 		Stage("bone cracks");  // 0.27.9: local_bench only
-		// 0.26.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: through the holes of 12 armours of his game, 22 % of the rays met
-		// the back of a layer, the body being behind it two times in three, most often less than 3 units behind the hole). Many armours are made of two
+		// 0.26.0. Many armours are made of two
 		// sheets: the outside, and a lining turned to the body right behind it. A blow cut the outside only when the lining was another 3D part or another
 		// matter; the lining's back was then seen in the hole, drawn dark as an inside. What lies right behind an open hole and is turned to the body goes
 		// with it, a little wider than the hole (the rest of it stays hidden behind the plate). Never the armour's own skin, nor what faces outward
 		// (a layer under the armour, chain mail under a plate: seen in the hole as before)
-		// TRIAL, OFF (14/12, tools\hole_test): the dark inside went from 10.5 to 9.2 % of the rays through the holes of his armours, but the world seen
+		// TRIAL, OFF (14/12, tools\hole_test): the dark inside went from 10.5 to 9.2 % of the rays through the holes of the author's armours, but the world seen
 		// through went from 3.4 to 4.2 % on 30 others. Built with /DPAD_LINING_CUT only, to compare
 #ifdef PAD_LINING_CUT
 		if (!a.openAll)
@@ -1396,12 +1394,12 @@ namespace PAD::Local
 				}
 		auto Lined = [](const Damage::Site& s) { return s.chunk > 0 && s.removed > 0 && (!s.burnt || s.material == Material::kCloth || (s.material == Material::kMetal && s.chunk > 3.2f)) && s.material != Material::kFur; };
 		Stage("insides 0.26.0");  // 0.27.9: local_bench only
-		// 0.20.1: cloth too (his capture: the world seen through a robe, between the legs), and as far as the other side of a skirt
+		// 0.20.1: cloth too, and as far as the other side of a skirt
 		// the inside of a plate is drawn where a piece went: through the hole one sees metal, not the world behind (0.13.0)
 		std::vector<std::size_t> linedFrom(out.parts.size(), SIZE_MAX);  // 0.27.0: where each part's insides begin
 		for (std::size_t j = 0; j < out.parts.size(); ++j) {
 			auto& o = out.parts[j];
-			// 0.21.0 (his videos of the 0.20.1: black patches with broken edges spreading over mail under fire): faces the game draws on both
+			// 0.21.0: faces the game draws on both
 			// sides already had an inside; ours lay on them, lit from the wrong way
 			if (!o.touched || a.openAll || a.parts[j].src->twoSided || std::ranges::none_of(o.r.sites, [&](auto& s) { return Lined(s); }))
 				continue;
@@ -1436,12 +1434,12 @@ namespace PAD::Local
 							return false;
 						const double deep = (c - s.pos).Dot(s.normal);
 						if (s.material != Material::kCloth && (s.pos - c).Len() < 9.0 + s.chunk && deep < 0.5)
-							return true;  // 0.23.0: else the far side below, whatever it is made of (his capture: the grass seen through a leather skirt)
+							return true;  // 0.23.0: else the far side below, whatever it is made of
 						// cloth: the far side only, the one whose inside looks at the hole. Near the hole, inside faces came out of the seams
 						return deep < -3.0 && deep > -40.0 && out_.Dot(s.normal) < -0.2 && (c - s.pos - s.normal * deep).Len() < 10.0 + s.chunk;
 					}))
 					continue;
-				// 0.23.0 (his capture: a white glare in the hole): they had the outside's normals, lit by the sun behind them. Corners of their own,
+				// 0.23.0: they had the outside's normals, lit by the sun behind them. Corners of their own,
 				// turned to the inside, dark as it is in there
 				std::array<std::uint32_t, 3> own{ T[0], T[1], T[2] };
 				if (m.Count() + 3 < 60000)
@@ -1506,7 +1504,7 @@ namespace PAD::Local
 			out.sunk = mem.inside;
 			Stage("body: Inside");
 			// 0.24.0: what would still come out beside the armour is not drawn, but right behind a hole
-			// 0.25.0 (his test: some places empty): nor within five units of one, for it is looked at from the side too; and only what is outside by all
+			// 0.25.0: nor within five units of one, for it is looked at from the side too; and only what is outside by all
 			// its corners. Where the whole armour shows nothing (2), one corner is enough
 			if (mem.outside.size() == a.body->pos.size()) {
 				std::vector<D3> by;
@@ -1530,7 +1528,7 @@ namespace PAD::Local
 		}
 #ifndef PAD_NO_RIM_BODY
 		Stage("body: outside check");  // 0.27.9: local_bench only
-		// 0.27.5 (his test of the 0.27.4, Wind Ruler, front hole looked at from the side: "as if a part of the body did not exist"): the body was shown
+		// 0.27.5: the body was shown
 		// under the hole only; looked at slantwise, one sees past the hole's edge, between the plate left and the flesh, and there was the inside of the
 		// armour. The skin under the plate goes on for kRimBody units around what is shown (under the plate: hidden from the front), before the flesh
 		// is pressed and smoothed below, so that it is pressed like the rest
@@ -1628,7 +1626,7 @@ namespace PAD::Local
 					continue;
 				D3 most;
 				for (auto& [s, shape] : pushes) {
-					// 0.25.0 (he saw it on the whole figure: the arms bent outward): the skin of the side that was struck only. A limb is thinner than a
+					// 0.25.0: the skin of the side that was struck only. A limb is thinner than a
 					// dent reaches: its other side was pushed too, out of the arm
 					const double faces = v < mem.way.size() ? s->normal.Dot(D3(mem.way[v])) : 1.0;
 					if (faces <= 0.15)
@@ -1671,8 +1669,7 @@ namespace PAD::Local
 			Slacken(*a.body, out.show, out.sunk);
 		}
 		Stage("body under, 0.27.5");  // 0.27.9: local_bench only
-		// 0.27.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: nearly all the dark seen through the holes was these insides,
-		// often with the skin shown right behind them). An inside stands where the back of the armour would be seen through a hole, so that the world
+		// 0.27.0. An inside stands where the back of the armour would be seen through a hole, so that the world
 		// is not; where skin is shown behind it, the back of the armour is not drawn by the game and that skin is what one should see: it goes
 		// 0.37.1: the same over what is worn under the piece: it is drawn already
 		const bool lentSkin = a.body && a.body->pos.size() <= 65535 && std::ranges::any_of(out.show, [](auto v) { return v != 0; });

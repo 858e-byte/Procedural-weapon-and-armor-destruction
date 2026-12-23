@@ -3,13 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The improve menu (CraftingSubMenus::SmithingMenu) hands its buttons to the interface in Accept: a name and a function for each (the names are the
-// interface's own: "ChooseItem" asks to improve the chosen item, seen in his log of the 0.27.0). Each one goes through a relay of ours. The relays
+// interface's own: "ChooseItem" asks to improve the chosen item, seen in the author's log of the 0.27.0). Each one goes through a relay of ours. The relays
 // of the names that improve first ask whether the chosen item is worn down: then it is mended (Wear / Weapons RepairAtBench, the mod's material)
 // and the game's function is not called. Every name is written to the log the first times it is called, so that a log tells which one improves.
 #include "Smith.h"
 
 #include "Copies.h"
 #include "Settings.h"
+#include "Vr.h"
 #include "Text.h"
 #include "Weapons.h"
 #include "Wear.h"
@@ -30,18 +31,16 @@ namespace PAD::Smith
 		};
 		std::array<Slot, kSlots> g_slots;  // main thread (the interface calls its buttons there)
 
-		// 0.27.1 (his log of the 0.27.0: the menu called SetSelectedItem and ShowItem3D on the line looked at, then ChooseItem on E or a click, which opens
-		// "Do you want to improve this item?"; CraftSelectedItem never came): ChooseItem is where Improve begins. On a worn-down piece the mod mends it
+		// 0.27.1: ChooseItem is where Improve begins. On a worn-down piece the mod mends it
 		// there and the question is not asked
 		bool Improves(std::string_view a_name) { return a_name == "ChooseItem" || a_name == "CraftSelectedItem" || a_name == "CraftButtonPress"; }
 
-		// 0.27.2 (his test of the 0.27.1: Improve still improved; his log: ChooseItem came, on threads that are not the game's, and nothing was
-		// mended). The interface calls its buttons on its own threads: the pieces to mend are worked out on the game's thread (Refresh) and only
+		// 0.27.2. The interface calls its buttons on its own threads: the pieces to mend are worked out on the game's thread (Refresh) and only
 		// read here; the mending itself is handed back to the game's thread
 		std::mutex           g_lock;
 		std::map<RE::FormID, std::set<std::uint64_t>> g_mendable;  // 0.30.1: and which copies
 
-		// 0.27.3 (his log of the 0.27.2: every line chosen had no name): what CommonLib calls the line's TESForm is, in the improve menu, the
+		// 0.27.3: what CommonLib calls the line's TESForm is, in the improve menu, the
 		// inventory's entry (InventoryEntryData: the object first, then its lists). Either is accepted, each checked against the game's own
 		// table of forms before it is read further
 		RE::TESForm* ItemAt(RE::CraftingSubMenus::SmithingMenu* a_menu, std::uint32_t a_at)
@@ -253,8 +252,16 @@ namespace PAD::Smith
 			Redraw();
 	}
 
+	static bool g_in = false;
+	bool        Installed() { return g_in; }
+
 	void Install()
 	{
+		if (Vr::Is() && !Settings::Get().repairByImprove) {
+			logger::info("smith: the improve menu is left alone in VR (its layout is not proven there): sitting at the table or the forge mends");
+			return;
+		}
+		g_in = true;
 		REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_CraftingSubMenus__SmithingMenu[0] };
 		AcceptHook::func = vtbl.write_vfunc(1, AcceptHook::thunk);
 		logger::info("smith: the improve menu goes through the mod ({})", Settings::Get().repairByImprove ? "Improve mends a worn-down piece first" : "off");

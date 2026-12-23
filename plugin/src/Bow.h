@@ -3,7 +3,7 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Read in his 137 bow meshes (plugin\work\arcs\arcs.tsv, 10/12): every real bow has its string in the bow's own shape, its vertices
+// Read in the author's 137 bow meshes (plugin\work\arcs\arcs.tsv, 10/12): every real bow has its string in the bow's own shape, its vertices
 // weighted on the skeleton's "Bow_StringBone1" and "Bow_StringBone2". The middle of the string is on them; its ends are often on
 // the limbs' bones. So: every separate piece holding a triangle on the string bones goes, when it is thin and long as a string;
 // else only the triangles on the string bones (a string cut in the middle).

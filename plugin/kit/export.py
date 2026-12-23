@@ -1,4 +1,4 @@
-r"""0.35.0: the kit's models for the game, from kit_baked.blend and its pictures (recipes of Laundry Day, seen working in game):
+r"""0.35.0: the kit's models for the game, from kit_baked.blend and its pictures (recipes of another mod, seen working in game):
   blender -b kit_baked.blend --python export.py -- <folder of the pictures> <data folder>
 On the ground: kit (0.36.0: a collision round its block and anvil, or the game could not see it to activate it); plate, shield, blade, hide (none:
 nothing to trip on). Inventory: roll, with
@@ -7,9 +7,9 @@ import bpy, bmesh, os, re, subprocess, sys
 from ctypes import byref
 import numpy as np
 from mathutils import Matrix, Vector as V
-A = sys.argv[sys.argv.index('--') + 1:]; SRC, DATA = os.path.abspath(A[0]), os.path.abspath(A[1]); LD = r'C:\skyrim-dev\other-project'; K = 70.0
+A = sys.argv[sys.argv.index('--') + 1:]; SRC, DATA = os.path.abspath(A[0]), os.path.abspath(A[1]); LD = r'C:\skyrim-dev\blender'; K = 70.0
 TEX, NIF = (os.path.join(DATA, x, 'ProceduralArmorDestruction') for x in ('textures', 'meshes')); os.makedirs(TEX, exist_ok=True); os.makedirs(NIF, exist_ok=True)
-TEXCONV = r'C:\skyrim-dev\tools\bin\texconv.exe'
+TEXCONV = r'C:\skyrim-dev\chaine\tools\bin\texconv.exe'
 s_ = open(os.path.join(LD, 'modele', 'convert.py'), encoding='utf-8').read(); exec(s_[s_.index('def save_rgba'):s_.index('def water')])
 bpy.ops.preferences.addon_enable(module='io_scene_nifly')
 import io_scene_nifly.pyn.pynifly as pn

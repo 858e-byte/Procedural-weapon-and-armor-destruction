@@ -20,7 +20,7 @@ namespace PAD::Split
 		float x = 0, y = 0, z = 0;
 	};
 
-	// 0.29.2 (his wish: a glass shield flies in shards): a_n pieces round the middle of the shield, in the plane of its two longest
+	// 0.29.2: a_n pieces round the middle of the shield, in the plane of its two longest
 	// sizes; each edge runs out from near the middle, crooked, as glass breaks (radial cracks first). out: per triangle, 0 to a_n - 1
 	template <class Tri>
 	std::vector<std::vector<std::uint8_t>> Shards(const std::vector<std::vector<P>>& a_pos, const std::vector<std::vector<Tri>>& a_tris, float a_seed, int a_n)

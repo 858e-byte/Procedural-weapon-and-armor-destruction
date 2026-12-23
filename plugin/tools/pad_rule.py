@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-ADD = r'C:\skyrim-dev\other-project\studio\_profile\scripts\addons\io_scene_nifly'
+ADD = r'C:\skyrim-dev\blender\_profile\scripts\addons\io_scene_nifly'
 if ADD not in sys.path:
     sys.path.insert(0, ADD)
 from pyn import pynifly as pn  # noqa: E402

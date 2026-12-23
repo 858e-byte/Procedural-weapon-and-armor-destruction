@@ -29,3 +29,14 @@ Credits and inspiration (no code of these is in this mod):
 
 Works with (optional, installed by the player): RaceMenu / OBody, Core Impact Framework (recommended), Community Shaders
 (optional fine marks), SkyPrompt (the blacksmith's offer), FSMP, Flesh and Steel, NFF, CCOR.
+
+VR edition only:
+- CommonLibSSE-NG 7.5.4 is built from its own sources, with one of its headers replaced by a changed copy: extern\commonlib-fix\
+  RE\B\BSPointerHandle.h (one line: the VR id 12204 is given where the library's test copy of the VR Address Library lacks 12785).
+  Same licence as the library (GPL-3.0-or-later with its exceptions).
+- Address Library for SKSEVR (skyrim_vr_address_library, GPL) - addresses of Skyrim VR's code, installed by the player.
+- extern\openvr-names and extern\rapidcsv-mini are our own small files, under the licence of the mod; they hold no code of OpenVR
+  nor of rapidcsv.
+- PLANCK (activeragdoll) by adamhynek (GPL-3.0): the mark it puts on its hit events (four hexadecimal digits) was read in its public
+  sources, to count its blows in the log. No code of it is in this mod. HIGGS and VRIK are only looked for by the name of their DLL.
+  Its sources also showed that the player's nodes give the place of the hands (src\HandCore.h, our own code).

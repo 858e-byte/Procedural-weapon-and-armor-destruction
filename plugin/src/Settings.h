@@ -27,14 +27,20 @@ namespace PAD
 		// Data\meshes, the _1 model; its _0 twin beside it): for a game whose body is not the one its armours were made for (a 3BA body
 		// built in BodySlide for 3BA outfits under GT Softbody...). "" = the skin's own body, as before. Not in the menu (a path)
 		std::string ownBodyFemaleModel, ownBodyMaleModel;
-		// 0.32.5 (his tests of 0.32.3 and 0.32.4): two choices instead of iOwnBodyWay (1 a copy where a part is gone, 2 an equipped body, removed: invisible
-		// in his game, 3 the whole copy). An old iOwnBodyWay of 2 or 3 in the INI ticks bWholeBody when bWholeBody is not there yet
-		// 0.32.7 (his wish: a choice, not a box): 1 = where a part is gone (the whole body, the armour's own skin hidden, when it carries one), 2 = always the whole body
+		// 0.32.5: two choices instead of iOwnBodyWay (1 a copy where a part is gone, 2 an equipped body, removed: invisible
+		// in the author's game, 3 the whole copy). An old iOwnBodyWay of 2 or 3 in the INI ticks bWholeBody when bWholeBody is not there yet
+		// 0.32.7: 1 = where a part is gone (the whole body, the armour's own skin hidden, when it carries one), 2 = always the whole body
 		int         bodyUnder = 1;         // [Break] iBodyUnder (Cut.cpp ShowBody)
 		int         bodyBounce = 1;        // [Break] iBodyBounce: the lent body's own physics: 1 as the armour allows, 2 everywhere, 3 plate by plate (BounceCore.h)
 		bool  shaderInject = true;
 		bool  keepFollowers = true;      // co-save: the player's pieces always, followers' too if set
 		bool  notifyFollowers = true;    // a message when a follower's piece breaks
+		// [VR] 0.1.0 of the VR edition (Vr.h); read only when the game is Skyrim VR
+		bool  vrPlayerMesh = false;      // the player's own armour is cut too (its body in VR is VRIK's: not seen yet); off: it wears down, unseen
+		bool  vrKitMenu = true;          // the repair kit's question box (Kit.cpp Ask)
+		bool  vrKitHands = false;        // ... mended by blows struck with one's own hands (HandCore.h); off: at once
+		int   vrKitBlows = 6;            // ... how many
+		bool  vrFitKept = false;         // PAD 0.36.4: the shape RaceMenu keeps made to fit ours (Cut.cpp GuardKept): what RaceMenu VR does with it was not read
 		// [Break] pauldrons
 		float zoneDamagePerHit = 25.0f;  // a part (pauldron, tasset...) breaks at 100
 		bool  dropPiece = true;
@@ -60,10 +66,9 @@ namespace PAD
 		bool  weldedPlates = true;       // 0.9.2: a pauldron welded to the rest is cut out where skin is right under it
 		bool  ownBodyMorphs = true;      // 0.16.3: RaceMenu / OBody may morph the lent body (off until 0.16.1's RaceMenu fix is seen in the game)
 		bool  openOverWorn = true;       // 0.37.1: pieces worn apart from the body one (belt, skirt, stockings, sleeves...) open on what is drawn under them
-		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part. 0.31.2 (his test: two bodies on
-		                                 // 3BA, an arm through the gauntlets): off by default; a hole opens and a part falls only where the armour has something under it.
-		                                 // 0.32.1 (his test of the 0.32.0: he prefers pieces coming off and the body showing): on again (Cut.cpp MissingSoftBone)
-		bool  underBody = true;          // 0.18.0 on (group 3: his gauntlets one side at a time): option: a one-layer gauntlet/boot side comes off and the actor's own hand/foot shows
+		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part. 0.31.2: off by default; a hole opens and a part falls only where the armour has something under it.
+		                                 // 0.32.1: on again (Cut.cpp MissingSoftBone)
+		bool  underBody = true;          // 0.18.0 on (group 3: the author's gauntlets one side at a time): option: a one-layer gauntlet/boot side comes off and the actor's own hand/foot shows
 		// [Pieces] the whole piece: damaged at 50, destroyed at 100
 		bool  perCopy = true;            // 0.20.0: each copy of an item has its own wear
 		bool  lootKeepsWear = true;      // 0.20.0: what is taken from the dead is as worn as it was on them
@@ -84,7 +89,7 @@ namespace PAD
 		bool  destroyBody = true;        // the cuirass too (else it stops at "damaged")
 		bool  ruin = true;               // 0.17.0: at 100 the piece stays on, in ruins, instead of falling off
 		bool  pairSides = true;          // 0.17.0: gauntlets and boots lose one side at a time
-		int   who = 2;                   // 0.25.0 (his wish): 0 the player only, 1 followers too, 2 everyone
+		int   who = 2;                   // 0.25.0: 0 the player only, 1 followers too, 2 everyone
 		float helmetSplitAt = 97.0f;     // 0.24.0: ... from this wear; at 100 what is left of it falls
 		bool  helmetSplit = true;        // 0.17.0: a helmet in ruins splits in two, the struck half falls
 		bool  chestSplit = true;         // 0.28.2: a cuirass of plates in ruins splits down the front, the struck half of the breastplate falls
@@ -119,7 +124,7 @@ namespace PAD
 		bool  spellsDestroy = true;      // 0.19.0: a spell may be what finishes a piece (before: never past 99)
 		float fireForce = 1.0f, frostForce = 1.0f, shockForce = 1.0f, corrosionForce = 1.0f, otherForce = 1.0f;
 		float hotColdMult = 1.35f;       // x the force of blows on metal heated, or metal and leather frozen, in the last 8 s
-		bool  scorchMarks = true;        // darkened marks: vertex colours are added to most models (seen in his game, 11/12: on since the 0.18.0)
+		bool  scorchMarks = true;        // darkened marks: vertex colours are added to most models (seen in the author's game, 11/12: on since the 0.18.0)
 		bool  blowGrime = true;          // 0.17.2: blows darken where they fell (the same vertex colours; on since the 0.18.0)
 		bool  localFlaps = true;         // 0.17.4: on cloth, leather and fur a big hole keeps one or two still flaps; 0.18.0: held by its lower edge, the hole stays open
 		// [Enchanted] 0.15.2
@@ -141,7 +146,7 @@ namespace PAD
 		bool  repairAtArmorTable = true;
 		int   benchScars = 3;             // 0.32.0 (idea 6): blows a metal or leather piece mended at the armour table or grindstone keeps, faint (0: as new)
 		bool  repairAtForge = true;
-		bool  repairByImprove = true;  // 0.27.0 (his wish): Improve on a worn-down piece mends it first; nothing is mended just by sitting at a bench
+		bool  repairByImprove = true;  // 0.27.0: Improve on a worn-down piece mends it first; nothing is mended just by sitting at a bench
 		int   materialPerBroken = 2;     // a broken-off pauldron
 		int   materialPerDamaged = 1;    // a damaged pauldron (50 and more)
 		int   materialPerDestroyed = 3;  // a destroyed piece
@@ -172,7 +177,7 @@ namespace PAD
 		bool  gameDecals = false;     // experiment: also play the weapon's own impact effect on the bone hit (the game's marks)
 		// [Local] 0.10.0: damage where each blow lands, by the material there (replaces [Dents] and [Tears] when on)
 		bool  localDamage = true;
-		float localDepth = 4.5f;       // units, the deepest dent (2.0 up to the 0.17.7; his wish: more dents)
+		float localDepth = 4.5f;       // units, the deepest dent (2.0 up to the 0.17.7; the author's wish: more dents)
 		float localBulge = 2.3f;       // 0.18.0: x the wide shallow hollow around each blow
 		float spreadBlows = 0.75f;     // 0.24.0: share of the melee blows given to the hands and feet that land anywhere on the side they came from
 		float leastSeen = 1.0f;        // 0.23.0 (0.6 then): the least that shows of a plain blow, whatever the skill, the level and the rating
@@ -246,7 +251,7 @@ namespace PAD
 		bool  reactCombat = true;     // 0.31.0: enemies and followers speak when a piece breaks in a fight
 		float reactCombatEvery = 15.0f;  // ... seconds at least between two
 		bool  reactUnkind = true;     // ... unkind remarks too
-		bool  reactGreet = true;      // 0.32.0 (his wish 3.5): someone the player starts talking to may say a line about the armour first
+		bool  reactGreet = true;      // 0.32.0: someone the player starts talking to may say a line about the armour first
 		float smithMax = 300.0f;      // 0.30.0: at most this many gold a piece (0 = no cap); the price is on the value without enchantment
 		float bluntVsMetal = 1.3f;    // step 12: maces, hammers, fists on metal
 		float bladeVsSoft = 1.3f;     // swords, axes, daggers, claws on leather and cloth
@@ -283,6 +288,11 @@ namespace PAD
 				{ "General", "iTestKey", T::kKey, &testKey, 0, 255, "Test blow key", "DirectX key code, 66 = F8, 0 = off. With Shift: everything repaired for free" },
 				{ "General", "iRepairKey", T::kKey, &repairKey, 0, 255, "Free repair key", "DirectX key code, 0 = none (Shift + the test blow key does it)" },
 				{ "General", "bDebugLog", T::kBool, &debugLog, 0, 1, "Log every blow", "ProceduralArmorDestruction.log" },
+				{ "VR", "bPlayerMesh", T::kBool, &vrPlayerMesh, 0, 1, "VR: holes in your own armour too", "Trial. Off: your armour wears down and gets mended, but its look does not change; everyone else's does" },
+				{ "VR", "bKitMenu", T::kBool, &vrKitMenu, 0, 1, "VR: the repair kit asks what to do", "Mend a piece, take back or leave. Off: it mends all you can pay for, the most damaged first; with nothing it can mend, you take it back" },
+				{ "VR", "bKitHands", T::kBool, &vrKitHands, 0, 1, "VR: mend by striking the anvil yourself", "Trial. Your hand, a hammer or any weapon: each blow rings, the last one mends. Off: mended at once" },
+				{ "VR", "iKitBlows", T::kInt, &vrKitBlows, 1, 30, "VR: how many blows", "With the setting above" },
+				{ "VR", "bFitKeptShape", T::kBool, &vrFitKept, 0, 1, "VR: keep RaceMenu's copy of a shape long enough", "Trial. Only for a crash when RaceMenu or OBody changes a body under damaged armour, with the line 'the shape RaceMenu keeps' in the log" },
 				{ "General", "bShaderInject", T::kBool, &shaderInject, 0, 1, "Fine marks (Community Shaders)", "Read at start-up only. Ignored without Community Shaders." },
 
 				{ "Pieces", "bDestroyPieces", T::kBool, &destroyPieces, 0, 1, "Pieces can be destroyed", "At 100 a piece falls off and cannot be worn until repaired" },
@@ -507,6 +517,15 @@ namespace PAD
 			};
 		}
 
+		// VR edition: what its first version leaves off unless the INI asks for it: everything beyond wear, holes, falling pieces, the body under
+		// them and the mending; and the places of the game not proven in VR
+		void ForVr()
+		{
+			if (!REL::Module::IsVR())
+				return;
+			shaderInject = priceByWear = repairByImprove = helmetHair = weaponWear = react = dullWorn = scorchMarks = blowGrime = false;
+		}
+
 		static Settings& Get()
 		{
 			static Settings s;
@@ -520,7 +539,7 @@ namespace PAD
 		{
 			const Settings d;  // the built-in values
 			if (a_profile == 4) {
-				// 0.15.5 "More damage" (his wish, 10/12): every part wears 2.5 x faster, pieces come off in about 2 blows on
+				// 0.15.5 "More damage": every part wears 2.5 x faster, pieces come off in about 2 blows on
 				// the same place instead of 5, bigger, tears and chips much sooner; the cost settings are left as they are
 				for (int k = 0; k < kKindCount; ++k)
 					perHit[k] = d.perHit[k] * 2.5f;
@@ -557,6 +576,7 @@ namespace PAD
 
 		void Load()
 		{
+			ForVr();  // before the INI: a setting it does not give stays off
 			for (auto& e : Table()) {
 				char buf[64]{};
 				GetPrivateProfileStringA(e.section, e.key, "", buf, sizeof(buf), kPath);

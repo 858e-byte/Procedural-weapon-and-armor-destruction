@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // To know what an armour is made of, spot by spot, its textures are read (Material.h). Formats: BC1, BC2, BC3, BC4, BC5, BC7
-// and plain 24 / 32 bits, 8 bits: all those his armours use. Written from the published format; the BC7 tables were read off a
-// trusted decoder (tools\dds_test\tables.py) and the whole is compared with it, pixel by pixel, on his textures (dds_test).
+// and plain 24 / 32 bits, 8 bits: all those the author's armours use. Written from the published format; the BC7 tables were read off a
+// trusted decoder (tools\dds_test\tables.py) and the whole is compared with it, pixel by pixel, on the author's textures (dds_test).
 #pragma once
 
 #include <algorithm>

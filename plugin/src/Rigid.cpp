@@ -14,6 +14,7 @@
 #include "Piece.h"
 #include "Watch.h"
 #include "Settings.h"
+#include "Vr.h"
 #include "Split.h"
 #include "Grade.h"
 
@@ -32,7 +33,7 @@ namespace PAD::Rigid
 			std::uint64_t                               ready = 0, done = 0;
 			std::uint32_t                               askedFresh = 0;
 			bool                                        busy = false;
-			// 0.30.3 (the study of all his weapons): 35 models are made at another size, which a node of theirs brings back (the steel war axe 90 times
+			// 0.30.3 (the study of all the author's weapons): 35 models are made at another size, which a node of theirs brings back (the steel war axe 90 times
 			// too big, the daedric, dwarven and dragonbone warhammers...): a nick of three units could not be seen on them. A weapon is worked on at
 			// the size it is drawn, and what comes out is put back at its own
 			float                                       scale = 1.0f;
@@ -91,7 +92,7 @@ namespace PAD::Rigid
 				const auto&                n = s->GetTrishapeRuntimeData();
 				const bool fits = desc.HasFlag(RE::BSGraphics::Vertex::VF_VERTEX) && desc.HasFlag(RE::BSGraphics::Vertex::VF_NORMAL) && !desc.HasFlag(RE::BSGraphics::Vertex::VF_SKINNED) &&
 				                  desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) == 0 && desc.GetSize() >= 16 && desc.GetSize() <= 128;
-				if (fits && n.vertexCount > 3 && n.vertexCount < 50000 && n.triangleCount > 0)
+				if (fits && n.vertexCount > 3 && n.vertexCount < 50000 && n.triangleCount > 0 && Vr::ListsFit(rd.rendererData, n.vertexCount))
 					out.push_back(s);
 				return RE::BSVisit::BSVisitControl::kContinue;
 			});
@@ -138,7 +139,7 @@ namespace PAD::Rigid
 				// a weapon: its materials are not asked; the blood laid over its blade gets no nick of its own
 				s->name = a_s->name.c_str();
 				std::ranges::transform(s->name, s->name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-				// 0.30.3 (the study of all his weapons): the texture says it, not the name: 103 weapons have their blood under another name ("Bld",
+				// 0.30.3 (the study of all the author's weapons): the texture says it, not the name: 103 weapons have their blood under another name ("Bld",
 				// "Effectblade"...) and took their nicks on it, unseen; 6 have "blood" in the name of a real part (Bloodthirst)
 				const std::string tex = Cut::DiffuseOf(a_s);
 				s->skin = tex.empty() ? s->name.find("blood") != std::string::npos :
@@ -330,8 +331,7 @@ namespace PAD::Rigid
 				st.shown.assign(shapes.size(), nullptr);
 			}
 			const auto&   s = Settings::Get();
-			// 0.27.9 (his log of the 0.27.7: a bandit chief's spear worked out again and again, 11 to 27 ms each, in the queue of the
-			// holes): an enemy's weapon changes its look by steps 2.5 times as large (the player's and followers' as before)
+			// 0.27.9: an enemy's weapon changes its look by steps 2.5 times as large (the player's and followers' as before)
 			const bool    ours = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate();
 			const float   wearStep = ours ? 4.0f : 10.0f, spellStep = ours ? 2.0f : 5.0f;
 			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / wearStep) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 +  // 6 up to the 0.20.1: the new nicks waited
@@ -491,6 +491,8 @@ namespace PAD::Rigid
 	{
 		if (!a_actor || !a_armor)
 			return;
+		if (Vr::LeaveMesh(a_actor) && a_look.blows && !a_look.blows->empty())
+			return;
 		ShowOne(a_actor, a_armor, a_look, false);
 		if (a_actor->IsPlayerRef())
 			ShowOne(a_actor, a_armor, a_look, true);
@@ -498,7 +500,7 @@ namespace PAD::Rigid
 
 	bool ShowWeapon(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, Weapon::Ask a_ask, bool a_snapped, bool a_left)
 	{
-		if (!a_actor || !a_weapon)
+		if (!a_actor || !a_weapon || Vr::LeaveMesh(a_actor))
 			return false;
 		Cut::Look look;
 		if (a_snapped) {
@@ -571,7 +573,7 @@ namespace PAD::Rigid
 				pos[i].push_back({ static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z) });
 			tris[i] = src[i]->mesh.tris;
 		}
-		// 0.29.2 (his wish): a shield of glass, stalhrim or bone flies in shards round its middle; any other splits in two as before
+		// 0.29.2: a shield of glass, stalhrim or bone flies in shards round its middle; any other splits in two as before
 		const int  g_ = Grade::OfForm(a_armor, 0);
 		const bool brittle = g_ == Grade::kGlass || g_ == Grade::kStalhrim || g_ == Grade::kBone;
 		const int  pieces = brittle ? 4 + static_cast<int>(a_armor->GetFormID() % 2) : 2;

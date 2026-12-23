@@ -48,7 +48,7 @@ namespace PAD::KitCore
 		return p;
 	}
 
-	// 0.35.2 (his question: "and for the swords with a shield?"): one gesture for each kind of worn thing: the armour, the shield, the weapon
+	// 0.35.2: one gesture for each kind of worn thing: the armour, the shield, the weapon
 	struct Job
 	{
 		Plan plan;
@@ -99,7 +99,7 @@ namespace PAD::KitCore
 		return count(a_to) - count(a_from);
 	}
 
-	// 0.37.0 (his idea: "like the smithing table, but only to mend, with categories"): one thing of the player's that can be mended
+	// 0.37.0: one thing of the player's that can be mended
 	enum class Kind : int { kArmor, kClothes, kWeapon };
 	struct Item
 	{
@@ -121,7 +121,7 @@ namespace PAD::KitCore
 	{
 		return a_units <= 0 ? 0 : a_recipe ? a_units * a_per : 1;
 	}
-	// 0.37.0 (his wish: "so that it fits the screen"): a long name cut, between two letters (UTF-8), with "..."
+	// 0.37.0: a long name cut, between two letters (UTF-8), with "..."
 	inline std::string Short(const std::string& a_name, std::size_t a_most = 34)
 	{
 		std::size_t letters = 0, at = a_name.size();

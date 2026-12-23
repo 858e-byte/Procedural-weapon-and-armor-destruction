@@ -23,7 +23,7 @@ namespace PAD::Weapon
 		kBlunt,      // maces, hammers: chips at the ends of the head (0.20.1), the haft snaps
 		kShaft       // staves: no nick; the shaft snaps
 	};
-	// 0.29.2 (his wish: "not every weapon breaks the same way"): how its matter breaks (Grade.h, Weapons.cpp TemperOf)
+	// 0.29.2: how its matter breaks (Grade.h, Weapons.cpp TemperOf)
 	enum : int
 	{
 		kTough = 0,  // steel, iron and most metals: as up to the 0.29.1
@@ -303,7 +303,7 @@ namespace PAD::Weapon
 		const auto f = Measure(pos, a.grip);
 		if (!f)
 			return r;
-		// 0.20.1 (his wish: one hardly sees a weapon wear): one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
+		// 0.20.1: one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
 		// 1. the nicks: one more every 4 of wear, at places that depend on the seed only; the first ones deepen
 		std::vector<std::vector<Damage::Site>> sites(a_m.size());
 		int count = a.kind == kShaft ? 0 : a.kind == kBlunt ? (std::min)(14, static_cast<int>(a.wear / 7.0f)) : (std::min)(24, static_cast<int>(a.wear / 4.0f)) + (std::min)(5, static_cast<int>(a.eaten * 0.35f)) + (std::min)(4, static_cast<int>(a.arc * 0.35f));

@@ -11,6 +11,7 @@
 #include "Exclusions.h"
 #include "Rule.h"
 #include "Settings.h"
+#include "Vr.h"
 #include "Wear.h"
 
 #include <ctime>
@@ -124,7 +125,9 @@ namespace PAD::Diagnostic
 			return {};
 		const auto* plugin = SKSE::PluginDeclaration::GetSingleton();
 		out << "Procedural Armor Destruction " << (plugin ? plugin->GetVersion().string(".") : std::string("?")) << "\n";
-		out << "Game " << REL::Module::get().version().string(".") << "\n";
+		out << "Game " << REL::Module::get().version().string(".") << (Vr::Is() ? " (Skyrim VR)" : "") << "\n";
+		if (Vr::Is())
+			out << "VR: " << Vr::Describe() << "\n";
 		{
 			const auto now = std::time(nullptr);
 			std::tm    tm{};
@@ -156,6 +159,7 @@ namespace PAD::Diagnostic
 
 		out << "\nSettings that differ from the defaults:\n";
 		Settings   defaults;  // a fresh object holds the built-in values
+		defaults.ForVr();
 		const auto mine = Settings::Get().Table();
 		const auto base = defaults.Table();
 		int        changed = 0;

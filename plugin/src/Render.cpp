@@ -9,6 +9,8 @@
 #include "Render.h"
 
 #include "Noise.h"
+#include "Settings.h"
+#include "Vr.h"
 #include "ShaderHook.h"
 
 namespace PAD::Render
@@ -72,20 +74,26 @@ namespace PAD::Render
 			return rd ? reinterpret_cast<ID3D11DeviceContext*>(rd->context) : nullptr;
 		}
 
+		void AskRefresh()  // by one thread only: the render thread's hook, or the game's when there is none
+		{
+			const auto now = std::chrono::steady_clock::now();
+			if (now - g_lastRefresh > 1s || (g_refreshWanted.load(std::memory_order_relaxed) && now - g_lastRefresh > 250ms)) {
+				g_lastRefresh = now;
+				g_refreshWanted.store(false, std::memory_order_relaxed);
+				if (g_refreshTask)
+					if (auto tasks = SKSE::GetTaskInterface())
+						tasks->AddTask(g_refreshTask);
+			}
+		}
+		bool g_hooked = false;
+
 		struct SetupGeometryHook
 		{
 			static void thunk(RE::BSShader* a_this, RE::BSRenderPass* a_pass, std::uint32_t a_flags)
 			{
 				func(a_this, a_pass, a_flags);
 
-				const auto now = std::chrono::steady_clock::now();
-				if (now - g_lastRefresh > 1s || (g_refreshWanted.load(std::memory_order_relaxed) && now - g_lastRefresh > 250ms)) {
-					g_lastRefresh = now;
-					g_refreshWanted.store(false, std::memory_order_relaxed);
-					if (g_refreshTask)
-						if (auto tasks = SKSE::GetTaskInterface())
-							tasks->AddTask(g_refreshTask);
-				}
+				AskRefresh();
 
 				auto ctx = Context();
 				if (!ctx || !EnsureBuffer())
@@ -139,8 +147,19 @@ namespace PAD::Render
 
 	void RequestRefresh() { g_refreshWanted.store(true, std::memory_order_relaxed); }
 
+	void TickUnhooked()
+	{
+		if (!g_hooked)
+			AskRefresh();
+	}
+
 	void InstallHooks()
 	{
+		if (Vr::Is() && !Settings::Get().shaderInject) {
+			logger::info("render: the game's drawing is left alone (marks off): the pieces are looked at again from the player's update");
+			return;
+		}
+		g_hooked = true;
 		REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_BSLightingShader[0] };
 		SetupGeometryHook::func = vtbl.write_vfunc(0x6, SetupGeometryHook::thunk);
 		logger::info("render: BSLightingShader::SetupGeometry hooked");

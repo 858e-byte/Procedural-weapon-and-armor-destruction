@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - what one sees through each hole (0.26.0, his test: holes that look empty on some armours). Each piece struck all
+// Procedural Armor Destruction - what one sees through each hole (0.26.0, the author's test: holes that look empty on some armours). Each piece struck all
 // over as in flesh_test, then rays from outside go straight in through every open hole, and the first thing each meets is counted: the lent skin
 // (shown in the hole), the armour's own skin, another layer seen from its front, the back of a layer (its inside: dark in the game, or not drawn
 // at all), or nothing. Usage: hole_test <in.padm> [blows]; PAD_SLANT=<degrees> (0.27.5): the rays lean, as an eye at the side

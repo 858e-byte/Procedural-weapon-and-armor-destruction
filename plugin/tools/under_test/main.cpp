@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - outfits in many pieces (0.37.1, his test: a belt piece in ruins without one hole). Each piece of an outfit worn whole
+// Procedural Armor Destruction - outfits in many pieces (0.37.1, the author's test: a belt piece in ruins without one hole). Each piece of an outfit worn whole
 // (mesh_export.py, the body piece first) but the first is struck all over, alone as before, then with what is worn under it (Ask::under). Rays go
 // straight in through every open hole: a surface that faces the eye must be there. Usage: under_test <outfit.padm> [blows]
 // SPDX-License-Identifier: GPL-3.0-or-later

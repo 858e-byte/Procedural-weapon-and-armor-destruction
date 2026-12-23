@@ -10,7 +10,7 @@
 //      A welded mesh with no separate part is left alone (no holes at random). The body inside an armour is never cut.
 //   3. A part with nothing under it in the same armour stays: a gauntlet that is the hand itself, a boot that is the foot,
 //      a sleeve with no arm under it (else the hand, foot or arm would vanish: the game hides the body under the armour).
-//   Same rule as tools\pad_rule.py; pictures of it on his mods by tools\preview_blender.py (plugin\work\preview).
+//   Same rule as tools\pad_rule.py; pictures of it on the author's mods by tools\preview_blender.py (plugin\work\preview).
 //   4. A private copy of the partition (NiObject::CreateDeepCopy: everything in it made by the engine's own load) gets
 //      new triangle lists without those triangles and new index buffers; the worn mesh's skin points at it. The original
 //      is kept to show the piece whole again; a replaced partition stays alive a few seconds (a frame under way may use it).
@@ -32,6 +32,7 @@
 #include "Rule.h"
 #include "HairFit.h"
 #include "Settings.h"
+#include "Vr.h"
 #include "ShaderHook.h"
 #include "UnderLay.h"
 #include "Watch.h"
@@ -126,6 +127,8 @@ namespace PAD::Cut
 				const auto& p = a_parts->partitions[j];
 				if (p.strips != 0)
 					return "triangle strips";
+				if (!Vr::ListsFit(p.buffData, total))
+					return "its lists are not where they are expected (VR)";
 				if (!p.buffData || !p.buffData->rawVertexData || !p.buffData->rawIndexData)
 					return "no raw lists";
 			}
@@ -203,7 +206,7 @@ namespace PAD::Cut
 		// 0.16.0: our own partition to draw from. The engine's deep copy gives every partition new vertex and index lists
 		// and a new GPU index buffer; we only accept it when nothing of it is still shared with the source (changing a
 		// shared list would change every actor wearing the same armour).
-		// 0.27.7 (his log of the 0.27.6: a bandit chief's Nordic Armor, its four shapes refused at once): which check refused
+		// 0.27.7: which check refused
 		// the last copy, for the log
 		std::string g_copyWhy;
 
@@ -239,7 +242,7 @@ namespace PAD::Cut
 				else if (mine == source)
 					g_copyWhy = std::format("{}: the same lists as the source", where);
 				else if (Unused(source) && !mine->indexBuffer)
-					continue;  // 0.27.8 (his log of the 0.27.7: a Nordic Armor and a kilt): a partition the game draws nothing from, and nor do we
+					continue;  // 0.27.8: a partition the game draws nothing from, and nor do we
 				else if (!mine->rawIndexData)
 					g_copyWhy = std::format("{}: no triangle list on the CPU (source: {})", where, source && source->rawIndexData ? "has one" : "none either");
 				else if (!mine->indexBuffer)
@@ -262,7 +265,7 @@ namespace PAD::Cut
 				g_copyWhy = object ? "the engine's copy is not a skin partition" : "the engine gave no copy";
 				return nullptr;
 			}
-			// 0.28.0 (his log of the 0.27.9: the Nordic Armor's empty partitions, "the copy shares its triangle list"): the engine's copy of a
+			// 0.28.0: the engine's copy of a
 			// partition it draws nothing from keeps the source's own lists. Freed with the copy, they would be freed under the source too: they
 			// get lists of their own, the same triangles
 			if (ours.get() != a_src && ours->numPartitions == a_src->numPartitions)
@@ -302,7 +305,7 @@ namespace PAD::Cut
 			return a_p && a_p->numPartitions && a_p->partitions[0].buffData && a_p->partitions[0].buffData->vertexDesc.HasFlag(RE::BSGraphics::Vertex::VF_COLORS);
 		}
 
-		// 0.18.0 (his test of the 0.17.7: "the boots do not follow the OBody body; taking them off and on mends it"). RaceMenu keeps
+		// 0.18.0. RaceMenu keeps
 		// the shape's vertices before any body morph in "SHAPEDATA" and starts each morph from them. Since the 0.16.1 we threw
 		// that copy away whenever the vertex count changed: RaceMenu then took a new one from what was drawn, already morphed,
 		// and the next morph came on top of the first. Now its copy is set aside, and one that fits our lists takes its place:
@@ -374,12 +377,12 @@ namespace PAD::Cut
 			}
 			// 0.36.4: the same lists in size are not enough: RaceMenu's work, done later, may have put a copy of ours back on a piece whose
 			// own short one had been given back too
-			if (Remorph::KeptStays(KeptSize(now), BytesOf(a_before), BytesOf(a_now)))
+			if (Vr::FitsKept() ? Remorph::KeptStays(KeptSize(now), BytesOf(a_before), BytesOf(a_now)) : BytesOf(a_before) == BytesOf(a_now))  // VR edition: as in 0.36.3
 				return;
 			RefitKept(io_tr, a_now);
 		}
 
-		// 0.36.4 (his crash of 22/12: an OBody preset tried while the Fur Kilt was in ruins): looked at every frame, for RaceMenu may be asked for
+		// 0.36.4: looked at every frame, for RaceMenu may be asked for
 		// a new shape at any moment. What it keeps is never left shorter than what is drawn
 		void GuardKept()
 		{
@@ -392,6 +395,13 @@ namespace PAD::Cut
 				const std::size_t kept = KeptSize(t.geom->GetExtraData(KeptKey())), bytes = BytesOf(drawn);
 				if (!Remorph::KeptTooShort(kept, bytes))
 					continue;
+				if (!Vr::FitsKept()) {  // VR edition: only said, once a piece
+					static std::unordered_set<const void*> said;
+					if (said.size() < 40 && said.insert(t.geom.get()).second)
+						logger::warn("remorph: '{}': the shape RaceMenu keeps is too short ({} bytes for {} drawn); left as it is ([VR] bFitKeptShape=0). If the game crashes when a body changes, try 1 and send this log",
+							t.geom->name.c_str(), kept, bytes);
+					continue;
+				}
 				if (t.base && KeptSize(t.base.get()) != BytesOf(t.original.get()))
 					t.base = nullptr;
 				RefitKept(t, drawn);
@@ -737,8 +747,7 @@ namespace PAD::Cut
 			// 0.10.0: local damage adds vertices after the original's own, which keep their places: only those are looked at
 			shown.resize(orig.size());
 			fresh.resize(orig.size());
-			// 0.20.1 (his log of the 0.20.0: "positions out of range" on four parts after an OBody change; cutting was then switched
-			// off and the armour looked new): vertices no body shape can give. They are not taken: see Remake
+			// 0.20.1: vertices no body shape can give. They are not taken: see Remake
 			{
 				std::size_t bad = 0, first = 0;
 				for (std::size_t v = 0; v < orig.size(); ++v) {
@@ -860,13 +869,13 @@ namespace PAD::Cut
 			std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			const bool bare = std::ranges::any_of(std::array{ "naked"sv, "femur"sv, "tibia"sv, "fibula"sv, "patella"sv, "ribcage"sv, "skeleton"sv },
 				[&](auto k) { return lower.find(k) != std::string::npos; });
-			// 0.18.0 (his log: a draugr's 'body_male_naked' and a skeleton's 'femurright' were judged metal and leather): the bare
+			// 0.18.0: the bare
 			// body or the bones of a creature, drawn with the same shader as its armour
 			if (bare)
 				return true;
 			if (lsp && IsGameMaterial(lsp->material)) {
 				// its material says it (0.9.2): up to 0.9.1 any name with "body" in it was skin too, and most such shapes are
-				// armour (studded, wolf, bodysuits: 52 of 67 in his mods), never cut nor dented
+				// armour (studded, wolf, bodysuits: 52 of 67 in the author's mods), never cut nor dented
 				const auto f = lsp->material->GetFeature();
 				if (f == RE::BSShaderMaterial::Feature::kFaceGenRGBTint || f == RE::BSShaderMaterial::Feature::kFaceGen)
 					return true;
@@ -1004,7 +1013,7 @@ namespace PAD::Cut
 				return nullptr;
 			}
 			const auto sex = base->GetSex() == RE::SEX::kFemale ? RE::SEX::kFemale : RE::SEX::kMale;
-			// by tens: one body read for many. 0.36.4 (his captures: a thin line at the neck, a man of weight 75 given a body of 80): the head follows
+			// by tens: one body read for many. 0.36.4: the head follows
 			// the exact weight; to the unit for the player and the followers, looked at from near
 			const int  step = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 1 : 10;
 			const int  weight = std::clamp(static_cast<int>(std::lround(base->weight / static_cast<float>(step))) * step, 0, 100);
@@ -1093,8 +1102,7 @@ namespace PAD::Cut
 			const auto again = now ^ (reinterpret_cast<std::uintptr_t>(plain.get()) * 31);
 			if (auto it = g_shaped.find({ a_actor->GetFormID(), a_first }); it != g_shaped.end() && it->second && it->second->plain == plain && it->second->shape == again)
 				return it->second;
-			// 0.32.0 (his 0.31.1 log: the Fur Kilt's body shape "changed" 22 times in an hour, OBody / RaceMenu going back and forth between
-			// two shapes, and the lent body made anew each time): a shape seen a moment ago is taken back as it was, with what was decided on
+			// 0.32.0: a shape seen a moment ago is taken back as it was, with what was decided on
 			// it (g_decisions know a body by its address). Two people with the same sliders share it: their bodies are the same
 			if (auto old = std::ranges::find_if(g_shapedBefore, [&](const auto& b) { return b && b->plain == plain && b->shape == again; }); old != g_shapedBefore.end()) {
 				auto  back = *old;
@@ -1367,9 +1375,9 @@ namespace PAD::Cut
 		bool ShowBody(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Body& a_body, const std::vector<std::uint8_t>& a_asked, RE::NiNode* a_parent, RE::BSGeometry* a_worn,
 			const std::vector<RE::NiPoint3>& a_sunk, bool a_first)
 		{
-			// 0.32.3 (his wish: compare three ways, "even without the second body"): iOwnBodyWay=3: the whole body, not only what a part left open, and the
+			// 0.32.3: iOwnBodyWay=3: the whole body, not only what a part left open, and the
 			// skin the armour carries hidden while it is shown (HideArmourSkin): one body, ours, bound as BindOf says. Third person only
-			// 0.32.7 (his test: way 1 "does not hide the body when it shows the body under the armour", two chests one over the other): under an armour that
+			// 0.32.7: under an armour that
 			// carries skin of its own, way 1 shows the whole body too, that skin hidden; the holes only where the armour has none. And only under a
 			// piece worn on the body: a gauntlet or a boot lent the whole body as well
 			auto&                     mine = g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }];
@@ -1394,7 +1402,7 @@ namespace PAD::Cut
 				return false;
 			}
 			std::uint64_t hash = 1469598103934665603ull ^ reinterpret_cast<std::uintptr_t>(&a_body) ^ (whole ? 0x5A5A5A5Aull : 0ull);
-			// 0.32.5 (his test of the 0.32.4: the whole body "drawn slowly", made again 49 times under one Dragonplate): the whole body depends on neither the
+			// 0.32.5: the whole body depends on neither the
 			// holes nor how far they push it in: it is made once for a body shape, and kept while the holes change
 			if (!whole) {
 				for (auto b : a_asked)
@@ -1492,7 +1500,7 @@ namespace PAD::Cut
 			int                                        moved = 0, byOldName = 0, still = 0, sameElsewhere = 0;
 			std::vector<RE::NiPointer<RE::NiAVObject>> held;
 			std::vector<RE::NiPointer<RE::NiNode>>     helpers;
-			// 0.32.1 (his Fur Kilt: an old CBBE outfit on his 3BA body; Codex's study): a body physics bone the armour is not bound to, under an
+			// 0.32.1: a body physics bone the armour is not bound to, under an
 			// armour that has physics bones of its own, would swing the lent body apart from the cloth. It follows the armour instead: a node of
 			// ours, hung on the armour's nearest bone (its breast on the same side, its pelvis, its chest), resting where that body bone rests.
 			// Before (0.31.3 to 0.32.0) the body was refused there, and the parts stayed on
@@ -1512,7 +1520,7 @@ namespace PAD::Cut
 					}
 					return nullptr;
 				};
-				// 0.32.2 (his test of the 0.32.1, UBE: "6 bones the armour does not follow" under a Fur Kilt that has all six): the same bone first,
+				// 0.32.2: the same bone first,
 				// FSMP's renamed copy included (armourRest is by the name before FSMP), even when it rests elsewhere than the body's (the node of
 				// ours makes up for it). Before, the first breast bone of the side came, any of the three: the body swung apart from the cloth
 				if (auto same = armourRest.find(std::string(a_name)); same != armourRest.end())
@@ -1533,7 +1541,7 @@ namespace PAD::Cut
 					const auto             r = renamed.find(name);
 					const auto             it = armourBones.find(name);
 					const std::string      plain(name);
-					// 0.32.2: the choice is Rule::BindOf, checked out of the game on his cases (UBE, his 3BA Fur Kilt, rigid plates, FSMP)
+					// 0.32.2: the choice is Rule::BindOf, checked out of the game on the author's cases (UBE, the author's 3BA Fur Kilt, rigid plates, FSMP)
 					switch (Rule::BindOf(Rule::IsSoftBone(name), r != renamed.end(), it != armourBones.end(), it != armourBones.end() && it->second == real,
 						armourRest.contains(plain), armourMoves)) {
 					case Rule::Bind::kArmourRenamed:
@@ -1547,7 +1555,7 @@ namespace PAD::Cut
 						held.emplace_back(real);
 						break;
 					case Rule::Bind::kFollowNearest:
-						// 0.32.5 (his wish: the parts under base game armours were stiff): the skeleton's own bone, its physics. 0.36.1: iBodyBounce, 2: everywhere;
+						// 0.32.5: the skeleton's own bone, its physics. 0.36.1: iBodyBounce, 2: everywhere;
 						// 3: held afterwards where a plate still covers it (HoldBodies)
 						if (Settings::Get().bodyBounce >= 2)
 							break;
@@ -1590,7 +1598,7 @@ namespace PAD::Cut
 			}
 			auto copy = PrivateCopy(src->skinPartition.get());
 			auto places = a_body.mesh.pos;
-			// 0.32.4 (his Iron Reinforced Armor: "the neck is left out, floating head"); 0.32.5: the whole body is never pushed in: it keeps its place,
+			// 0.32.4; 0.32.5: the whole body is never pushed in: it keeps its place,
 			// joined to the head and hands, and does not change with the holes (made once)
 			if (!whole)
 				for (std::size_t v = 0; v < places.size() && v < a_sunk.size(); ++v)
@@ -1659,7 +1667,7 @@ namespace PAD::Cut
 			auto worn = a_worn ? netimmerse_cast<RE::BSLightingShaderProperty*>(a_worn->GetGeometryRuntimeData().shaderProperty.get()) : nullptr;
 			if (lsp && IsGameMaterial(lsp->material)) {
 				auto* own = static_cast<RE::BSLightingShaderMaterialBase*>(lsp->material);
-				// 0.27.3 (his capture: Psyna's belly, seen through a hole, not her colour; her hand, given her skin's own textures in the 0.27.2, was right):
+				// 0.27.3:
 				// the skin's own texture set first, as the game draws her body; the armour's skin only when the skin has none
 				auto* txst = a_body.addon->skinTextures[a_body.sex];
 				if (!txst && worn && IsGameMaterial(worn->material) && worn->material->GetFeature() == own->GetFeature()) {
@@ -1703,7 +1711,7 @@ namespace PAD::Cut
 			return true;
 		}
 
-		// 0.24.0 (his tests of the 0.22.0 and 0.23.0: no wrist on some armours once a gauntlet is gone): a gauntlet that covers the forearms makes
+		// 0.24.0: a gauntlet that covers the forearms makes
 		// the game switch off the forearm of the sleeve, or of the body, under it (the partitions of their skins); our hand is shown at its end, and nothing in
 		// between. The wearer's own forearm (or calf, for a boot) is shown there, where nothing that is drawn covers it. a_zones: the sides gone
 		bool ShowLimb(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, std::uint32_t a_zones, RE::NiNode* a_parent)
@@ -1720,13 +1728,13 @@ namespace PAD::Cut
 			std::uint64_t                print = (1469598103934665603ull ^ reinterpret_cast<std::uintptr_t>(body.get())) * 1099511628211ull ^ a_zones;
 			RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* g) {
 				auto* skin = g->GetGeometryRuntimeData().skinInstance.get();
-				// 0.25.0 (his test: no calf on some armours): RaceMenu's overlays (paints, scars: "Body [Ovl0]") are a whole second skin, mostly
+				// 0.25.0: RaceMenu's overlays (paints, scars: "Body [Ovl0]") are a whole second skin, mostly
 				// see-through: they hid the calf that was missing under them
 				if (std::string_view(g->name.c_str() ? g->name.c_str() : "").find("Ovl") != std::string_view::npos)
 					return RE::BSVisit::BSVisitControl::kContinue;
 				if (mine.contains(g) || g->name == kOwnBodyName || !skin || !skin->skinData || !skin->bones || !skin->skinPartition || IsCollision(g) || g->GetFlags().any(RE::NiAVObject::Flag::kHidden))
 					return RE::BSVisit::BSVisitControl::kContinue;
-				// 0.27.5 (his crash of the 0.27.4, bGameDecals on): the game's blood decals ("SkinnedDecal" under "Skinned Decal Node") share the
+				// 0.27.5: the game's blood decals ("SkinnedDecal" under "Skinned Decal Node") share the
 				// body's skin but not a whole list of bones: reading their names read garbage. A decal covers nothing: it is skipped
 				if (std::string_view(g->name.c_str() ? g->name.c_str() : "").find("Decal") != std::string_view::npos)
 					return RE::BSVisit::BSVisitControl::kContinue;
@@ -1823,7 +1831,7 @@ namespace PAD::Cut
 			}
 			if (any)
 				known.show = show;
-			// 0.26.0: "0 triangles shown" was read as a limb missing (his log of the 0.25.0); it means what is around covers it all
+			// 0.26.0: "0 triangles shown" was read as a limb missing; it means what is around covers it all
 			if (Settings::Get().debugLog) {
 				const char* limb = (a_zones & (kLeftArm | kRightArm)) ? "forearm" : "calf";
 				if (any)
@@ -1869,8 +1877,7 @@ namespace PAD::Cut
 			return { a_m.pos.size(), a_m.tris.size(), h };
 		}
 
-		// 0.33.1 (his crash of the 0.33.0: his race changed under a damaged Callisto Armor, from a UBE body of 56752 triangles to a 3BA one of
-		// 35904): are the triangles this answer shows those of a_body?
+		// 0.33.1: are the triangles this answer shows those of a_body?
 		bool AnswerIsOf(const LocalState& a_ls, const Body* a_body)
 		{
 			if (!a_body || !a_ls.answer || a_ls.shapes.empty() || a_ls.answer->show.size() > a_body->mesh.tris.size())
@@ -1901,7 +1908,7 @@ namespace PAD::Cut
 			std::string w = a_armor->IsClothing() ? "clothing" : a_armor->IsHeavyArmor() ? "heavy" : "light";
 			a_armor->ForEachKeyword([&](RE::BGSKeyword* a_kw) {
 				const auto id = Lower(a_kw ? a_kw->GetFormEditorID() : "");
-				// 0.21.0 (his log: a steel bascinet and its brigandine "bone 100%"): authors give a steel armour the keyword of dragon plate for
+				// 0.21.0: authors give a steel armour the keyword of dragon plate for
 				// its tempering. Bone is told by the name, the shape or the texture, never by the keyword alone
 				if (id.starts_with("armormaterial") && std::ranges::none_of(std::array{ "dragon"sv, "bone"sv, "chitin"sv, "falmer"sv, "scale"sv }, [&](auto k) { return id.find(k) != std::string::npos; }))
 					w += " " + id.substr(13);
@@ -1925,7 +1932,7 @@ namespace PAD::Cut
 				why = "too many vertices";
 			if (desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0)
 				why = "unknown vertex format";
-			// 0.25.0: a model made at another size, which its bones bring back (one in five hundred of his: 22 times too small): a dent of four units was
+			// 0.25.0: a model made at another size, which its bones bring back (one in five hundred of the author's: 22 times too small): a dent of four units was
 			// wider than the whole cuirass
 			if (auto* skin = a_geom->GetGeometryRuntimeData().skinInstance.get(); skin && skin->skinData && skin->skinData->GetBoneCount())
 				if (const float scale = skin->skinData->GetBoneData()[0].skinToBone.scale; scale > 1.25f || scale < 0.8f)
@@ -2112,7 +2119,7 @@ namespace PAD::Cut
 			return m;
 		}
 
-		// 0.37.1 (his test: 95 blows and 240 spells on a belt piece of TIWOBA, in ruins, not one hole; the same on stockings, skirt, sleeves): only a
+		// 0.37.1: only a
 		// piece worn on the body slot was given a body to open on. An outfit in many pieces has its skin in one of them: the others open on what the
 		// game draws under them. Its 3D parts are listed here; nothing is added to the picture. What we cut of another piece counts as whole: where it
 		// is open, a layer or a body is seen (that is our rule), and its next blow must not close the holes over it
@@ -2405,6 +2412,8 @@ namespace PAD::Cut
 	{
 		const bool showing = a_look.zones || (a_look.dents && !a_look.dents->empty()) || (a_look.tears && !a_look.tears->empty()) ||
 		                     (a_look.chips && !a_look.chips->empty()) || (a_look.blows && !a_look.blows->empty());
+		if (showing && Vr::LeaveMesh(a_actor))
+			return false;
 		if ((showing || a_look.hang) && LeftWhole(a_actor, a_armor)) {
 			if (!IsShown(a_actor, a_armor, Look{}))
 				Apply(a_actor, a_armor, Look{}, kNone, nullptr);  // switched off while it was cut: whole again
@@ -2432,7 +2441,7 @@ namespace PAD::Cut
 		bool any = ApplyOne(a_actor, a_armor, a_look, a_newZone, o_pieces, false);
 		if (any && showing && a_actor && !a_actor->IsPlayerRef() && !a_actor->IsPlayerTeammate())
 			g_cutActors.insert(a_actor->GetFormID());
-		// 0.23.0 (his test: frames dropped in fights): the arms of the first person only while they are looked at; made when the view changes
+		// 0.23.0: the arms of the first person only while they are looked at; made when the view changes
 		if (a_actor && a_actor->IsPlayerRef() && (!showing || InFirstPerson()))
 			any = ApplyOne(a_actor, a_armor, FirstPersonLook(a_actor, a_armor, a_look), Cut::kNone, nullptr, true) || any;
 		return any;
@@ -2724,7 +2733,7 @@ namespace PAD::Cut
 			// pictures of tools\helmet_split.py
 			if (a_look.split && !a_firstPerson && !geo.skinBody) {
 				RE::NiPoint3 head;
-				// 0.30.9 (study of his 3 436 helmets: 140 with parts that hang on physics bones, not on the head's: they stayed whole while the rest
+				// 0.30.9 (study of the author's 3 436 helmets: 140 with parts that hang on physics bones, not on the head's: they stayed whole while the rest
 				// split): the head's place from another part of the helmet; none has it: the middle, where a helmet is made
 				bool         found = ToRest(geo.skin, Dent{ "NPC Head [Head]", {}, {}, 0.0f, 0.0f }, head);
 				for (auto& other : geos)
@@ -2755,7 +2764,7 @@ namespace PAD::Cut
 					}
 				}
 			}
-			// 0.28.2 (his test of the 0.28.1): a cuirass in ruins, its breastplate split down the front. In the rest pose: before the
+			// 0.28.2: a cuirass in ruins, its breastplate split down the front. In the rest pose: before the
 			// spine (+y), from the bottom of the ribs (Spine) to below the neck, on one side of a ragged line down the middle. Its back,
 			// the skirt under it, the collar and the arms stay
 			if (a_look.chest && !a_firstPerson && !geo.skinBody) {
@@ -2770,7 +2779,7 @@ namespace PAD::Cut
 							return true;
 					return false;
 				};
-				// 0.28.2 (all of his 450): any bone of the torso says where Spine2 is (the skeleton's rest pose: Spine 18.5 under it,
+				// 0.28.2 (all of the author's 450): any bone of the torso says where Spine2 is (the skeleton's rest pose: Spine 18.5 under it,
 				// Spine1 9.8, the pelvis 22.3, the neck 21.9 over it, the collarbones 18.5 over it and 8.4 before it)
 				static constexpr struct
 				{
@@ -2983,7 +2992,7 @@ namespace PAD::Cut
 						if (geo.chest[t] && !chestCut.Takes((geo.m->pos[geo.m->tris[t][0]] + geo.m->pos[geo.m->tris[t][1]] + geo.m->pos[geo.m->tris[t][2]]) / 3.0f))
 							geo.chest[t] = 0;
 			}
-			// 0.30.3 (his capture: black patches on the chest, iron armour with a HIMBO body): the armour's own skin often has nothing where the
+			// 0.30.3: the armour's own skin often has nothing where the
 			// breastplate hid it. The wearer's body is added too, but where that skin is
 			const bool ownSkin = std::ranges::any_of(geos, [](const Geo& g) { return g.read && g.skinBody; });
 			bool       shown = false;
@@ -3317,7 +3326,7 @@ namespace PAD::Cut
 			}
 			std::uint64_t print = mix(mix(off, dentKey), underPrint);
 			off = mix(off, zoneKey >> 8);  // a part that begins to hang is shown at once
-			// 0.25.0 (his tests: armour that no longer fits the body, places empty; his log: "vertices came back impossible", at 44 bytes a vertex for 40):
+			// 0.25.0:
 			// colours added to a piece make its vertices longer, and RaceMenu, which shapes it again, went on writing the ordinary length. None is added
 			// any more where Community Shaders draws the marks (Wear.hlsli has them all), nor to a piece RaceMenu shapes
 			const bool colours = !ShaderHook::Installed() && !Shaped(a_actor, a_armor, a_firstPerson);
@@ -3337,7 +3346,7 @@ namespace PAD::Cut
 					ask.body = ls->bodyMesh;
 					ask.under = ls->under, ask.underPrint = ls->underPrint;
 					ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
-					// 0.27.3 (his test: "the head really flattened" under a much struck helmet): a helmet is small; dents as deep as a cuirass's crushed it
+					// 0.27.3: a helmet is small; dents as deep as a cuirass's crushed it
 					if (a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHead) || a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHair))
 						ask.params.dentDepth *= 0.5f, ask.params.bulge *= 0.5f;
 					ask.params.chunkScale = s.localChunk;
@@ -3494,7 +3503,7 @@ namespace PAD::Cut
 					tr->marks.push_back({ P(t.pos), RE::NiPoint3(1, 0, 0), P(t.normal), t.energy, 4 + static_cast<int>(t.element), false });
 				}
 			}
-			// 0.25.0 (his test: frames lost in fights): a blow changes one or two of the 3D parts of a piece; the others are not made again
+			// 0.25.0: a blow changes one or two of the 3D parts of a piece; the others are not made again
 			const bool    turned = [&]() {
                 for (int z = 0; z < kZoneCount; ++z)
                     if (hinge[z] && std::ranges::any_of(geo.hang[z], [](auto v) { return v != 0; }))
@@ -3540,7 +3549,7 @@ namespace PAD::Cut
 					damaged = Hung(src->mesh, tags);
 				}
 			}
-			// 0.27.7 (his log of the 0.27.6: three tries in one second, all refused): the next try waits its turn; meanwhile what
+			// 0.27.7: the next try waits its turn; meanwhile what
 			// is shown stays, and Apply comes back to it
 			constexpr auto kTryGap = std::chrono::seconds(2);
 			if (out && out->touched && tr->tries > 0 && std::chrono::steady_clock::now() < tr->nextTry) {
@@ -3551,7 +3560,7 @@ namespace PAD::Cut
 				const auto& mesh = out->r.mesh;
 				damaged = hangs ? Hung(mesh, mesh.part) : NewLists(tr->original.get(), *geo.m, mesh.raw, mesh.stride, mesh.tris, mesh.part, &geo.remove, mesh.desc);
 				if (!damaged) {
-					// 0.26.0 (idea 21; his log of the 0.25.0: a bandit's kilt, once, then left as it was): tried again at the next rounds
+					// 0.26.0 (idea 21; the author's log of the 0.25.0: a bandit's kilt, once, then left as it was): tried again at the next rounds
 					// (0.27.7: two seconds apart) before it counts as a failure. Meanwhile the shader's marks, which need no copy, stay on it
 					constexpr int kTries = 3;
 					++tr->tries;
@@ -3777,7 +3786,7 @@ namespace PAD::Cut
 
 	void Dull(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, float a_amount)
 	{
-		// 0.21.0 (his pictures of the 0.20.1: after a save was loaded, the steel plates drawn flat white until the piece was put on again):
+		// 0.21.0:
 		// our copy of the material was made while the armour was still being loaded, without what reflects. With Community Shaders the
 		// shader does it (Wear.hlsli) and no material is copied any more; without it, only a material that is whole, worn a while
 		if (ShaderHook::Installed())
@@ -4073,14 +4082,14 @@ namespace PAD::Cut
 			g_redrawIn[a_actor] = 30;  // once the game has put the new 3D on
 	}
 
-	// 0.32.7 (his test of the 0.32.6: "disappears each time I equip another piece, I must equip the armour again"): his log: the game switched off both parts of
+	// 0.32.7: the author's log: the game switched off both parts of
 	// the whole body, they were put on again, and it stayed gone. The skin has a switch of its own beside its parts' (unk98), put back too; and, as
 	// equipping the armour again did, the body is made again after each change of equipment
 	namespace
 	{
 		bool PutVertexBuffers(RE::NiSkinPartition* a_copy, std::size_t a_bytes);  // below
 
-		// 0.36.1 (a player: "it will clearly go through the armor"; his choice iBodyBounce=3): under a plate that is left, the lent body moves as the
+		// 0.36.1 (a player: "it will clearly go through the armor"; the author's choice iBodyBounce=3): under a plate that is left, the lent body moves as the
 		// plate does; away from it, its own physics. Looked at again when what is left of the armour changes; worked out on a thread of its own (50 ms
 		// for a heavy one), put on here
 		std::unordered_set<RE::FormID> g_noHold;  // armours that could not be read: left with the body's own physics
@@ -4360,7 +4369,7 @@ namespace PAD::Cut
 		});
 		std::erase_if(g_decisions, gone);
 		std::erase_if(g_tears, gone);
-		// 0.30.10 (his captures: a second body on the naked one, long after the armour was taken off): the game hangs an armour made of one 3D shape
+		// 0.30.10: the game hangs an armour made of one 3D shape
 		// right on the body, with no node of its own (OVR Rogue Asgard Main), and the body lent under it hung there too: it stayed when the armour went
 		std::vector<std::tuple<RE::Actor*, RE::TESObjectARMO*, bool>> orphans;
 		std::unordered_set<RE::Actor*>                                wearers;
@@ -4381,7 +4390,7 @@ namespace PAD::Cut
 			logger::info("own body: {} no longer wears {}: the body lent under it is taken off", actor->GetDisplayFullName(), armor->GetName());
 			TakeBody(actor, armor, first);
 		}
-		// 0.32.5 (his test: the body gone, "unequip and equip again to have it back"): a lent body whose armour 3D was made again is dropped here.
+		// 0.32.5: a lent body whose armour 3D was made again is dropped here.
 		// What it hid of the armour's own skin is shown again, and the piece is drawn again at the next look (BodyChanged)
 		std::erase_if(g_patches, [](const auto& e) {
 			if (e.second.geom && e.second.geom->parent && e.second.geom->parent->parent)
@@ -4416,7 +4425,7 @@ namespace PAD::Cut
 					logger::info("own body: {}: {} forgotten piece(s) of lent body taken off", actor->GetDisplayFullName(), lost.size());
 			}
 
-		// 0.27.8 (his F10 of the 0.27.7: the card's memory went from 4.9 to 6.5 GB of 6.8 in a fight): what our own copies
+		// 0.27.8: what our own copies
 		// hold on the card, every 30 s, for the log (each GPU list counted once)
 		static auto told = now;
 		if (Settings::Get().debugLog && now - told > 30s) {

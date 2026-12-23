@@ -8,6 +8,7 @@
 #include "HairFit.h"
 #include "Rule.h"
 #include "Settings.h"
+#include "Vr.h"
 
 #include <mutex>
 #include <set>
@@ -17,7 +18,7 @@ namespace PAD::Hair
 {
 	namespace
 	{
-		// 0.22.0 (his rule of 12/12: the whole hair shows, tucked under what is left of the helmet; plan 2, point 48)
+		// 0.22.0
 		struct Strand  // one shape of the head: hair, beard, or the face itself
 		{
 			RE::NiPointer<RE::BSGeometry>        geom;
@@ -62,8 +63,7 @@ namespace PAD::Hair
 		std::map<RE::FormID, Told> g_told;  // main thread
 		std::recursive_mutex         g_lock;  // 0.20.1: Tick comes from the player's update, Sync from tasks
 
-		// 0.20.1 (his tests of the 0.17.6 to the 0.20.0: never a face; his log: every shape of the head and every partition on, "1 shape
-		// hidden"): the one thing hidden was the face's own node, above them all. It was shown once and never looked at again: only the shapes
+		// 0.20.1: the one thing hidden was the face's own node, above them all. It was shown once and never looked at again: only the shapes
 		// were. Now the node, and what is above it, are looked at every frame. How many times the game hid them goes to the log
 		bool Uncover(RE::NiAVObject* a_o)
 		{
@@ -404,7 +404,7 @@ namespace PAD::Hair
 			return nullptr;
 		}
 
-		// 0.18.0 (his tests of the 0.17.6 and 0.17.7: half of the face missing, though the log said "loaded and shown"): a helmet
+		// 0.18.0: a helmet
 		// does not hide the head's shapes, it switches off the skin partitions (130 head, 131 hair, 141, 142, 143...) inside them
 		// (BSDismemberSkinInstance). Those that are off are switched on again, and kept to be put back
 		int ShowParts(RE::BSGeometry* a_g, Shown_* o_s)
@@ -461,8 +461,10 @@ namespace PAD::Hair
 
 	void Install()
 	{
+		if (Vr::Is() && !Settings::Get().helmetHair)
+			return;  // off in the first VR version (Settings::ForVr): the game is not touched for it
 		REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_BSFaceGenNiNode[0] };
-		OnVisibleHook::func = vtbl.write_vfunc(0x34, OnVisibleHook::thunk);
+		OnVisibleHook::func = vtbl.write_vfunc(Vr::Slot(0x34, 0x35), OnVisibleHook::thunk);
 	}
 
 	void Sync(RE::Actor* a_actor, int a_side, RE::TESObjectARMO* a_helmet)
@@ -472,7 +474,7 @@ namespace PAD::Hair
 		std::scoped_lock l(g_lock);
 		const auto id = a_actor->GetFormID();
 		auto       it = g_shown.find(id);
-		if (!Settings::Get().helmetHair || a_side == 0 || !a_actor->Is3DLoaded()) {
+		if (!Settings::Get().helmetHair || Vr::LeaveMesh(a_actor) || a_side == 0 || !a_actor->Is3DLoaded()) {
 			if (it != g_shown.end()) {
 				using S = RE::BGSBipedObjectForm::BipedObjectSlot;
 				const bool covered = a_actor->GetWornArmor(S::kHead) || a_actor->GetWornArmor(S::kHair);
@@ -501,7 +503,7 @@ namespace PAD::Hair
 		}
 		Shown_ s;
 		s.side = a_side;
-		// 0.17.7 (his test of the 0.17.6: "half of the face is invisible"): a closed helmet (the head slot) makes the game hide
+		// 0.17.7: a closed helmet (the head slot) makes the game hide
 		// the whole face, not the hair only. Every head shape the game hid under the face node (face, eyes, brows, beard, hair)
 		// is shown again; the hair is then tucked under what is left of the helmet (0.22.0)
 		using H = RE::BGSHeadPart::HeadPartType;

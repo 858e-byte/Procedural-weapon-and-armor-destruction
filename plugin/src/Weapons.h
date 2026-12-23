@@ -42,7 +42,7 @@ namespace PAD::Weapons
 	float DamageMult(RE::FormID a_attacker, RE::FormID a_weapon, bool a_left = false);
 
 	void Refresh();  // once a second (Wear::Rebuild): shows it on what is in hand
-	void SyncNames();  // 0.27.5 (his test: no "(damaged)" on weapons): "(damaged)" from 10, "(broken)" when snapped, as on armour (bStateInName). Main thread
+	void SyncNames();  // 0.27.5: "(damaged)" from 10, "(broken)" when snapped, as on armour (bStateInName). Main thread
 	// the forge mends everything; the grindstone, what has not snapped. a_only (0.27.0): only that weapon of the player's, snapped or not.
 	// Returns how many were mended, -1 when the material was missing
 	// 0.27.4: a_skip, the player's weapons the improve menu shows (Improve mends those); the others, and the followers', are mended at once

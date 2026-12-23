@@ -4,7 +4,7 @@
 
 namespace PAD::Render
 {
-	inline constexpr std::uint32_t kSlot = 121, kNoiseSlot = 120;  // Procedural Combat Scars has 122 to 124
+	inline constexpr std::uint32_t kSlot = 121, kNoiseSlot = 120;  // Procedural another mod has 122 to 124
 	inline constexpr std::uint32_t kMaxHits = 32;  // 8 up to the 0.20.1, 16 up to the 0.23.0
 	inline constexpr std::uint32_t kFloat4s = 3 + 3 * kMaxHits;  // layout: shaders\PAD\Wear.hlsli
 
@@ -20,6 +20,7 @@ namespace PAD::Render
 	void Publish(std::shared_ptr<const Snapshot> a_snapshot);
 	void InstallHooks();
 	void LogStats();
+	void TickUnhooked();  // VR edition: main thread, every frame: the refresh task when the game's drawing is not hooked
 
 	// about once a second the render thread queues this on the main thread (snapshot rebuilt: 3D reloads, unloads)
 	void SetRefreshTask(void (*a_task)());

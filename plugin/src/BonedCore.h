@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - weapons hung on bones: claws, flails, whips (0.30.4, the study of all his weapons: 99 of them wore down with nothing to
+// Procedural Armor Destruction - weapons hung on bones: claws, flails, whips (0.30.4, the study of all the author's weapons: 99 of them wore down with nothing to
 // be seen, Rigid.cpp taking only models without bones). No game code: run on Local's thread by the plugin (Cut.cpp ShowBoned), and by tools\boned_test
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later

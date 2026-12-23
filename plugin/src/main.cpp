@@ -29,6 +29,7 @@
 #include "Weapons.h"
 #include "Render.h"
 #include "Settings.h"
+#include "Vr.h"
 #include "Text.h"
 #include "ShaderHook.h"
 #include "Smith.h"
@@ -110,12 +111,14 @@ namespace
 	// the attack under way is the left hand's (the game's own attack data), whatever else says
 	bool LeftAttack(RE::FormID a_attacker)
 	{
+		if (PAD::Vr::Is())
+			return false;  // where VR keeps the attack under way is not proven: the right hand's
 		auto  attacker = RE::TESForm::LookupByID<RE::Actor>(a_attacker);
 		auto* process = attacker ? attacker->GetActorRuntimeData().currentProcess : nullptr;
 		return process && process->high && process->high->attackData && process->high->attackData->IsLeftAttack();
 	}
 
-	// 0.17.7 (his test: "the left hand's weapon is not counted"): a_hand 0 = the weapon given, 1 = the left hand's, 2 = both
+	// 0.17.7: a_hand 0 = the weapon given, 1 = the left hand's, 2 = both
 	// hands' (a dual blow). Core Impact Framework names the right hand's weapon for a left-hand blow
 	void StrikeTask(RE::FormID a_attacker, RE::FormID a_weapon, RE::FormID a_victim, RE::FormID a_armor, Parry a_parry, bool a_power, int a_hand = 0)
 	{
@@ -274,7 +277,7 @@ namespace
 		float      m = PAD::Wear::ProtectionMult(victim.get(), a_hit.hitPosition, arrow);
 		if (auto attacker = a_hit.aggressor.get(); attacker && a_hit.weapon)
 			m *= PAD::Weapons::DamageMult(attacker->GetFormID(), a_hit.weapon->GetFormID(), LeftAttack(attacker->GetFormID()));  // 0.12.0: a worn or snapped weapon
-		if (m != 1.0f) {
+		if (m != 1.0f && PAD::Vr::MayWrite(a_hit, victim.get())) {
 			a_hit.totalDamage *= m;
 			a_hit.physicalDamage *= m;
 			PAD::Zones::NoteOurs(a_hit, m);
@@ -356,6 +359,7 @@ namespace
 				if (last.size() > 512)
 					last.clear();
 			}
+			PAD::Vr::NoteHitEvent(static_cast<std::uint32_t>(a_event->flags.underlying()));
 			PAD::Wear::Blow b;
 			b.power = a_event->flags.any(RE::TESHitEvent::Flag::kPowerAttack);
 			b.blocked = a_event->flags.any(RE::TESHitEvent::Flag::kHitBlocked);
@@ -404,13 +408,12 @@ namespace
 				// blocked with a shield: the shield takes it (as on the CIF side)
 				const bool power = b.power;
 				const int  kind = b.weaponKind;
-				SKSE::GetTaskInterface()->AddTask([id, power, kind]() {
+				SKSE::GetTaskInterface()->AddTask([id, power, kind, attacker]() {
 					auto v = RE::TESForm::LookupByID<RE::Actor>(id);
 					auto shield = v ? v->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kShield) : nullptr;
 					if (shield) {
-						auto process = v->GetActorRuntimeData().currentProcess;
-						auto hit = process && process->middleHigh ? process->middleHigh->lastHitData : nullptr;
-						PAD::Wear::OnShieldBlock(v, power, hit ? hit->hitDirection : RE::NiPoint3(), hit ? &hit->hitPosition : nullptr, kind);
+						const auto hit = PAD::Vr::LastHit(v, attacker);
+						PAD::Wear::OnShieldBlock(v, power, hit ? hit->direction : RE::NiPoint3(), hit ? &hit->position : nullptr, kind);
 					}
 				});
 				if (victim->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kShield))
@@ -420,18 +423,17 @@ namespace
 			const auto struck = b.blocked ? std::nullopt : PAD::Zones::Take(id);  // 0.30.6
 			SKSE::GetTaskInterface()->AddTask([b, id, attacker, arrow, left, struck]() mutable {
 				auto v = RE::TESForm::LookupByID<RE::Actor>(id);
-				auto process = v ? v->GetActorRuntimeData().currentProcess : nullptr;
-				auto hit = process && process->middleHigh ? process->middleHigh->lastHitData : nullptr;
-				const bool placed = hit && !(hit->hitPosition.x == 0.0f && hit->hitPosition.y == 0.0f && hit->hitPosition.z == 0.0f);
+				const auto hit = PAD::Vr::LastHit(v, attacker);
+				const bool placed = hit && !(hit->position.x == 0.0f && hit->position.y == 0.0f && hit->position.z == 0.0f);
 				if (!v || !v->Is3DLoaded())
 					return;
 				b.victim = v;
 				b.attacker = attacker;  // 0.32.0
 				if (placed) {
-					b.position = hit->hitPosition;
-					b.direction = hit->hitDirection;
+					b.position = hit->position;
+					b.direction = hit->direction;
 				} else {
-					// 0.16.1 (seen in his game, 10/12: 43 min of fighting, not one "blow (game)"): the game kept no place for
+					// 0.16.1 (seen in the author's game, 10/12: 43 min of fighting, not one "blow (game)"): the game kept no place for
 					// the hit. 0.17.0 (plan 2, point 1): the blow lands anywhere on the side facing the attacker, every part of the
 					// body by its surface (Spots.h: trunk, thighs, calves, arms, forearms, hands, feet, head); before, only the
 					// trunk, shoulders, upper arms and thighs could be hit.
@@ -450,13 +452,13 @@ namespace
 						logger::info("hits: the game kept no place for a hit on {} - placed on the {} facing the attacker", v->GetDisplayFullName(), part);
 				}
 				// step 15: without CIF's "before the blow", the extra damage on bare or worn zones is taken right after it
-				if (placed && PAD::Settings::Get().gameHitsExtraDamage && hit->totalDamage > 0.0f && !v->IsDead()) {
+				if (placed && PAD::Settings::Get().gameHitsExtraDamage && hit->damage > 0.0f && !v->IsDead()) {
 					const float m = PAD::Wear::ProtectionMult(v, b.position, arrow);
 					// 0.8.9 (code review): our extra never kills. Health taken by a plugin has no killer: no kill credit, no
 					// bounty, an essential actor not sent to bleed out. The game's own blow does the killing.
 					const float health = v->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
 					if (m > 1.0f && health > 1.0f) {
-						const float extra = (std::min)(hit->totalDamage * (m - 1.0f), health - 1.0f);
+						const float extra = (std::min)(hit->damage * (m - 1.0f), health - 1.0f);
 						v->AsActorValueOwner()->DamageActorValue(RE::ActorValue::kHealth, extra);
 						if (PAD::Settings::Get().debugLog)
 							logger::info("protection (game hits): {} takes {:.1f} more (x{:.2f})", v->GetDisplayFullName(), extra, m);
@@ -645,7 +647,7 @@ namespace
 		}
 	};
 
-	// 0.33.0 (his capture: no body while RaceMenu is open): the player is not updated behind that menu, so nobody put back what the game switches off.
+	// 0.33.0: the player is not updated behind that menu, so nobody put back what the game switches off.
 	// While it is open, a clock of its own asks for it ten times a second, on the game's thread
 	void WatchRaceMenu(bool a_open)
 	{
@@ -679,7 +681,7 @@ namespace
 
 		RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
 		{
-			if (a_event && a_event->menuName == RE::RaceSexMenu::MENU_NAME) {  // 0.32.7 (his test: the body gone after showracemenu)
+			if (a_event && a_event->menuName == RE::RaceSexMenu::MENU_NAME) {  // 0.32.7
 				SKSE::GetTaskInterface()->AddTask([]() { PAD::Cut::EquipmentChanged(0x14); });
 				WatchRaceMenu(a_event->opening);
 			}
@@ -697,7 +699,7 @@ namespace
 				if (!furn)
 					return;
 				using B = RE::TESFurniture::WorkBenchData::BenchType;
-				if (PAD::Settings::Get().repairByImprove) {
+				if (PAD::Settings::Get().repairByImprove && PAD::Smith::Installed()) {
 					PAD::Smith::OnBench();  // 0.27.4: what the improve menu does not show is mended at once; then what Improve will mend first
 					return;  // 0.27.0: mended by hand, with Improve (Smith.cpp)
 				}
@@ -886,6 +888,9 @@ namespace
 			PAD::React::Tick();  // 0.30.0
 			PAD::Zones::Tick();  // 0.30.6
 			PAD::Cut::KeepDrawn();  // 0.30.10
+			PAD::Render::TickUnhooked();
+			if (static std::uint32_t frames = 0; PAD::Vr::Is() && ++frames % 9000 == 0)  // about every two minutes
+				logger::info("vr: {}", PAD::Vr::Describe());
 			PAD::Kit::Tick();  // 0.36.2
 		}
 		static inline REL::Relocation<decltype(thunk)> func;
@@ -908,13 +913,14 @@ namespace
 			PAD::Render::InstallHooks();
 			{
 				REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };
-				PlayerUpdateHook::func = vtbl.write_vfunc(0xAD, PlayerUpdateHook::thunk);
+				PlayerUpdateHook::func = vtbl.write_vfunc(PAD::Vr::Slot(0xAD, 0xAF), PlayerUpdateHook::thunk);
 			}
 			PAD::Hair::Install();
 			PAD::Smith::Install();  // 0.27.0
 			PAD::Rating::Install();
 			PAD::Copies::FindSimple();
-			PAD::Copies::InstallPrice();
+			if (!PAD::Vr::Is() || PAD::Settings::Get().priceByWear)
+				PAD::Copies::InstallPrice();
 			PAD::Cut::OnLocalReady(PAD::Wear::OnLocalReady);
 			PAD::Rigid::OnFell(PAD::Wear::OnRigidFell);
 			PAD::Render::SetRefreshTask([]() { PAD::Wear::RebuildDue(); });  // 0.27.8
@@ -955,6 +961,7 @@ namespace
 			if (auto events = RE::ScriptEventSourceHolder::GetSingleton())
 				events->AddEventSink<RE::TESContainerChangedEvent>(ContainerSink::Get());
 			PAD::Menu::Register();
+			PAD::Vr::LogStart();
 			PAD::ShaderHook::LogSummary();
 			break;
 		case SKSE::MessagingInterface::kNewGame:
@@ -970,7 +977,7 @@ namespace
 			PAD::Kit::AfterLoad();  // 0.35.0
 			WatchGuard();  // the player's animation graph is rebuilt on load
 			PAD::ShaderHook::LogSummary();
-			// 0.17.7 (his test of the 0.17.6: no dent, scratch or scorch seen; the log said "compiled 0 time(s)"): once a session
+			// 0.17.7: once a session
 			if (static bool told = false; !told && PAD::ShaderHook::CacheKept()) {
 				told = true;
 				RE::SendHUDMessage::ShowHUDMessage(PAD::Text::GetOr("ShaderCacheKept",
@@ -986,12 +993,26 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
+#ifdef EXCLUSIVE_SKYRIM_VR
+	// this DLL only knows the addresses of Skyrim VR: anywhere else it must touch nothing (SKSE's own log then says that it did not load)
+	{
+		wchar_t    path[1024]{};
+		const auto n = ::GetModuleFileNameW(nullptr, path, 1023);
+		const auto name = std::wstring_view(path, n).substr(std::wstring_view(path, n).find_last_of(L'\\') + 1);
+		if (::_wcsicmp(std::wstring(name).c_str(), L"SkyrimVR.exe") != 0) {
+			::OutputDebugStringW(L"ProceduralArmorDestruction (VR edition): not SkyrimVR.exe, not loaded");
+			return false;
+		}
+	}
+#endif
 	// 0.20.0: Copies.cpp InstallPrice. 0.32.0 (idea 16): the four logs before this one are kept (ProceduralArmorDestruction.1.log is the
 	// last game's, up to .4.log): the one written before a crash was lost at the next start
 	SKSE::Init(a_skse, { .logRotate = 4, .trampoline = true, .trampolineSize = 128 });
+	logger::info("Procedural Armor Destruction, VR edition 0.3.1 (made from 0.37.1)");
+	if (!PAD::Vr::LibraryFits())
+		return false;
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction 0.37.1 loaded");
 	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

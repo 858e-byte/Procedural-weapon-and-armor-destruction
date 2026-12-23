@@ -96,7 +96,7 @@ namespace PAD::Wear
 		{
 			const auto& s = Settings::Get();
 			Cut::Look   l;
-			// 0.31.3 (Codex's review of his 0.31.1 log: Wind Ruler's gauntlets a minute after broken Black Hellebore Gloves): the hand hangs on the
+			// 0.31.3 (Codex's review of the author's 0.31.1 log: Wind Ruler's gauntlets a minute after broken Black Hellebore Gloves): the hand hangs on the
 			// actor, not on the piece; one asked for a piece no longer worn stayed under the next gloves. Only for a piece worn now
 			if (s.underBody && a_actor && a_armor && a_actor->Is3DLoaded() && IsWornPiece(a_actor, a_armor)) {
 				const PieceKind     kind = KindOf(a_armor);
@@ -366,7 +366,7 @@ namespace PAD::Wear
 			return left;
 		}
 
-		// 0.18.0 (his test of the 0.17.7: "it seems to work for my player only"): enemies take a few blows only before they die
+		// 0.18.0: enemies take a few blows only before they die
 		float EnemyMult(RE::Actor* a_victim) { return !a_victim || a_victim->IsPlayerRef() || a_victim->IsPlayerTeammate() ? 1.0f : Settings::Get().enemyMult; }
 
 		// how little a piece suffers: the wearer's armour skill, the piece's rating, the wearer's level (1 = all of it)
@@ -538,7 +538,7 @@ namespace PAD::Wear
 
 		constexpr std::uint32_t kSplit = 0x300u;  // PieceState::broken: a half of the helmet is gone
 
-		// 0.24.0 (his wish): a helmet splits a little before the end (fHelmetSplitAt); what is left of it falls at 100. Every other piece: at 100, once
+		// 0.24.0: a helmet splits a little before the end (fHelmetSplitAt); what is left of it falls at 100. Every other piece: at 100, once
 		bool Gives(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, const PieceState& a_st)
 		{
 			const auto& s = Settings::Get();
@@ -572,8 +572,8 @@ namespace PAD::Wear
 					}
 				}
 			}
-			// 0.17.0 (plan 2, point 43; his wish: "the ejection is not immersive"): the piece stays on, in ruins
-			// 0.28.2 (his wish: "everything must be able to be destroyed"): a piece in which nothing can break (no part comes off, no split,
+			// 0.17.0 (plan 2, point 43; ): the piece stays on, in ruins
+			// 0.28.2: a piece in which nothing can break (no part comes off, no split,
 			// no hole can open) falls whole instead of staying on unchanged
 			if (s.ruin && !half && Ruinable(a_victim, a_armor) && Ruin(a_victim, a_armor, a_st, a_centre, a_dir))
 				return;
@@ -671,7 +671,7 @@ namespace PAD::Wear
 		bool Ruinable(RE::Actor* a_victim, RE::TESObjectARMO* a_armor)
 		{
 			// gauntlets and boots too: when no side can come off alone (the rule keeps it: nothing under it without bUnderBody,
-			// seen on 9 of 9 pairs of his mods, 11/12), the pair stays on in ruins instead of vanishing whole
+			// seen on 9 of 9 pairs of the author's mods, 11/12), the pair stays on in ruins instead of vanishing whole
 			if (!a_victim || !a_armor || !a_victim->Is3DLoaded() || a_victim->IsDead() || KindOf(a_armor) == kKindShield || Cut::LeftWhole(a_victim, a_armor))
 				return false;  // 0.36.3: left whole for its physics: it falls whole
 			bool skinned = false;
@@ -734,7 +734,7 @@ namespace PAD::Wear
 				Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
 				++fell;
 			}
-			// 1b. 0.28.2 (his test of the 0.28.1: "the breastplate itself never came off"): a cuirass of plates (metal, leather) splits
+			// 1b. 0.28.2: a cuirass of plates (metal, leather) splits
 			// down the front; the half on the struck side falls, the back, the straps and the other half stay on
 			const char* chest = "";
 			if (s.chestSplit && KindOf(a_armor) == kKindBody && a_st.material < 1.5f && !(a_st.broken & (kChestLeft | kChestRight))) {
@@ -813,8 +813,7 @@ namespace PAD::Wear
 			return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 		}
 
-		// 0.27.8 (his log of the 0.27.7: in a fight of five, the check ran five to ten times a second, 12 to 21 ms each, all on
-		// the game's thread): after an ordinary blow it runs at most four times a second; what asked meanwhile is done at the
+		// 0.27.8: after an ordinary blow it runs at most four times a second; what asked meanwhile is done at the
 		// next turn (Render asks again). A part that breaks, comes loose or a piece destroyed is still shown at once
 		constexpr std::int64_t kRebuildGapMs = 250;
 		std::int64_t           g_lastRebuildMs = 0;
@@ -998,7 +997,7 @@ namespace PAD::Wear
 		if (bool noWear = false; Exclusions::IsExcluded(a_blow.victim, a_blow.armor, &noWear) && noWear)
 			return;  // excluded in the INI, wear included (step 18)
 
-		// 0.21.0 (his log: two blows 19 000 units away): a place that is nowhere near its wearer is not one. Somewhere on that piece,
+		// 0.21.0: a place that is nowhere near its wearer is not one. Somewhere on that piece,
 		// on the side the blow came from
 		RE::NiPoint3 where = a_blow.position;
 		if (auto* root = a_blow.victim->Get3D(false); root && !(where.GetDistance(root->world.translate) < 260.0f)) {
@@ -1016,8 +1015,7 @@ namespace PAD::Wear
 			return;
 		}
 
-		// 0.23.0 (his test: "the damage is always at the same places, hardly a dent or a slash"; his log: melee blows 45 to 117 units from the piece they
-		// struck): such a place is the weapon's, not the armour's. Every one went to the nearest finger or calf, or showed nothing. The blow
+		// 0.23.0: such a place is the weapon's, not the armour's. Every one went to the nearest finger or calf, or showed nothing. The blow
 		// lands on that piece, on the side it came from, at about its height
 		if (!a_blow.placed && !a_blow.zone) {
 			float closest = 1e9f;
@@ -1052,7 +1050,7 @@ namespace PAD::Wear
 			}
 		}
 
-		// 0.24.0 (his log of the 0.23.0: 121 blows of 150 on the fingers and the toes, 4 on the cuirass): the place given is the weapon's as it meets
+		// 0.24.0: the place given is the weapon's as it meets
 		// the body's outline, and the hands and feet are what is nearest to it. Most of those blows land where they would: on the side they came
 		// from, by the surface of each part, on the piece worn there. An arrow's place is right; a blocked blow stays on the hands
 		if (!a_blow.placed && !a_blow.zone && !a_blow.test && !a_blow.blocked && a_blow.weaponKind != 3) {
@@ -1180,7 +1178,7 @@ namespace PAD::Wear
 				if (!a_blow.blocked)
 					energy = (std::max)(energy, s.leastSeen * a_blow.force);  // 0.23.0: skill and level slow the wear; what is seen of a blow never goes to nothing
 			}
-			// 0.18.0 (his wish: "I would like even more dents"): a plain blow on metal leaves small dents beside it. Put in before
+			// 0.18.0: a plain blow on metal leaves small dents beside it. Put in before
 			// it: the last of the list is the blow itself
 			if (energy > 0.3f && !a_blow.blocked && a_blow.weaponKind != 3) {  // 0.21.0: leather and cloth too: small cuts
 				static std::mt19937                   rng{ std::random_device{}() };
@@ -1353,7 +1351,7 @@ namespace PAD::Wear
 	{
 		bool Rusts(RE::TESObjectARMO* a_armor);  // below
 
-		// 0.19.0 (his question: "steel may be a conductor?" - it is): how much a piece suffers from each element, by what it is
+		// 0.19.0: how much a piece suffers from each element, by what it is
 		// made of. a_weapon: 4 fire, 5 frost, 6 lightning, 7 acid and poison, 8 decay. Its material keyword says it; a metal
 		// with none counts as steel
 		float ShareOf(RE::TESObjectARMO* a_armor, int a_weapon)
@@ -1542,7 +1540,7 @@ namespace PAD::Wear
 		const auto         deed = Element::DeedOf(a_element);
 		if (OnShieldElement(a_victim, a_element, deed, energy, dir))
 			return;
-		// 0.21.0 (his wish: weapons that rust, melt and break under the spells they stop): no shield, a weapon raised towards it. It takes
+		// 0.21.0: no shield, a weapon raised towards it. It takes
 		// the spell; half of it still gets to the armour
 		float past = 1.0f;
 		if (s.weaponSpells && deed.weapon >= 4 && a_victim->IsBlocking())
@@ -1567,7 +1565,7 @@ namespace PAD::Wear
 				b.direction = dir;
 				b.power = a_magnitude >= 60.0f;
 				b.force = deed.force * ForceOf(a_element);
-				// 0.20.1 (his wish: the abstract spells of his mods too): how strong the spell is counts, as for fire; it did not
+				// 0.20.1: how strong the spell is counts, as for fire; it did not
 				b.look = s.elementMarks * std::clamp(std::sqrt(energy), 0.7f, 1.6f);
 				b.weaponKind = deed.weapon;
 				b.source = ElementName(a_element);
@@ -1625,7 +1623,7 @@ namespace PAD::Wear
 			if (before < 50.0f && st.damage >= 50.0f && st.damage < 100.0f)
 				TellPiece(a_victim, "Damaged", armor->GetName());
 			Brand(st, { best->name, best->world.Invert() * at, best->world.rotate.Transpose() * dir, force * s.elementMarks, static_cast<float>(deed.weapon + 1) });
-			// 0.24.0 (his wish: acid leaves rust too): around each of its places (Wear.hlsli), and the metals that rust do so a little all over
+			// 0.24.0: around each of its places (Wear.hlsli), and the metals that rust do so a little all over
 			if (deed.weapon == 7 && st.material < 0.5f && s.rust && Rusts(armor))
 				st.rust = (std::min)(0.8f, (std::max)(st.rust, 0.10f) + 0.03f * force);
 			// lightning runs through a metal that carries it: it comes out elsewhere on the piece, weaker
@@ -1734,7 +1732,7 @@ namespace PAD::Wear
 		}
 	}
 
-	// 0.23.0 (his test of the 0.22.0: "(damaged)" stayed on repaired pieces, and after a new start): each copy carried is looked at, worn or not.
+	// 0.23.0: each copy carried is looked at, worn or not.
 	// The game keeps our name in the save: one of ours is known by its words, not only by what this session renamed
 	void SyncNames()
 	{
@@ -1762,7 +1760,7 @@ namespace PAD::Wear
 						st = &it->second;
 					else if (auto k = copy ? g_bag.bag.find(copy) : g_bag.bag.end(); k != g_bag.bag.end() && k->second.form == armor->GetFormID())
 						st = &k->second.state;
-					// 0.27.1 (his test: a holed cuirass named as new; it was under 50): "(damaged)" from 10, what Improve would mend first (Smith.cpp)
+					// 0.27.1: "(damaged)" from 10, what Improve would mend first (Smith.cpp)
 					const std::string want = !s.showStateInName || !st ? "" : st->destroyed || st->ruined ? ours[1] : st->damage >= 10.0f ? ours[0] : "";
 					auto*             text = list->GetByType<RE::ExtraTextDisplayData>();
 					const std::string_view now = text && text->displayName.c_str() ? text->displayName.c_str() : "";
@@ -1812,9 +1810,9 @@ namespace PAD::Wear
 			auto*      sky = RE::Sky::GetSingleton();
 			const bool rain = sky && sky->currentWeather && sky->currentWeatherPct > 0.5f && sky->currentWeather->data.flags.any(RE::TESWeather::WeatherDataFlag::kRainy);
 			std::unordered_map<RE::FormID, float> wet;  // per person: how fast (a second's share of the whole)
-			int                                   can = 0;   // 0.27.1 (his test: "rust does nothing"; nothing in his log): pieces rusting now
+			int                                   can = 0;   // 0.27.1: pieces rusting now
 			for (auto& [key, st] : g_state) {
-				// 0.27.2 (his log: "it rains - 0 piece(s) can rust", everything mended just before): a whole piece rusts too, at about a third of the speed
+				// 0.27.2: a whole piece rusts too, at about a third of the speed
 				if (st.material >= 0.5f || st.destroyed || st.rust >= 1.0f)
 					continue;
 				auto actor = RE::TESForm::LookupByID<RE::Actor>(key.first);
@@ -1894,7 +1892,7 @@ namespace PAD::Wear
 
 	namespace
 	{
-		// 0.27.8 (his log of the 0.27.7: the check took 16 to 20 ms of the game's thread, after every blow): where it goes,
+		// 0.27.8: where it goes,
 		// step by step, for the log
 		struct Laps
 		{
@@ -2332,7 +2330,7 @@ namespace PAD::Wear
 			Copies::Publish(0, std::move(worth));
 		}
 		lap("prices");
-		// 0.23.0 (his test: mended parts stayed invisible until the piece was taken off and put on again): the game makes their 3D again, as it does then
+		// 0.23.0: the game makes their 3D again, as it does then
 		if (!g_refit.empty())
 			if (auto* ui = RE::UI::GetSingleton(); ui && !ui->IsMenuOpen("Crafting Menu") && !ui->GameIsPaused()) {
 				const auto who = std::exchange(g_refit, {});
@@ -3211,7 +3209,7 @@ namespace PAD::Wear
 			logger::info("smith repair: {} finds nothing to mend", who);
 			return;
 		}
-		auto*      gold = RE::TESForm::LookupByID<RE::TESObjectMISC>(0xF);  // 0.30.8 (his capture: "Alvor asks 806 gold, you have 1500092"): looked up as a TESBoundObject, which is no type of form: never found, always refused
+		auto*      gold = RE::TESForm::LookupByID<RE::TESObjectMISC>(0xF);  // 0.30.8: looked up as a TESBoundObject, which is no type of form: never found, always refused
 		const int  have = (std::max)(gold ? CountOf(player, gold) : 0, static_cast<int>(player->GetGoldAmount()));  // 0.30.0: the game's own count too
 		if (!gold || have < price) {
 			RE::SendHUDMessage::ShowHUDMessage(Text::F("SmithNoGold", who, price, have).c_str());
@@ -3410,7 +3408,7 @@ namespace PAD::Wear
 				continue;
 			const auto [mat, per] = MaterialFor(armor);
 			if (mat) {
-				// 0.27.1 (his test: slept, nothing happened; his log said nothing): followers seldom carry ingots. Theirs first, else the player's
+				// 0.27.1: followers seldom carry ingots. Theirs first, else the player's
 				RE::Actor* from = CountOf(who, mat) >= per ? who : CountOf(player, mat) >= per ? static_cast<RE::Actor*>(player) : nullptr;
 				if (!from) {
 					logger::info("rest: {} could not patch up {}: no {} (needs {}, with them or with you)", who->GetDisplayFullName(), armor->GetName(), mat->GetName(), per);
@@ -3683,7 +3681,7 @@ namespace PAD::Wear
 			if (!a_test)
 				energy *= Suffers(a_victim, armor) * (s.legendary && Exclusions::IsLegendary(armor) ? s.legendaryWearMult : 1.0f);
 			Cut::Dent blow;
-			// 0.17.1 (plan 2, point 22): a shield with bones (14 of 161 in his mods, plugin\work\etude2\releve_nifs.txt) is drawn
+			// 0.17.1 (plan 2, point 22): a shield with bones (14 of 161 in the author's mods, plugin\work\etude2\releve_nifs.txt) is drawn
 			// by Cut.cpp as the armour is: its blow goes on its nearest bone. A rigid one, in its own frame (Rigid.cpp)
 			RE::NiAVObject* bone = nullptr;
 			float           bestD = 40.0f;

@@ -1,4 +1,4 @@
-// Procedural Armor Destruction 0.29.0 (his wish: "the marks on shields are all the same, steel, iron, leather or dragon bone"): the
+// Procedural Armor Destruction 0.29.0: the
 // finer matter of a piece or a weapon, from its material keywords and its name. The shader gets it with the matter's class
 // (PADWear[0].y = class + 0.03 * grade, class 0 metal, 1 leather, 2 cloth: every older test on the class still holds)
 // SPDX-License-Identifier: GPL-3.0-or-later

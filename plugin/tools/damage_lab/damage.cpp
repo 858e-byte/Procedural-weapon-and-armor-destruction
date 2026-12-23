@@ -212,7 +212,7 @@ static int Check(std::vector<Lab::Piece>& a_pieces)
 	return ok ? 0 : 1;
 }
 
-// 0.26.0 (idea 18): his helmet took 193 ms at 55 blows and 580 at 76. Blows pile up on the biggest part, as in a long fight; the
+// 0.26.0 (idea 18): the author's helmet took 193 ms at 55 blows and 580 at 76. Blows pile up on the biggest part, as in a long fight; the
 // print of each result lets an older build be compared with a newer one
 static int Growth(std::vector<Lab::Piece>& a_pieces)
 {

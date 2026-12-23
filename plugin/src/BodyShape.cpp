@@ -89,6 +89,11 @@ namespace PAD::BodyShape
 
 	void Connect()
 	{
+		if (REL::Module::IsVR()) {
+			// VR edition: RaceMenu is another DLL there, and the order of its functions was not checked. Asking it blindly could crash
+			logger::info("body shape: Skyrim VR: RaceMenu is not asked for its sliders (not proven there): the body shown under the armour has its basic shape");
+			return;
+		}
 		Exchange msg;
 		SKSE::GetMessagingInterface()->Dispatch(kExchange, &msg, sizeof(void*), "skee");
 		auto* found = msg.map ? msg.map->QueryInterface("BodyMorph") : nullptr;

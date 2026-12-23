@@ -52,7 +52,7 @@ namespace PAD::Damage
 		int   maxNew = 16000;      // vertices added to one mesh
 		float islands = 45.0f;     // 0.33.0: a piece cut off all round falls when smaller than this (square units); 0: it stays
 		bool  flaps = true;        // 0.17.4: on cloth, leather and fur, the top of a big hole hangs down as a flap instead of falling
-		// 0.26.0 (idea 18; his helmet: 193 ms at 55 blows, 580 at 76): threads that help with the splitting and the pushing in (the
+		// 0.26.0 (idea 18; the author's helmet: 193 ms at 55 blows, 580 at 76): threads that help with the splitting and the pushing in (the
 		// result is the same with any number), and what each of them calls first (a low priority, in the game)
 		int   helpers = 0;
 		void (*quiet)() = nullptr;
@@ -475,7 +475,7 @@ namespace PAD::Damage
 					o.ragged = 0.22;
 				}
 			}
-			// 0.19.0 (his wish: fire that melts armour, frost and lightning that damage it too)
+			// 0.19.0
 			if (s.heat > 0.4f * p.melt) {
 				o.melt = 1.0 - std::exp(-(s.heat - 0.4 * p.melt) * 0.20 / p.melt);
 				o.shallow = (std::max)(o.shallow, p.dentDepth * 0.62 * o.melt);
@@ -1495,7 +1495,7 @@ namespace PAD::Damage
 			};
 			takeOff();
 			islandsFrom = r.gone.size();
-			// 0.33.0 (his captures of the 0.32.7: scraps left alone on the skin, held by nothing): a small piece that the holes cut off all round from the
+			// 0.33.0: a small piece that the holes cut off all round from the
 			// shell it was part of falls too. What was always apart (a buckle, a strap, a plate of its own) was not cut: it stays
 			if (a_p.islands > 0.0f) {
 				std::vector<std::uint32_t> whole(up);  // the shells as they were before the holes
@@ -1670,12 +1670,12 @@ namespace PAD::Damage
 				w.m.part.push_back(rimPart[i]);
 			}
 		}
-		// 5. 0.17.4 (plan 2, point 42; his wish: flaps that hang, they need not move): on cloth, leather and fur, the upper half
+		// 5. 0.17.4 (plan 2, point 42; the author's wish: flaps that hang, they need not move): on cloth, leather and fur, the upper half
 		// of what a big hole cut away stays, folded down around the hole's top edge, as a still flap. Its triangles are copies
 		// on vertices of their own (nothing of the piece moves), drawn from both sides; the rest falls as before.
 		if (a_p.flaps && !r.gone.empty()) {
 			const D3 up{ 0, 0, 1 };
-			// 0.33.0 (his captures: scraps in the middle of the skin, on fur and leather above all): a flap whose edge went with another hole hung on nothing.
+			// 0.33.0: a flap whose edge went with another hole hung on nothing.
 			// The places what is left still holds:
 			std::vector<std::uint32_t> placeOf;
 			std::vector<std::uint8_t>  held;

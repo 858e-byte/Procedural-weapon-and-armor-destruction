@@ -3,7 +3,7 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One 3D part often holds metal, leather, fur and cloth on a single texture (223 of 399 of his armours): the name of the part or
+// One 3D part often holds metal, leather, fur and cloth on a single texture (223 of 399 of the author's armours): the name of the part or
 // the keywords of the piece are not enough. Each triangle is judged on its textures - colour, shine (alpha of the normal map),
 // reflection mask, how rough the picture is - together with the words in the names and the kind of piece, then neighbours are
 // made to agree.
@@ -102,7 +102,7 @@ namespace PAD::Material
 					q.mask += a_tex.mask->At(u, v)[0] / 255.0f / 4;
 			}
 		}
-		// shine and mask are judged against the brightest of this 3D part: every author has his own scale
+		// shine and mask are judged against the brightest of this 3D part: every author has the author's own scale
 		auto top = [&](float Feature::* a_m) {
 			std::vector<float> v;
 			for (auto& q : f)
@@ -204,7 +204,7 @@ namespace PAD::Material
 		return out;
 	}
 
-	// 0.18.1 (his question: "for armours made of bone, did you plan breaks and cracks?"): the pieces whose hard parts are bone,
+	// 0.18.1: the pieces whose hard parts are bone,
 	// horn, scales or shell, by their words only: bone has no look of its own in a texture. Not "dragon" alone: the dragon
 	// priests' and many other armours are metal and cloth
 	inline bool IsBone(std::string_view a_piece, std::string_view a_shape, std::string_view a_texture)
@@ -216,7 +216,7 @@ namespace PAD::Material
 		return false;
 	}
 
-	// 0.29.1 (his wish: "can it shatter on impact and melt in fire?"): glass and stalhrim break as bone does (small pieces, cracks,
+	// 0.29.1: glass and stalhrim break as bone does (small pieces, cracks,
 	// nothing bends), whatever their colour
 	inline bool IsBrittle(std::string_view a_piece, std::string_view a_shape)
 	{

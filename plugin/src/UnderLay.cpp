@@ -67,7 +67,7 @@ namespace PAD::UnderLay
 			g_item = nullptr;
 			return;
 		}
-		// 0.32.5 (his tests: the equipped body stayed invisible on his UBE and 3BA characters): the way is removed. The item is only looked for,
+		// 0.32.5: the way is removed. The item is only looked for,
 		// so that one still worn from a save of 0.32.0 to 0.32.4 is taken off (Update)
 		logger::info("under lay: the equipped body is no longer used (0.32.5); one still worn is taken off");
 	}

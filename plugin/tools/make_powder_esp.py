@@ -3,7 +3,7 @@ flagged ESL (it takes no slot in the load order), master Skyrim.esm. Two records
   0x800 ALCH  PAD_RepairPowder  "Repair Powder": used from the inventory, the DLL mends everything the player carries
               (one harmless effect, Restore Health 1, so the game lets it be used; the drink sound of potions)
   0x801 COBJ  PAD_RepairPowderRecipe: at a forge, 1 iron ingot + 1 leather strips + 1 bone meal -> 2 powders
-and the dialogue (0.30.1, his wish: no key, G is Bonds of Skyrim's), on the model of a plugin of his that works in game:
+and the dialogue (0.30.1, the author's wish: no key, G is Bonds of Skyrim's), on the model of a plugin of the author's that works in game:
   0x802 QUST  PAD_Talk, start game enabled (hence SEQ\\ProceduralArmorDestruction.seq, written too)
   0x803 GLOB  PAD_SmithPrice (0: nothing to mend), 0x804 GLOB PAD_SmithEnough (1: the player has the gold): set by the DLL
   0x805 DLBR, 0x806 DIAL  the player's line to a blacksmith (the DLL writes its text, price included), 0x807 to 0x809 INFO the answers
@@ -20,8 +20,8 @@ The field repair kit (0.35.0) takes the powder's place: 0x800 is now "Field Repa
   0x80B to 0x80D ANIO  what the right hand holds: PAD_KitHammer, PAD_KitAwl, PAD_KitStone (named by the clips of kit\\gestures.py)
   0x80E, 0x80F, 0xFF2 to 0xFF4 STAT  the kit laid out, and what lies on its anvil: plate, shield, blade, hide
   0xFF5 STAT  PAD_KitOwn: the DLL gives it the model of the player's own piece (only to be looked at)
-  0xFF6 to 0xFF8 MGEF, 0xFF9 to 0xFFB SPEL  the marker of each gesture, read by Open Animation Replacer (as in Laundry Day, seen working in game)
-0.36.0 (his wish: the kit is a thing one lays on the ground and activates, as the machines of his Laundry Day, not food):
+  0xFF6 to 0xFF8 MGEF, 0xFF9 to 0xFFB SPEL  the marker of each gesture, read by Open Animation Replacer (as in another mod, seen working in game)
+0.36.0:
   0xFFC MISC  PAD_KitItem "Field Repair Kit": what the forge makes; dropped, the DLL lays the kit before the player
   0xFFD ACTI  PAD_KitGround: the kit on the ground; activated, the DLL asks: mend, move, take back
   0x800 ALCH stays for the games that hold some: the DLL turns each one into 0xFFC
@@ -51,7 +51,7 @@ HELD = [(OWN | 0x80B, 'PAD_KitHammer', 'hammer'), (OWN | 0x80C, 'PAD_KitAwl', 'a
 LAID = [(OWN | 0x80E, 'PAD_Kit', 'kit', (-46, -20, 0, 36, 29, 23)), (OWN | 0x80F, 'PAD_KitPlate', 'plate', (-11, -8, -3, 11, 8, 2)), (OWN | 0xFF2, 'PAD_KitShield', 'shield', (-22, -22, -1, 22, 22, 4)),
         (OWN | 0xFF3, 'PAD_KitBlade', 'blade', (-25, -6, -2, 31, 6, 2)), (OWN | 0xFF4, 'PAD_KitHide', 'hide', (-15, -11, -8, 15, 11, 2)), (OWN | 0xFF5, 'PAD_KitOwn', 'plate', (-40, -40, -10, 40, 40, 40))]
 MARKERS = [(OWN | 0xFF6 + i, OWN | 0xFF9 + i, n) for i, n in enumerate(('PAD_MarkHammer', 'PAD_MarkAwl', 'PAD_MarkStone'))]
-# the DATA of a hidden script effect, constant, on oneself, as Laundry Day's markers (LaundryDay.esp 0x803)
+# the DATA of a hidden script effect, constant, on oneself, as another mod's markers (another mod.esp 0x803)
 MARKER_DATA = bytes.fromhex('128c00040000000000000000ffffffffffffffff' + '00' * 44 + '01000000ffffffff00000000000000000100000000000000ffffffff' + '00' * 60)
 assert len(MARKER_DATA) == 152
 
