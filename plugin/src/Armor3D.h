@@ -164,25 +164,6 @@ namespace PAD
 		}
 	}
 
-	// whether a_armor's 3D on a_actor carries HDT-SMP / FSMP physics (the "HDT Skinned Mesh Physics Object" mark on the
-	// armour's root, as FSMP reads it)
-	inline bool IsPhysicsArmor(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
-	{
-		if (!a_actor || !a_armor)
-			return false;
-		static const RE::BSFixedString kMark{ "HDT Skinned Mesh Physics Object" };
-		bool found = false;
-		for (auto arma : a_armor->armorAddons) {
-			if (!arma || found)
-				continue;
-			a_actor->VisitArmorAddon(a_armor, arma, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
-				if (!a_firstPerson && a_obj.GetExtraData(kMark))
-					found = true;
-			});
-		}
-		return found;
-	}
-
 	// hair, long hair, amulet, ring, circlet, ears only: never worn down, cut, torn or chipped (step 16: a wig's strands
 	// on the shoulders made "pauldrons", hair counted as cloth got torn, amulets got chipped)
 	inline bool IsHairOrJewellery(const RE::TESObjectARMO* a_armor)

@@ -1,4 +1,4 @@
-# Procedural Armor Destruction 0.36.2 — version de test
+# Procedural Armor Destruction 0.37.1 — version de test
 
 (Documentation complète du projet : `DOCUMENTATION.md` à la racine du dossier du projet.)
 
@@ -22,6 +22,29 @@ Avec Community Shaders, en plus (facultatif) : des marques fines là où tombent
 
 ## Installation
 Installer le zip avec Vortex (à la place de l'ancienne version) ; **écraser l'INI** (il a de nouvelles sections). Si tu as Community Shaders et veux les marques fines : vider son cache de shaders.
+
+## Essai 0.37.1 — les tenues en plusieurs pièces se percent
+1. TIWOBA Dawnguard complète, tout réparé : feu, puis coups d'épée. Abs Long s'ouvre et montre la peau ou la pièce dessous.
+2. Apprentice complète : Stockings, Skirt, Sleeves et Corset s'ouvrent aussi. Les gants peuvent rester fermés.
+3. Regarder de face et de côté : aucun trou sur le vide, aucune peau en double.
+4. Enlever la pièce du corps, puis la remettre : les trous restent corrects.
+5. Une armure d'un seul bloc : comme avant.
+Si quelque chose cloche : le journal avant de relancer le jeu, lignes « under: » et « local: ».
+
+## Essai 0.37.0 — le kit répare la pièce choisie
+1. Abîmer une armure, un vêtement et une arme. Activer le kit, « Réparer une pièce » : les trois catégories sont là, avec le bon nombre.
+2. Choisir une pièce : son usure et son prix s'affichent. La réparer : elle seule est réparée, le matériau est pris, puis la liste revient.
+3. Sans le matériau : la fenêtre le dit et ne propose que « Retour ».
+4. Plus de 5 pièces abîmées : le bouton « Suite » montre les autres. Tout le texte tient dans la fenêtre.
+Si quelque chose cloche : le journal, lignes « kit: ».
+
+## Essai 0.36.4 — RaceMenu, OBody et le cou
+1. Abîmer le Fur Kilt jusqu'à la ruine, puis essayer plusieurs corps dans OBody, vite : le jeu ne plante pas, l'armure reste abîmée et suit le corps.
+2. Homme au poids 0,75, armure en ruine : plus de trait au cou.
+
+## Essai 0.36.3 — armures à physique, et TrueArmor avec Equipment Durability
+1. Case « Armures à physique (HDT-SMP) : elles cassent aussi » décochée : porter Dawnguard Abs Long A, prendre des coups. Elle ne se troue pas ; à 100, elle tombe entière.
+2. La recocher : elle s'abîme comme avant.
 
 ## Essai 0.36.2 — le kit se place
 1. Inventaire, Divers : cliquer sur le kit. Il apparaît devant toi ; Activer (E) le pose, Dégainer (R) le remet dans le sac.

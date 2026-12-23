@@ -19,6 +19,7 @@
 
 #include <array>
 #include <chrono>
+#include <functional>
 #include <numbers>
 #include <thread>
 
@@ -26,6 +27,7 @@ namespace PAD::Kit
 {
 	namespace
 	{
+		void Again(RE::ObjectRefHandle a_kit, KitCore::Kind a_kind);  // 0.37.0: the list, for the next one
 		using namespace std::chrono_literals;
 		using KitCore::Gesture;
 		using KitCore::Work;
@@ -33,7 +35,7 @@ namespace PAD::Kit
 
 		constexpr const char*  kPlugin = "ProceduralArmorDestruction.esp";
 		constexpr RE::FormID   kOld = 0x800, kItem = 0xFFC, kGround = 0xFFD, kStatKit = 0x80E, kStatWork[4]{ 0x80F, 0xFF2, 0xFF3, 0xFF4 }, kStatReal = 0xFF5, kEffect = 0xFF6, kSpell = 0xFF9;
-		constexpr RE::FormID   kIron = 0x5ACE4, kStrips = 0x800E4;                       // Skyrim.esm: iron ingot, leather strips
+		constexpr RE::FormID   kStrips = 0x800E4;                                        // Skyrim.esm: leather strips
 		constexpr RE::FormID   kSoundHammer = 0xEA51B, kSoundGrind = 0x6D937;            // NPCHumanBlacksmithRepairHammerSD, NPCHumanBladeGrindLPMSD
 		constexpr std::uint32_t kRecord = 'PADK';
 
@@ -49,6 +51,7 @@ namespace PAD::Kit
 				KitCore::Job        job;
 				RE::TESBoundObject* real = nullptr;
 			};
+			KitCore::Item                               item;     // 0.37.0: the thing chosen
 			std::vector<Task>                           tasks;   // 0.35.2: the armour, the shield, the weapon, one after the other
 			std::size_t                                 at = 0;   // the one at work
 			bool                                        marked = false;  // the marker of the next one is set
@@ -495,24 +498,46 @@ namespace PAD::Kit
 			auto dh = RE::TESDataHandler::GetSingleton();
 			return dh ? dh->LookupForm<RE::TESBoundObject>(a_id, "Skyrim.esm") : nullptr;
 		}
-		bool HasMaterials()
+		// 0.37.0: what the thing takes, as at the benches: its own recipe's material (Requiem's, a mod's...), by how worn it is
+		struct Price
 		{
-			auto player = RE::PlayerCharacter::GetSingleton();
-			if (!Settings::Get().kitCost)
-				return true;
-			for (const auto id : { kIron, kStrips })
-				if (auto m = Material(id); m && Wear::CountOfItem(player, m) < 1)
-					return false;
-			return true;
+			RE::TESBoundObject* what = nullptr;
+			int                 need = 0, have = 0;
+			bool                Enough() const { return have >= need; }
+		};
+		Price PriceOf(const KitCore::Item& a_item)
+		{
+			Price p;
+			auto  form = RE::TESForm::LookupByID(a_item.form);
+			if (!Settings::Get().kitCost || !form)
+				return p;
+			const auto [mat, per] = Wear::MaterialOfItem(form);
+			p.need = KitCore::Need(mat != nullptr, a_item.units, per);
+			p.what = p.need > 0 ? (mat ? mat : Material(kStrips)) : nullptr;
+			if (!p.what)
+				p.need = 0;
+			else
+				p.have = Wear::CountOfItem(RE::PlayerCharacter::GetSingleton(), p.what);
+			return p;
 		}
-		void Mend()
+		bool Mend(const KitCore::Item& a_item)
 		{
-			auto player = RE::PlayerCharacter::GetSingleton();
-			if (Settings::Get().kitCost)
-				for (const auto id : { kIron, kStrips })
-					if (auto m = Material(id))
-						player->RemoveItem(m, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-			Wear::RepairPlayer("KitUsed");
+			const auto        p = PriceOf(a_item);
+			const std::string what = p.what ? p.what->GetName() : "";
+			if (!p.Enough()) {
+				RE::SendHUDMessage::ShowHUDMessage(Text::F("Need", a_item.name, p.need, what, p.have).c_str());
+				return false;
+			}
+			if (!(a_item.kind == KitCore::Kind::kWeapon ? Weapons::MakeWhole(a_item.form, a_item.copy) : Wear::MakeWhole(a_item.form, a_item.copy))) {
+				logger::info("kit: {} is not there any more: nothing paid", a_item.name);
+				return false;
+			}
+			if (p.what)
+				RE::PlayerCharacter::GetSingleton()->RemoveItem(p.what, p.need, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			const std::string paid = p.what ? Text::F("Paid", p.need, what) : std::string();
+			RE::SendHUDMessage::ShowHUDMessage(Text::F("Repaired", a_item.name, paid).c_str());
+			logger::info("kit: {} mended{}", a_item.name, paid);
+			return true;
 		}
 
 		void To(Phase a_p)
@@ -783,16 +808,20 @@ namespace PAD::Kit
 				}
 				if (g.t < last)
 					return;
-				Mend();
+				Mend(g.item);
 				player->NotifyAnimationGraph("AnimObjectUnequip");
 				Off(g.tool);
 				player->NotifyAnimationGraph("IdleChairExitStart");
-				logger::info("kit: mended, {} beat(s) heard", g.beats);
+				logger::info("kit: work done, {} beat(s) heard", g.beats);
 				return To(Phase::kUp);
 			}
 			case Phase::kUp:
-				if (g.t >= 1.5f)  // the way up of our clips
+				if (g.t >= 1.5f) {  // the way up of our clips
+					const auto kit = g.refs.front()->CreateRefHandle();
+					const auto kind = g.item.kind;
 					Release();
+					Again(kit, kind);
+				}
 				return;
 			default:
 				return;
@@ -934,8 +963,6 @@ namespace PAD::Kit
 
 	namespace
 	{
-		void Use(const RE::NiPointer<RE::TESObjectREFR>& a_kit);
-
 		void Move(const RE::NiPointer<RE::TESObjectREFR>& a_kit, bool a_fresh = false)
 		{
 			if (RE::PlayerCharacter::GetSingleton()->IsInCombat())
@@ -1002,45 +1029,164 @@ namespace PAD::Kit
 
 	namespace
 	{
+		using Then = std::function<void(const RE::NiPointer<RE::TESObjectREFR>&, int)>;
 		class Answer : public RE::IMessageBoxCallback
 		{
 		public:
-			explicit Answer(RE::ObjectRefHandle a_kit) : kit(a_kit) {}
+			Answer(RE::ObjectRefHandle a_kit, Then a_then) : kit(a_kit), then(std::move(a_then)) {}
 			void Run(std::uint8_t a_button) override
 			{
-				SKSE::GetTaskInterface()->AddTask([a_button, ref = kit]() {
+				SKSE::GetTaskInterface()->AddTask([a_button, ref = kit, what = then]() {
 					auto k = ref.get();
-					if (!k || k->IsDisabled() || k->IsDeleted() || g.phase != Phase::kNone)
-						return;
-					if (a_button == 0)
-						Use(k);
-					else if (a_button == 1)
-						Move(k);
-					else if (a_button == 2)
-						TakeUp(k);
+					if (k && !k->IsDisabled() && !k->IsDeleted() && g.phase == Phase::kNone)
+						what(k, a_button);
 				});
 			}
 			RE::ObjectRefHandle kit;
+			Then                then;
 		};
+
+		// the game's own message box; the last button is the way out
+		void Box(RE::ObjectRefHandle a_kit, const std::string& a_text, const std::vector<std::string>& a_buttons, Then a_then)
+		{
+			auto box = RE::UIMessageDataFactory::Create<RE::MessageBoxData>();
+			if (!box)
+				return;
+			box->bodyText = a_text.c_str();
+			for (const auto& b : a_buttons)
+				box->buttonText.push_back(RE::BSString(b.c_str()));
+			box->warningType = 4;
+			box->cancelButtonIndex = static_cast<std::int32_t>(a_buttons.size()) - 1;
+			box->callback = RE::BSTSmartPointer<RE::IMessageBoxCallback>(new Answer(a_kit, std::move(a_then)));
+			box->menuDepth = 10;
+			box->buttonPressOffset = 0;
+			box->isCancellable = true;
+			RE::MessageBoxMenu::QueueMessage(box);
+		}
+
+		void Use(const RE::NiPointer<RE::TESObjectREFR>& a_kit, const KitCore::Item& a_item);
+
+		std::vector<KitCore::Item> Things()
+		{
+			std::vector<KitCore::Item> all;
+			Wear::List(all);
+			Weapons::List(all);
+			KitCore::Sort(all);
+			return all;
+		}
+		std::vector<KitCore::Item> Things(KitCore::Kind a_kind)
+		{
+			auto all = Things();
+			std::erase_if(all, [&](const KitCore::Item& a_i) { return a_i.kind != a_kind; });
+			return all;
+		}
+		std::string StateOf(const KitCore::Item& a_i)
+		{
+			if (!a_i.gone && a_i.percent <= 0 && a_i.units <= 0)
+				return Text::Get("KitMarks");
+			const std::string word = Text::Get(a_i.gone ? "KitGone" : a_i.units > 0 ? "KitDamaged" : "KitWorn");
+			return Text::F("KitWear", word, a_i.percent);
+		}
+		std::string KindName(KitCore::Kind a_kind) { return Text::Get(std::format("KitKind{}", static_cast<int>(a_kind))); }
+
+		void Kinds(const RE::NiPointer<RE::TESObjectREFR>& a_kit);
+		void Pieces(const RE::NiPointer<RE::TESObjectREFR>& a_kit, KitCore::Kind a_kind, int a_page);
+
+		void Piece1(const RE::NiPointer<RE::TESObjectREFR>& a_kit, const KitCore::Item& a_item, int a_page)
+		{
+			const auto        p = PriceOf(a_item);
+			const std::string state = StateOf(a_item), what = p.what ? p.what->GetName() : "";
+			const std::string cost = p.what ? Text::F("KitCost", p.need, what, p.have) : Text::Get("KitFree");
+			std::string       text = KitCore::Short(a_item.name) + "\n" + state + "\n" + cost;
+			std::vector<std::string> buttons;
+			if (p.Enough())
+				buttons.push_back(Text::Get("KitMendIt"));
+			else
+				text += "\n" + Text::Get("KitShort");
+			buttons.push_back(Text::Get("KitBack"));
+			Box(a_kit->CreateRefHandle(), text, buttons, [a_item, a_page, can = p.Enough()](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+				if (can && a_b == 0)
+					Use(a_k, a_item);
+				else
+					Pieces(a_k, a_item.kind, a_page);
+			});
+		}
+
+		void Pieces(const RE::NiPointer<RE::TESObjectREFR>& a_kit, KitCore::Kind a_kind, int a_page)
+		{
+			auto      items = Things(a_kind);
+			const int total = static_cast<int>(items.size()), pages = KitCore::Pages(total);
+			if (!total)
+				return Kinds(a_kit);
+			a_page = a_page < pages ? a_page : 0;
+			std::string text = KindName(a_kind);
+			if (pages > 1)
+				text += std::format(" {}/{}", a_page + 1, pages);
+			std::vector<std::string> buttons;
+			for (int i = 0; i < KitCore::Rows(total, a_page); ++i) {
+				const auto& it = items[static_cast<std::size_t>(a_page * KitCore::kRows + i)];
+				text += std::format("\n{}. {} ({})", i + 1, KitCore::Short(it.name), StateOf(it));
+				buttons.push_back(std::to_string(i + 1));
+			}
+			if (pages > 1)
+				buttons.push_back(Text::Get("KitMore"));
+			buttons.push_back(Text::Get("KitBack"));
+			Box(a_kit->CreateRefHandle(), text, buttons, [items = std::move(items), total, pages, a_kind, a_page](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+				const int n = KitCore::Pick(a_b, total, a_page);
+				if (n == KitCore::kMore)
+					Pieces(a_k, a_kind, (a_page + 1) % pages);
+				else if (n == KitCore::kBack)
+					Kinds(a_k);
+				else
+					Piece1(a_k, items[static_cast<std::size_t>(n)], a_page);
+			});
+		}
+
+		void Kinds(const RE::NiPointer<RE::TESObjectREFR>& a_kit)
+		{
+			const auto                 all = Things();
+			std::vector<KitCore::Kind> kinds;
+			std::vector<std::string>   buttons;
+			for (const auto k : { KitCore::Kind::kArmor, KitCore::Kind::kClothes, KitCore::Kind::kWeapon })
+				if (const auto n = std::ranges::count(all, k, &KitCore::Item::kind)) {
+					kinds.push_back(k);
+					buttons.push_back(std::format("{} ({})", KindName(k), n));
+				}
+			if (kinds.empty())
+				return Say("KitNothing");
+			buttons.push_back(Text::Get("KitBack"));
+			Box(a_kit->CreateRefHandle(), Text::Get("KitWhat"), buttons, [kinds](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+				if (a_b >= 0 && a_b < static_cast<int>(kinds.size()))
+					Pieces(a_k, kinds[static_cast<std::size_t>(a_b)], 0);
+				else
+					Ask(a_k->CreateRefHandle());
+			});
+		}
+
+		void Again(RE::ObjectRefHandle a_kit, KitCore::Kind a_kind)
+		{
+			auto k = a_kit.get();
+			auto player = RE::PlayerCharacter::GetSingleton();
+			if (k && !k->IsDisabled() && !k->IsDeleted() && player && !player->IsInCombat() && !Things().empty())
+				Pieces(k, a_kind, 0);
+		}
 	}
 
 	void Ask(RE::ObjectRefHandle a_ref)
 	{
 		if (g.phase != Phase::kNone || !a_ref.get())
 			return;
-		auto box = RE::UIMessageDataFactory::Create<RE::MessageBoxData>();
-		if (!box)
-			return;
-		box->bodyText = Text::Get("KitTitle").c_str();
+		std::vector<std::string> buttons;
 		for (const char* k : { "KitDoMend", "KitDoMove", "KitDoTake", "KitDoLeave" })
-			box->buttonText.push_back(RE::BSString(Text::Get(k).c_str()));
-		box->warningType = 4;
-		box->cancelButtonIndex = 3;
-		box->callback = RE::BSTSmartPointer<RE::IMessageBoxCallback>(new Answer(a_ref));
-		box->menuDepth = 10;
-		box->buttonPressOffset = 0;
-		box->isCancellable = true;
-		RE::MessageBoxMenu::QueueMessage(box);
+			buttons.push_back(Text::Get(k));
+		Box(a_ref, Text::Get("KitTitle"), buttons, [](const RE::NiPointer<RE::TESObjectREFR>& a_k, int a_b) {
+			if (a_b == 0)
+				Kinds(a_k);
+			else if (a_b == 1)
+				Move(a_k);
+			else if (a_b == 2)
+				TakeUp(a_k);
+		});
 	}
 
 	void OnButton(const RE::ButtonEvent& a_button)
@@ -1062,35 +1208,33 @@ namespace PAD::Kit
 
 	namespace
 	{
-	void Use(const RE::NiPointer<RE::TESObjectREFR>& a_kit)
+	void Use(const RE::NiPointer<RE::TESObjectREFR>& a_kit, const KitCore::Item& a_item)
 	{
 		const auto& s = Settings::Get();
 		auto        player = RE::PlayerCharacter::GetSingleton();
 		if (!player || g.phase != Phase::kNone)
 			return;
-		RE::TESObjectARMO *armor = nullptr, *shield = nullptr;
-		RE::TESObjectWEAP* weapon = nullptr;
-		const auto         a = Wear::Worst(armor, false);
-		const auto         sh = Wear::Worst(shield, true);
-		const auto         w = Weapons::Worst(weapon);
-		const auto jobs = KitCore::Jobs(a, sh, w, std::clamp(s.kitTurns, 1, 5));
-		if (jobs.empty())
+		auto       thing = RE::TESForm::LookupByID<RE::TESBoundObject>(a_item.form);
+		const bool weapon = a_item.kind == KitCore::Kind::kWeapon;
+		const auto jobs = KitCore::Jobs(weapon ? KitCore::Worst{} : a_item.worst, {}, weapon ? a_item.worst : KitCore::Worst{}, std::clamp(s.kitTurns, 1, 5));
+		if (!thing || jobs.empty())
 			return Say("KitNothing");
-		if (!HasMaterials())
-			return Say("KitMaterials");
-		if (!s.kit)  // no kneeling: at once, as the powder did
-			return Mend();
+		if (!s.kit) {  // no kneeling: at once, as the powder did
+			if (Mend(a_item))
+				Again(a_kit->CreateRefHandle(), a_item.kind);
+			return;
+		}
 		if (player->IsInCombat())
 			return Say("KitCombat");
 		auto st = player->AsActorState();
 		if (player->IsOnMount() || st->IsSwimming() || player->IsInMidair() || st->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal || st->GetKnockState() != RE::KNOCK_STATE_ENUM::kNormal)
 			return Say("KitNotNow");
 		g = {};
+		g.item = a_item;
 		g.refs.push_back(a_kit);
 		for (const auto& j : jobs) {
-			RE::TESBoundObject* const whose[3]{ armor, shield, weapon };
-			g.tasks.push_back({ j, whose[j.from] });
-			logger::info("kit: to mend: {}, gesture {}, {} turn(s)", whose[j.from] ? whose[j.from]->GetName() : "?", static_cast<int>(j.plan.gesture), j.turns);
+			g.tasks.push_back({ j, thing });
+			logger::info("kit: to mend: {}, gesture {}, {} turn(s)", a_item.name, static_cast<int>(j.plan.gesture), j.turns);
 		}
 		g.plan = g.tasks.front().job.plan;
 		g.real = g.tasks.front().real;

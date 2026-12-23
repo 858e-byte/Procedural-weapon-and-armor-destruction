@@ -46,8 +46,9 @@ namespace PAD::Wear
 	bool SpotOnBody(RE::Actor* a_actor, const RE::NiPoint3& a_toward, bool a_noHead, RE::NiPoint3& o_at, const char** o_part = nullptr, std::uint32_t* io_draw = nullptr);  // 0.33.0: io_draw: the caller's own chance (the same places each time)
 	void TestBlowOnPlayer();
 	void TestBlowOnPiece(int a_kind);  // menu: a power blow on the player's chest (0), helmet (1), gauntlets (2), boots (3), shield block (4)
-	KitCore::Worst Worst(RE::TESObjectARMO*& o_armor, bool a_shield);  // 0.35.0: the player's most worn piece, or shield, carried or worn (how 0: none)
-	void RepairPlayer(const char* a_message = nullptr);  // test key: everything the player wears made whole (0.30.0: the repair powder says its own message)
+	void List(std::vector<KitCore::Item>& o_items);  // 0.37.0: the player's pieces the kit can mend, worn or carried
+	bool MakeWhole(RE::FormID a_armor, std::uint64_t a_copy);  // 0.37.0: that one is as new. False: they have it no more
+	void RepairPlayer();  // test key: everything the player wears made whole
 	// 0.15.0: a spell's fire, frost, lightning, acid or stone (Element::Kind) reached a_victim. Main thread
 	void OnElement(RE::Actor* a_victim, RE::Actor* a_caster, int a_element, float a_magnitude);
 	void OnLocalReady(RE::FormID a_actor, RE::FormID a_armor);  // 0.10.0: called by Cut when a piece's damage has been worked out

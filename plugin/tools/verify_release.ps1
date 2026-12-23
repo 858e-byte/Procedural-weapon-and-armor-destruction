@@ -38,6 +38,18 @@ foreach ($test in 'remorph_test', 'save_test', 'fall_test', 'copy_test') {  # fa
     if ($o -notmatch 'ALL OK') { $fail += $test }
 }
 
+# 0.36.3: armours with physics told from the others, on his TIWOBA Dawnguard (src\CompatCore.h); TrueArmor with Equipment Durability System
+$smp = Get-ChildItem 'C:\Program Files (x86)\Steam\steamapps\common\Skyrim Special Edition\Data\meshes\armor\84_dawn' -Filter *.nif | ForEach-Object {
+    "$(if ([Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($_.FullName)).Contains('HDT Skinned Mesh Physics Object')) { 1 } else { 0 })|$($_.FullName)" }
+[IO.File]::WriteAllLines("$work\smp.txt", [string[]]$smp)
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\compat_test\main.cpp`" /Fe:compat_test.exe > compat_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\compat_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'compat_test build' }
+else {
+    $o = & "$work\compat_test.exe" "$work\smp.txt" | Out-String
+    "compat_test :"; $o
+    if ($o -notmatch 'ALL OK') { $fail += 'compat_test' }
+}
+
 # 0.21.0: the files of body sliders of his game (src\BodyShape.h)
 cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\shape_test\main.cpp`" /Fe:shape_test.exe > shape_test.log 2>&1"
 if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\shape_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'shape_test build' }
@@ -80,6 +92,18 @@ else {
     $o = & "$work\boned_test.exe" "$root\work\lab\boned.padm" "$root\work\lab\boned.txt" | Out-String
     "boned_test :"; $o
     if ($o -notmatch 'ALL OK') { $fail += 'boned_test' }
+}
+
+# 0.37.1: outfits in many pieces open over the skin and the pieces worn under them (LocalCore.h Ask::under), on his TIWOBA Dawnguard and Modular Mage
+py -X utf8 (Join-Path $root 'tools\under_test\export.py') "$work" | Out-Null
+cmd /c "call `"$vc`" >nul 2>&1 && cd /d `"$work`" && cl /nologo /std:c++latest /EHsc /O2 /W4 `"$root\tools\under_test\main.cpp`" /Fe:under_test.exe > under_test.log 2>&1"
+if ($LASTEXITCODE -ne 0 -or (Select-String -Path "$work\under_test.log" -Pattern 'warning|error' -Quiet)) { $fail += 'under_test build' }
+else {
+    foreach ($outfit in 'dawn', 'mage') {
+        $o = & "$work\under_test.exe" "$work\$outfit.padm" 90 | Out-String
+        "under_test $outfit :"; ($o -split "`n" | Select-Object -Last 3) -join "`n"
+        if ($o -notmatch 'ALL OK') { $fail += "under_test $outfit" }
+    }
 }
 
 # 0.17.4: a shield split in two, the plugin's rule (src\Split.h) against the Python one, on 30 of his shields

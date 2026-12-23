@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <vector>
@@ -26,6 +27,28 @@ namespace PAD::Remorph
 	};
 	inline P3    Sub(const P3& a, const P3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 	inline float Len(const P3& a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+
+	// 0.36.4 (his crash of 22/12, in skee64): RaceMenu copies the shape it keeps ("SHAPEDATA") into the vertices drawn, as many bytes as
+	// those hold, and never looks at the size of what it keeps. One that is too short is read past its end. Bytes; 0: it keeps none
+	inline bool KeptTooShort(std::size_t a_kept, std::size_t a_drawn) { return a_kept != 0 && a_kept < a_drawn; }
+	// our lists take the place of others: may what it keeps stay as it is?
+	inline bool KeptStays(std::size_t a_kept, std::size_t a_before, std::size_t a_now) { return a_before == a_now && (a_kept == 0 || a_kept == a_now); }
+
+	// 0.36.4 (a player: three pieces "positions out of range", never cut again): may a shape another mod gave become the piece's own? Not with
+	// more vertices than the piece ever had (a copy of ours, with its holes), nor with a vertex no body shape can give.
+	// a_orig empty: nothing to compare with, only the positions themselves are judged
+	inline bool Acceptable(const std::vector<P3>& a_orig, const std::vector<P3>& a_fresh, float a_most = 80.0f, float a_far = 2000.0f)
+	{
+		if (a_fresh.empty() || (!a_orig.empty() && a_fresh.size() > a_orig.size()))
+			return false;
+		const bool each = a_orig.size() == a_fresh.size();
+		for (std::size_t v = 0; v < a_fresh.size(); ++v) {
+			const P3& p = a_fresh[v];
+			if (!(std::fabs(p.x) < a_far && std::fabs(p.y) < a_far && std::fabs(p.z) < a_far) || (each && !(Len(Sub(p, a_orig[v])) < a_most)))
+				return false;  // not a number: refused too
+		}
+		return true;
+	}
 
 	enum class Mode
 	{

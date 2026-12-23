@@ -991,7 +991,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse, { .logRotate = 4, .trampoline = true, .trampolineSize = 128 });
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction 0.36.2 loaded");
+	logger::info("Procedural Armor Destruction 0.37.1 loaded");
 	PAD::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

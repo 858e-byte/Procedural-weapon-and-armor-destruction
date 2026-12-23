@@ -183,6 +183,8 @@ namespace PAD::Cut
 	// 0.30.6: a_do with a_actor's pieces as they were made (for a mod that reads the meshes); ours are back when it returns. Main thread
 	void WithOriginals(RE::Actor* a_actor, const std::function<void()>& a_do);
 	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look);
+	// 0.36.3: a_armor has HDT-SMP / FSMP physics and bCutPhysicsParts is off: it wears down and is destroyed whole, never cut nor dented
+	bool LeftWhole(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);
 	// 0.28.2 (his wish: "everything must be able to be destroyed"): no part of this worn piece can take local holes (too many
 	// vertices, made at another size, its lists keep failing). False when one can, or when nothing is known yet
 	bool LocalRefused(RE::Actor* a_actor, RE::TESObjectARMO* a_armor);

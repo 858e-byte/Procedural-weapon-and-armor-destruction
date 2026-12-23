@@ -59,6 +59,7 @@ namespace PAD
 		float coverMin = 0.5f;           // ... for this share of its vertices
 		bool  weldedPlates = true;       // 0.9.2: a pauldron welded to the rest is cut out where skin is right under it
 		bool  ownBodyMorphs = true;      // 0.16.3: RaceMenu / OBody may morph the lent body (off until 0.16.1's RaceMenu fix is seen in the game)
+		bool  openOverWorn = true;       // 0.37.1: pieces worn apart from the body one (belt, skirt, stockings, sleeves...) open on what is drawn under them
 		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part. 0.31.2 (his test: two bodies on
 		                                 // 3BA, an arm through the gauntlets): off by default; a hole opens and a part falls only where the armour has something under it.
 		                                 // 0.32.1 (his test of the 0.32.0: he prefers pieces coming off and the body showing): on again (Cut.cpp MissingSoftBone)
@@ -228,7 +229,7 @@ namespace PAD
 		int   fieldRepairKey = 0;     // a key for it (0 = menu only)
 		bool  smithRepair = true;     // step 10
 		bool  kit = true;             // 0.35.0: the repair kit: kneel and work; off: mended at once
-		bool  kitCost = true;         // one iron ingot and one leather strips each time
+		bool  kitCost = true;         // the piece's own material, as at the benches
 		int   kitTurns = 2;           // how long: turns of 6 seconds
 		float smithPrice = 0.3f;      // x the piece's value, by its wear
 		float smithRange = 400.0f;    // the blacksmith within this distance (units)
@@ -343,18 +344,19 @@ namespace PAD
 				{ "Break", "bPreloadWorn", T::kBool, &preloadWorn, 0, 1, "Read worn meshes in advance", "What you and your followers wear is read outside combat, two meshes a second, so the first blow costs less" },
 				{ "Break", "bFirstPersonFollows", T::kBool, &firstPersonFollows, 0, 1, "First person follows third person", "In first person, a zone comes off only if it really came off on the third-person piece" },
 				{ "Break", "bFirstPersonWelded", T::kBool, &firstPersonWelded, 0, 1, "First person: welded plates too", "In first person, a pauldron or arm plate gone in third person but welded to the first-person mesh is cut out with a jagged edge (else it stays on your arms)" },
-				{ "Break", "bCutPhysicsParts", T::kBool, &cutPhysicsParts, 0, 1, "Physics armours (HDT-SMP) break too", "Off: armours with HDT-SMP/FSMP physics only wear down and get destroyed, nothing comes off or gets dented" },
+				{ "Break", "bCutPhysicsParts", T::kBool, &cutPhysicsParts, 0, 1, "Physics armours (HDT-SMP) break too", "Off: armours with HDT-SMP/FSMP physics only wear down, then fall whole when destroyed: nothing comes off or gets dented" },
 				{ "Break", "bRemorphKeepOriginal", T::kBool, &remorphKeepOriginal, 0, 1, "Body morphs: keep our complete original", "When RaceMenu/OBody gives a cut piece a new shape: take its shape, keep our triangles and take our dents out (else the repair could not bring the part back)" },
 				{ "Break", "fCoverRadius", T::kFloat, &coverRadius, 1, 20, "Part: something under it within", "Advanced, game units. A part with nothing under it never comes off (the hand would vanish)" },
 				{ "Break", "fCoverMin", T::kFloat, &coverMin, 0, 1, "Part: share of it covered", "Advanced" },
 				{ "Break", "bOwnBodyMorphs", T::kBool, &ownBodyMorphs, 0, 1, "Real body follows OBody / RaceMenu", "The body shown in a hole or in place of a part has the wearer's own shape (RaceMenu or OBody sliders)" },
 				{ "Break", "iBodyUnder", T::kInt, &bodyUnder, 1, 2, "Body under the armour", "1: where a part is gone. 2: your whole body under any broken piece. Never two bodies" },
 				{ "Break", "iBodyBounce", T::kInt, &bodyBounce, 1, 3, "Body bounce under the armour", "1: all stiff or all free, as the armour is. 2: free everywhere, may go through. 3: held under the plates left, free elsewhere" },
+				{ "Break", "bOpenOverWorn", T::kBool, &openOverWorn, 0, 1, "Outfits in many pieces open too", "Belts, skirts, stockings, sleeves... open where your skin or another piece is under them. Off: they only get dents and marks" },
 				{ "Break", "bOwnBody", T::kBool, &ownBody, 0, 1, "Show the real body where the armour has none", "Sleeves, greaves and pauldrons with nothing under them can come off: the arm or leg of the wearer is added" },
 				{ "Break", "bUnderBody", T::kBool, &underBody, 0, 1, "Show the hand / foot under a broken gauntlet / boot", "Experimental: the actor's own hands or feet (its skin) are shown, so one side of a one-layer gauntlet or boot can break off" },
 				{ "Break", "bWeldedPlates", T::kBool, &weldedPlates, 0, 1, "Also break welded pauldrons", "Metal and leather: a pauldron that is one with the rest of the mesh is cut out, only where the skin is right under it" },
 
-				{ "Protection", "bLeaveToSimple", T::kBool, &leaveToSimple, 0, 1, "Leave the numbers to Simple Degradation / Equipment Durability System", "When one of them is there and switched on: it lowers the tempering of your gear, so ours no longer lowers your armour rating and weapon damage little by little (ruins and snapped weapons still count). Off: both" },
+				{ "Protection", "bLeaveToSimple", T::kBool, &leaveToSimple, 0, 1, "Leave the numbers to Simple Degradation / Equipment Durability System", "When one of them is there and switched on: it lowers the tempering of your gear, so ours no longer lowers your armour rating and weapon damage little by little (ruins and snapped weapons still count; with TrueArmor, a worn piece still protects less). Off: both" },
 				{ "Protection", "fBareDamageMult", T::kFloat, &bareDamageMult, 1, 3, "Bare shoulder: damage taken", "x damage on a shoulder whose pauldron broke off. Stacks with locational damage mods" },
 				{ "Protection", "fWithLocationalDamage", T::kFloat, &withLocationalDamage, 0, 1, "With Locational Damage AE, Accuracy or Archery Locational Damage: our extra damage x", "Their own damage by zone (head, limbs) stacks with ours (Archery Locational Damage: arrows and bolts only). 1 = keep ours whole, 0 = leave the extra damage to them" },
 				{ "Protection", "bWithArmourZones", T::kBool, &withArmourZones, 0, 1, "With Armour Zones: work together", "A blow in a hole of the armour counts as on bare skin, a blow on bare skin wears no armour, and its piece and place are taken for the wear. With its armour system, the loss of a worn piece is counted on the blow. No effect without Armour Zones" },
@@ -466,9 +468,9 @@ namespace PAD
 				{ "Dents", "bGrow", T::kBool, &dentsGrow, 0, 1, "Dents deepen with wear", "Twice as deep when the piece is about to be destroyed" },
 				{ "Repair", "bField", T::kBool, &fieldRepair, 0, 1, "Patch up in the field", "Menu button (or key): half the material, destroyed -> damaged, damaged -> 25" },
 				{ "Repair", "iFieldKey", T::kKey, &fieldRepairKey, 0, 255, "Key: patch up in the field", "DirectX code, 0 = menu only" },
-				{ "Repair", "bKit", T::kBool, &kit, 0, 1, "Repair kit: kneel and work", "Click the kit in the inventory (or drop it), then activate it: you kneel before its small anvil and mend all you carry. A blow or a fight stops it. Off: mended at once" },
-				{ "Repair", "bKitCost", T::kBool, &kitCost, 0, 1, "Repair kit: takes materials", "One iron ingot and one leather strips each time. The kit itself is never used up" },
-				{ "Repair", "iKitTurns", T::kInt, &kitTurns, 1, 5, "Repair kit: how long", "Turns of 6 seconds, shared between your armour, your shield and your weapon: at least one for each that is damaged" },
+				{ "Repair", "bKit", T::kBool, &kit, 0, 1, "Repair kit: kneel and work", "Click the kit in the inventory (or drop it), then activate it: you kneel before its small anvil and mend the piece you choose. A blow or a fight stops it. Off: mended at once" },
+				{ "Repair", "bKitCost", T::kBool, &kitCost, 0, 1, "Repair kit: takes materials", "The piece's own material, as at the armour table: more when it is destroyed, nothing when it is only a little worn. One leather strips when it has no recipe. The kit itself is never used up" },
+				{ "Repair", "iKitTurns", T::kInt, &kitTurns, 1, 5, "Repair kit: how long", "Turns of 6 seconds for each piece you mend" },
 				{ "Repair", "bSmith", T::kBool, &smithRepair, 0, 1, "Repair by a blacksmith", "Menu button: a blacksmith near you mends everything for gold" },
 				{ "Repair", "fSmithPrice", T::kFloat, &smithPrice, 0, 2, "Blacksmith: price", "x the piece's value, by its wear (+10 % of it per part that came off)" },
 				{ "Repair", "fSmithRange", T::kFloat, &smithRange, 50, 3000, "Blacksmith: within", "Game units" },

@@ -149,6 +149,9 @@ namespace PAD::Local
 		std::vector<Rule::Vec3>                       inside;                  // 0.23.0: the lent body kept under the armour (Inside)
 		std::vector<float>                            limit;                   // 0.24.0: ... how far each of its places may go in
 		std::shared_ptr<HairFit::Surface>             layers;                  // 0.25.0: the whole piece, all its parts
+		std::uint64_t                                 underPrint = 0;          // 0.37.1: which other pieces (Ask::under) the answers above are about
+		std::vector<D3>                               underPos;                // ... theirs, as Around_ wants them, only what is around this piece
+		std::vector<std::array<std::uint32_t, 3>>     underTris;
 		std::shared_ptr<HairFit::Surface>             flesh;                   // 0.25.0: the lent body, to know how far it is under a plate
 		std::vector<D3>                               bodyPos;                 // 0.25.0: the body's, as Around_ wants them
 		std::vector<std::array<std::uint32_t, 3>>     bodyTris;
@@ -169,6 +172,10 @@ namespace PAD::Local
 		std::vector<Part>                 parts;
 		std::vector<Damage::Hit>          hits;  // oldest first
 		std::shared_ptr<const Rule::Mesh> body;  // the naked body, same rest pose; null: none to lend
+		// 0.37.1 (his test: a belt, a skirt, stockings worn apart from the body piece never opened): what the wearer's other pieces and skin draw, same
+		// rest pose: a hole may open on it. Only for a piece not worn on the body slot, which has no body to lend; nothing is added to the picture
+		std::shared_ptr<const std::vector<Rule::Mesh>> under;
+		std::uint64_t                     underPrint = 0;  // of which they are: another print, the holes are asked again
 		Damage::Params                    params;
 		std::shared_ptr<Memory>           memory;
 		void (*quiet)() = nullptr;                // 0.25.0: called by each thread that helps (a low priority, in the game)
@@ -334,6 +341,34 @@ namespace PAD::Local
 		return m;
 	}
 
+	// 0.37.1: what is worn under the piece, for a quick look along a ray (its own indices are short: by lots)
+	inline void AddUnder(const Memory& a_mem, HairFit::Surface& o_to)
+	{
+		std::vector<HairFit::V>                          at;
+		std::vector<HairFit::Tri>                        tris;
+		std::unordered_map<std::uint32_t, std::uint16_t> of;
+		const auto                                       Flush = [&]() {
+            if (!tris.empty())
+                o_to.Add(at, tris);
+            at.clear(), tris.clear(), of.clear();
+		};
+		for (auto& t : a_mem.underTris) {
+			if (at.size() > 60000)
+				Flush();
+			std::array<std::uint16_t, 3> y{};
+			for (int k = 0; k < 3; ++k) {
+				auto [it, fresh] = of.try_emplace(t[k], static_cast<std::uint16_t>(at.size()));
+				if (fresh) {
+					const auto& q = a_mem.underPos[t[k]];
+					at.push_back({ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) });
+				}
+				y[k] = it->second;
+			}
+			tris.push_back({ y[0], y[1], y[2] });
+		}
+		Flush();
+	}
+
 	// what is seen through what a_site would cut away of part a_i (kept: asked once)
 	inline const Rule::Behind& Look(const Ask& a, Memory& io_mem, const Damage::Mesh& a_base, const Damage::Site& a_asked, std::size_t a_i, std::mutex& io_lock)
 	{
@@ -420,7 +455,16 @@ namespace PAD::Local
 					b.show = std::move(whole);
 				}
 			} else {
-				b = Rule::LookBehind(in, sel, nullptr);
+				Rule::Mesh worn;  // 0.37.1: what is worn under it
+				if (!io_mem.underTris.empty()) {
+					std::vector<std::uint32_t> of;
+					worn = Around_(io_mem.underTris, io_mem.underPos, a_site.pos, kFar, of);
+					if (!worn.tris.empty() && worn.pos.size() <= 65535) {
+						in.push_back({ &worn, false, false, false });
+						sel.emplace_back();
+					}
+				}
+				b = Rule::LookBehind(in, sel, nullptr, worn.tris.empty() ? nullptr : &a_site.normal);
 			}
 		}
 		std::scoped_lock l(io_lock);
@@ -912,6 +956,39 @@ namespace PAD::Local
 			// a blow on what has come off since is asked again
 			std::erase_if(mem.landed, [&](auto& x) { return x.second.part >= 0 && (x.second.part >= static_cast<int>(a.parts.size()) || !a.parts[static_cast<std::size_t>(x.second.part)].removed.empty()); });
 		}
+		// 0.37.1: other pieces under this one (put on, taken off): what its holes open on is asked again
+		if (const auto print = a.under && !a.body && !a.openAll ? a.underPrint | 1 : 0; mem.underPrint != print) {
+			mem.underPrint = print;
+			mem.behind.clear();
+			mem.layers = nullptr;
+			mem.underPos.clear(), mem.underTris.clear();
+			if (print) {
+				D3 lo(1e30, 1e30, 1e30), hi(-1e30, -1e30, -1e30);
+				for (auto& p : a.parts)
+					for (auto& q : p.src->pos) {
+						lo = { (std::min)(lo.x, q.x), (std::min)(lo.y, q.y), (std::min)(lo.z, q.z) };
+						hi = { (std::max)(hi.x, q.x), (std::max)(hi.y, q.y), (std::max)(hi.z, q.z) };
+					}
+				constexpr double kBy = 16.0;  // farther than LookBehind looks
+				for (auto& m : *a.under) {
+					std::vector<std::uint32_t> at(m.pos.size(), UINT32_MAX);
+					for (auto& t : m.tris) {
+						if (std::ranges::none_of(t, [&](auto v) {
+								const auto& q = m.pos[v];
+								return q.x > lo.x - kBy && q.y > lo.y - kBy && q.z > lo.z - kBy && q.x < hi.x + kBy && q.y < hi.y + kBy && q.z < hi.z + kBy;
+							}))
+							continue;
+						std::array<std::uint32_t, 3> y{};
+						for (int k = 0; k < 3; ++k) {
+							if (at[t[k]] == UINT32_MAX)
+								at[t[k]] = static_cast<std::uint32_t>(mem.underPos.size()), mem.underPos.emplace_back(m.pos[t[k]]);
+							y[k] = at[t[k]];
+						}
+						mem.underTris.push_back(y);
+					}
+				}
+			}
+		}
 		Stage("ready");  // 0.27.9: local_bench only
 		// 1. where each blow landed
 		std::vector<std::vector<Damage::Hit>> hits(a.parts.size());
@@ -1014,6 +1091,8 @@ namespace PAD::Local
 							tris.push_back({ static_cast<std::uint16_t>(x[0]), static_cast<std::uint16_t>(x[1]), static_cast<std::uint16_t>(x[2]) });
 						mem.layers->Add(at, tris);
 					}
+					if (!mem.underTris.empty())  // 0.37.1
+						AddUnder(mem, *mem.layers);
 					mem.layers->Build();
 				}
 			}
@@ -1595,24 +1674,29 @@ namespace PAD::Local
 		// 0.27.0 (his test of the 0.26.0: holes that look empty, dark; tools\hole_test: nearly all the dark seen through the holes was these insides,
 		// often with the skin shown right behind them). An inside stands where the back of the armour would be seen through a hole, so that the world
 		// is not; where skin is shown behind it, the back of the armour is not drawn by the game and that skin is what one should see: it goes
-		if (a.body && a.body->pos.size() <= 65535 && std::ranges::any_of(linedFrom, [](auto f) { return f != SIZE_MAX; }) &&
-			std::ranges::any_of(out.show, [](auto v) { return v != 0; })) {
+		// 0.37.1: the same over what is worn under the piece: it is drawn already
+		const bool lentSkin = a.body && a.body->pos.size() <= 65535 && std::ranges::any_of(out.show, [](auto v) { return v != 0; });
+		if ((lentSkin || !mem.underTris.empty()) && std::ranges::any_of(linedFrom, [](auto f) { return f != SIZE_MAX; })) {
 			HairFit::Surface          skin;
 			std::vector<HairFit::V>   at;
 			std::vector<HairFit::Tri> tris;
-			for (std::size_t v = 0; v < a.body->pos.size(); ++v) {
+			for (std::size_t v = 0; lentSkin && v < a.body->pos.size(); ++v) {
 				const auto& q = a.body->pos[v];
 				const auto  d = v < out.sunk.size() ? out.sunk[v] : Rule::Vec3{};
 				at.push_back({ q.x + d.x, q.y + d.y, q.z + d.z });
 			}
-			for (std::size_t t = 0; t < out.show.size() && t < a.body->tris.size(); ++t)
+			for (std::size_t t = 0; lentSkin && t < out.show.size() && t < a.body->tris.size(); ++t)
 				if (out.show[t])
 					tris.push_back({ static_cast<std::uint16_t>(a.body->tris[t][0]), static_cast<std::uint16_t>(a.body->tris[t][1]), static_cast<std::uint16_t>(a.body->tris[t][2]) });
-			skin.Add(at, tris);
+			if (lentSkin)
+				skin.Add(at, tris);
 			skin.Build();
+			HairFit::Surface worn;  // 0.37.1: only a face of it that looks at the hole (a cloak behind a skirt shows its back, which is not drawn)
+			AddUnder(mem, worn);
+			worn.Build();
 			// (tried too: show the body behind an inside where it was not shown, the legs behind a skirt; tools\flesh_test found the skin drawn out
 			// there, 5 344 edges of the trunk on 30 armours, for 0.4 % less dark: left out)
-			for (std::size_t j = 0; j < out.parts.size() && !skin.Empty(); ++j) {
+			for (std::size_t j = 0; j < out.parts.size() && (!skin.Empty() || !worn.Empty()); ++j) {
 				if (linedFrom[j] == SIZE_MAX)
 					continue;
 				auto&       m = out.parts[j].r.mesh;
@@ -1622,8 +1706,8 @@ namespace PAD::Local
 					const auto& T = m.tris[t];
 					const D3    c = (p[T[0]] + p[T[1]] + p[T[2]]) * (1.0 / 3.0), n = Damage::Detail::Unit((p[T[1]] - p[T[0]]).Cross(p[T[2]] - p[T[0]]));
 					// its front looks at the hole; right behind it, along the eye
-					if (n.Len() > 0.5 && skin.Nearest({ static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z) },
-											 { static_cast<float>(-n.x), static_cast<float>(-n.y), static_cast<float>(-n.z) }, 0.02f, 30.0f) < 30.0f)
+					const HairFit::V from{ static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z) }, in{ static_cast<float>(-n.x), static_cast<float>(-n.y), static_cast<float>(-n.z) };
+					if (n.Len() > 0.5 && ((!skin.Empty() && skin.Nearest(from, in, 0.02f, 30.0f) < 30.0f) || (!worn.Empty() && worn.Outward(from, in, 30.0f) > 0.0f)))
 						continue;
 					m.tris[k] = m.tris[t], m.material[k] = m.material[t], m.part[k] = m.part[t];
 					++k;

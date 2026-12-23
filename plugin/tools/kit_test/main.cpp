@@ -130,6 +130,35 @@ int main(int argc, char** argv)
 		Is(one.size() == 1 && one[0].turns == 2, "the sword alone: both turns");
 		Is(five.size() == 2 && five[0].turns == 3 && five[1].turns == 2, "five turns for two: three and two");
 		Is(Jobs(none, none, none, 2).empty(), "nothing worn: nothing to do");
+		// 0.37.0: the list of the pieces, and what each takes
+		bool all1 = true;
+		for (int total = 1; total <= 40; ++total) {
+			std::vector<int> seen(static_cast<std::size_t>(total));
+			for (int page = 0; page < Pages(total); ++page) {
+				const int rows = Rows(total, page), buttons = rows + (Pages(total) > 1) + 1;
+				all1 &= rows > 0 && buttons <= 7;
+				for (int b = 0; b < buttons; ++b) {
+					const int n = Pick(b, total, page);
+					if (n >= 0 && n < total)
+						++seen[static_cast<std::size_t>(n)];
+					else
+						all1 &= n == (b == buttons - 1 ? kBack : kMore);
+				}
+			}
+			for (int n : seen)
+				all1 &= n == 1;
+		}
+		Is(all1, "1 to 40 pieces: each has its button, once; the last button is always Back");
+		Is(Need(true, 3, 1) == 3 && Need(true, 0, 1) == 0 && Need(false, 3, 0) == 1 && Need(false, 0, 0) == 0, "the price: the recipe's, one leather strips without one, free when hardly worn");
+		std::string accents;
+		for (int i = 0; i < 40; ++i)
+			accents += "Ã©";
+		Is(Short(std::string(34, 'a')) == std::string(34, 'a') && Short(std::string(35, 'a')) == std::string(31, 'a') + "..." && Short(accents) == accents.substr(0, 62) + "...",
+			"a long name is cut to fit, never inside an accented letter");
+		std::vector<Item> list(3);
+		list[0].worst.how = 20, list[1].worst.how = 300, list[2].worst.how = 90;
+		Sort(list);
+		Is(list[0].worst.how == 300 && list[2].worst.how == 20, "the most worn first");
 		// as Kit.cpp steps: from one to the next the clock goes on, no blow lost or heard twice
 		int n = 0, want = 0;
 		std::size_t at = 0;

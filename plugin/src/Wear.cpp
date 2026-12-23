@@ -11,6 +11,7 @@
 
 #include "Armor3D.h"
 #include "Exclusions.h"
+#include "CompatCore.h"
 #include "Cut.h"
 #include "Grade.h"
 #include "Element.h"
@@ -671,8 +672,8 @@ namespace PAD::Wear
 		{
 			// gauntlets and boots too: when no side can come off alone (the rule keeps it: nothing under it without bUnderBody,
 			// seen on 9 of 9 pairs of his mods, 11/12), the pair stays on in ruins instead of vanishing whole
-			if (!a_victim || !a_armor || !a_victim->Is3DLoaded() || a_victim->IsDead() || KindOf(a_armor) == kKindShield)
-				return false;
+			if (!a_victim || !a_armor || !a_victim->Is3DLoaded() || a_victim->IsDead() || KindOf(a_armor) == kKindShield || Cut::LeftWhole(a_victim, a_armor))
+				return false;  // 0.36.3: left whole for its physics: it falls whole
 			bool skinned = false;
 			ForEachGeometry(a_victim, a_armor, [&](RE::BSGeometry* g) {
 				std::uint32_t nb = 0;
@@ -2593,59 +2594,101 @@ namespace PAD::Wear
 			RE::SendHUDMessage::ShowHUDMessage(std::format("{}: {}", Text::Zone(z), Text::GetOr("TestSolid", "nothing can come off here")).c_str());
 	}
 
-	KitCore::Worst Worst(RE::TESObjectARMO*& o_armor, bool a_shield)
+	namespace
 	{
-		KitCore::Worst o;
-		auto           player = RE::PlayerCharacter::GetSingleton();
+		// what mending it takes, in units of its material
+		int UnitsOf(const PieceState& a_st)
+		{
+			const auto& s = Settings::Get();
+			int         units = 0;
+			for (int z = 0; z < Cut::kZoneCount; ++z) {
+				if (a_st.broken & Cut::Bit(z))
+					units += s.materialPerBroken;
+				else if (a_st.zoneDamage[z] >= 50.0f)
+					units += s.materialPerDamaged;
+			}
+			if (a_st.destroyed || a_st.ruined)
+				units += s.materialPerDestroyed;
+			else if (a_st.damage >= 50.0f)
+				units += s.materialPerDamagedPiece;
+			return units;
+		}
+
+		void Whole(RE::Actor* a_owner, Held& a_held)
+		{
+			auto& st = *a_held.st;
+			if (a_held.shown && (st.broken || st.dentKey))
+				if (auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(a_held.key.second)) {
+					Cut::Apply(a_owner, armor, Cut::Look{}, Cut::kNone, nullptr);
+					g_refit.insert(a_owner->GetFormID());
+				}
+			const float mat = st.material, seed = st.seed;
+			const auto  copy = st.copy;
+			st = PieceState{};
+			st.copy = copy;
+			st.material = mat;
+			st.seed = seed;
+		}
+	}
+
+	void List(std::vector<KitCore::Item>& o_items)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player)
-			return o;
+			return;
 		for (auto& held : AllHeld()) {
 			const auto& st = *held.st;
 			auto        armor = held.key.first == player->GetFormID() ? RE::TESForm::LookupByID<RE::TESObjectARMO>(held.key.second) : nullptr;
-			if (!armor || CountOfItem(player, armor) <= 0 || (Nothing(st) && !st.dentKey) || (KindOf(armor) == kKindShield) != a_shield)
+			if (!armor || CountOfItem(player, armor) <= 0 || (Nothing(st) && !st.dentKey))
 				continue;
-			const float how = 1.0f + st.damage + 30.0f * static_cast<float>(std::popcount(st.broken)) + (st.destroyed || st.ruined ? 200.0f : 0.0f);
-			if (how <= o.how)
-				continue;
-			o.how = how;
-			o.matter = st.material < 0.5f ? 0 : st.material < 1.5f ? 1 : 2;
-			o.shield = a_shield;
-			o_armor = armor;
+			KitCore::Item i;
+			i.gone = st.destroyed || st.ruined;
+			i.worst.how = 1.0f + st.damage + 30.0f * static_cast<float>(std::popcount(st.broken)) + (i.gone ? 200.0f : 0.0f);
+			i.worst.matter = st.material < 0.5f ? 0 : st.material < 1.5f ? 1 : 2;
+			i.worst.shield = KindOf(armor) == kKindShield;
+			i.kind = armor->IsClothing() && !i.worst.shield ? KitCore::Kind::kClothes : KitCore::Kind::kArmor;
+			i.form = held.key.second;
+			i.copy = st.copy;
+			i.name = armor->GetName();
+			i.percent = i.gone ? 100 : std::clamp(static_cast<int>(std::lround(st.damage)), 0, 100);
+			i.units = UnitsOf(st);
+			o_items.push_back(std::move(i));
 		}
-		return o;
 	}
 
-	void RepairPlayer(const char* a_message)
+	bool MakeWhole(RE::FormID a_armor, std::uint64_t a_copy)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(a_armor);
+		if (!player || !armor || CountOfItem(player, armor) <= 0)
+			return false;
+		for (auto& held : AllHeld()) {
+			if (held.key.first != player->GetFormID() || held.key.second != a_armor || held.st->copy != a_copy)
+				continue;
+			Whole(player, held);
+			React::OnMended(false);
+			Rebuild();
+			return true;
+		}
+		return false;
+	}
+
+	void RepairPlayer()
 	{
 		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player)
 			return;
 		int n = 0;
-		for (auto& held : AllHeld()) {
-			auto& key = held.key;
-			auto& st = *held.st;
-			if (key.first != player->GetFormID())
-				continue;
-			if (held.shown && (st.broken || st.dentKey))
-				if (auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.second)) {
-					Cut::Apply(player, armor, Cut::Look{}, Cut::kNone, nullptr);
-					g_refit.insert(player->GetFormID());
-				}
-			{
-				const float mat = st.material, seed = st.seed;
-				const auto  copy = st.copy;
-				st = PieceState{};
-				st.copy = copy;
-				st.material = mat;
-				st.seed = seed;
+		for (auto& held : AllHeld())
+			if (held.key.first == player->GetFormID()) {
+				Whole(player, held);
+				++n;
 			}
-			++n;
-		}
 		Weapons::RepairFree();
 		React::OnMended(false);  // 0.35.0: a kit, no powder: nobody speaks of powder
 		Rebuild();
-		RE::SendHUDMessage::ShowHUDMessage(Text::Get(a_message ? a_message : "TestRepaired").c_str());
-		logger::info("repair: {} piece(s) of the player made whole{}", n, a_message ? std::format(" ({})", a_message) : std::string());
+		RE::SendHUDMessage::ShowHUDMessage(Text::Get("TestRepaired").c_str());
+		logger::info("repair: {} piece(s) of the player made whole", n);
 	}
 
 	// ---------------------------------------------------------------- 0.3: co-save
@@ -2899,7 +2942,9 @@ namespace PAD::Wear
 		}
 		// 0.15.0: the armour rating itself goes down now; this only where the game was not seen to follow
 		// 0.30.1: TrueArmor protects by the kind of armour and the zone, the rating is only a bonus there: the loss is counted on the blow
-		float m = 1.0f + ((s.ratingLoss > 0.0f && Rating::Works() && !(s.trueArmorFound && s.withTrueArmor) && !Zones::SystemOn()) || (a_victim->IsPlayerRef() && Copies::SimpleRules()) ? 0.0f : s.wornProtectionLoss) * std::clamp(pr.damage[region] / 100.0f, 0.0f, 1.0f);
+		// 0.36.3: and for the player too when Equipment Durability System has the numbers
+		const bool onBlow = Compat::LossOnBlow(s.ratingLoss > 0.0f && Rating::Works(), s.trueArmorFound && s.withTrueArmor, Zones::SystemOn(), a_victim->IsPlayerRef() && Copies::SimpleRules());
+		float      m = 1.0f + (onBlow ? s.wornProtectionLoss : 0.0f) * std::clamp(pr.damage[region] / 100.0f, 0.0f, 1.0f);
 		// 0.10.0: a hole: more damage there, not elsewhere
 		for (auto& h : pr.holes)
 			if (auto node = root->GetObjectByName(h.bone); node && (node->world * h.local).GetDistance(a_position) <= h.radius + 5.0f) {
@@ -3246,18 +3291,7 @@ namespace PAD::Wear
 			if (!armor || CountOf(owner, armor) <= 0)
 				continue;  // not in their hands any more
 			const std::string whose = mine ? std::string(armor->GetName()) : Text::Owner(owner) + armor->GetName();
-			int units = 0;
-			for (int z = 0; z < Cut::kZoneCount; ++z) {
-				const std::uint32_t bit = Cut::Bit(z);
-				if (st.broken & bit)
-					units += s.materialPerBroken;
-				else if (st.zoneDamage[z] >= 50.0f)
-					units += s.materialPerDamaged;
-			}
-			if (st.destroyed || st.ruined)
-				units += s.materialPerDestroyed;
-			else if (st.damage >= 50.0f)
-				units += s.materialPerDamagedPiece;
+			const int units = UnitsOf(st);
 			if (units == 0 && !AnyZone(st) && st.damage <= 0.0f && st.rust <= 0.0f)
 				continue;  // nothing to mend (fine marks alone wear off on their own later)
 			const auto [mat, per] = MaterialFor(armor);

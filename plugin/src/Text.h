@@ -18,7 +18,7 @@ namespace PAD::Text
 				{ "OwnerPlayer", "Your " },
 				{ "Shredded", "{}{} is torn to shreds!" },  // 0.30.0
 				{ "KitTitle", "Field Repair Kit" },  // 0.36.0: laid on the ground, activated
-				{ "KitDoMend", "Mend my gear" },
+				{ "KitDoMend", "Mend a piece" },
 				{ "KitDoMove", "Move it" },
 				{ "KitDoTake", "Take it back" },
 				{ "KitDoLeave", "Leave it" },
@@ -27,9 +27,22 @@ namespace PAD::Text
 				{ "KitPlacing", "Look where it goes. Activate: put it there. Ready Weapon: back in your bag" },  // 0.36.2
 				{ "KitTaken", "You take the repair kit back" },
 				{ "KitOld", "The repair kit is now a thing to lay on the ground: use it or drop it (Misc)" },
-				{ "KitUsed", "Your armour and weapons are mended" },  // 0.35.0
+				{ "KitWhat", "What do you want to mend?" },  // 0.37.0: the piece is chosen
+				{ "KitKind0", "Armour" },
+				{ "KitKind1", "Clothes" },
+				{ "KitKind2", "Weapons" },
+				{ "KitWear", "{}, {}%" },
+				{ "KitWorn", "worn" },
+				{ "KitDamaged", "damaged" },
+				{ "KitGone", "destroyed" },
+				{ "KitMarks", "marks only" },
+				{ "KitCost", "Cost: {} {} (you carry {})" },
+				{ "KitFree", "Cost: nothing" },
+				{ "KitShort", "You do not have enough" },
+				{ "KitMendIt", "Mend it" },
+				{ "KitMore", "More" },
+				{ "KitBack", "Back" },
 				{ "KitNothing", "Nothing you carry needs mending" },
-				{ "KitMaterials", "The repair kit needs an iron ingot and leather strips" },
 				{ "KitCombat", "You cannot mend anything in a fight" },
 				{ "KitNotNow", "You cannot use the repair kit here" },
 				{ "KitNoRoom", "Something is in the way: the repair kit does not fit there" },

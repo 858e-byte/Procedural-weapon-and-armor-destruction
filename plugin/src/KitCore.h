@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <string>
 #include <vector>
 
 namespace PAD::KitCore
@@ -95,6 +97,51 @@ namespace PAD::KitCore
 			return n;
 		};
 		return count(a_to) - count(a_from);
+	}
+
+	// 0.37.0 (his idea: "like the smithing table, but only to mend, with categories"): one thing of the player's that can be mended
+	enum class Kind : int { kArmor, kClothes, kWeapon };
+	struct Item
+	{
+		Worst         worst;
+		Kind          kind = Kind::kArmor;
+		std::uint32_t form = 0;
+		std::uint64_t copy = 0;     // which of two of the same (0: one without a number)
+		std::string   name;
+		int           percent = 0;  // its wear
+		bool          gone = false; // destroyed, in ruins, snapped
+		int           units = 0;    // of its material, as at the benches
+	};
+	inline void Sort(std::vector<Item>& a_items)
+	{
+		std::ranges::stable_sort(a_items, [](const Item& x, const Item& y) { return x.worst.how != y.worst.how ? x.worst.how > y.worst.how : x.name < y.name; });
+	}
+	// what it takes: the recipe's material; without a recipe one leather strip, free where the benches are free too
+	inline int Need(bool a_recipe, int a_units, int a_per)
+	{
+		return a_units <= 0 ? 0 : a_recipe ? a_units * a_per : 1;
+	}
+	// 0.37.0 (his wish: "so that it fits the screen"): a long name cut, between two letters (UTF-8), with "..."
+	inline std::string Short(const std::string& a_name, std::size_t a_most = 34)
+	{
+		std::size_t letters = 0, at = a_name.size();
+		for (std::size_t i = 0; i < a_name.size(); ++i)
+			if ((static_cast<unsigned char>(a_name[i]) & 0xC0) != 0x80 && ++letters == a_most - 2)
+				at = i;
+		return letters <= a_most ? a_name : a_name.substr(0, at) + "...";
+	}
+	// the list lies in the text of the game's message box, the buttons only say its numbers: some interfaces lay every button on one line
+	inline constexpr int kRows = 5;
+	inline int           Pages(int a_total) { return (std::max)(1, (a_total + kRows - 1) / kRows); }
+	inline int           Rows(int a_total, int a_page) { return std::clamp(a_total - a_page * kRows, 0, kRows); }
+	inline constexpr int kMore = -1, kBack = -2;
+	// a button of the list: the item it stands for, or More (only there with several pages), or Back
+	inline int Pick(int a_button, int a_total, int a_page)
+	{
+		const int rows = Rows(a_total, a_page);
+		if (a_button >= 0 && a_button < rows)
+			return a_page * kRows + a_button;
+		return a_button == rows && Pages(a_total) > 1 ? kMore : kBack;
 	}
 
 	struct Point { float x = 0, y = 0, z = 0; };

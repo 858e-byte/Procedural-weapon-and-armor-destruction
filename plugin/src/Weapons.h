@@ -49,7 +49,8 @@ namespace PAD::Weapons
 	// 0.30.1 (idea 27): a_copy, with a_only: that very copy (its number)
 	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only = nullptr, const std::set<RE::FormID>* a_skip = nullptr, std::uint64_t a_copy = 0);
 	std::map<RE::FormID, std::set<std::uint64_t>> Mendable();  // 0.27.2: the player's weapons RepairAtBench would mend (main thread)
-	KitCore::Worst Worst(RE::TESObjectWEAP*& o_weapon);  // 0.35.0: the player's most worn weapon (how 0: none)
+	void List(std::vector<KitCore::Item>& o_items);  // 0.37.0: the player's weapons the kit can mend
+	bool MakeWhole(RE::FormID a_weapon, std::uint64_t a_copy);  // 0.37.0: that one is as new. False: they have it no more
 	void RepairFree();  // Shift + the test key
 	void TestWear();    // menu: the weapon in the player's right hand, 12 more; it snaps at 100
 	std::vector<std::string> Lines();  // the menu's status page. Any thread (a copy)

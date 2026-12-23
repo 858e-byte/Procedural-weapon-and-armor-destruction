@@ -712,25 +712,51 @@ namespace PAD::Weapons
 		return mended;
 	}
 
-	KitCore::Worst Worst(RE::TESObjectWEAP*& o_weapon)
+	namespace
 	{
-		KitCore::Worst o;
-		auto           player = RE::PlayerCharacter::GetSingleton();
+		bool Has(RE::Actor* a_who, RE::TESObjectWEAP* a_w, std::uint64_t a_copy) { return a_copy ? Copies::Has(a_who, a_w, a_copy) : Wear::CountOfItem(a_who, a_w) > 0; }
+	}
+
+	void List(std::vector<KitCore::Item>& o_items)
+	{
+		const auto& s = Settings::Get();
+		auto        player = RE::PlayerCharacter::GetSingleton();
+		if (!player || !s.weaponWear)
+			return;
 		for (auto& [key, st] : g_state) {
-			if (std::get<0>(key) != 0x14 || !player || (st.wear < 1.0f && !st.broken))
+			auto w = std::get<0>(key) == 0x14 ? RE::TESForm::LookupByID<RE::TESObjectWEAP>(std::get<1>(key)) : nullptr;
+			if (!w || (st.wear < 1.0f && !st.broken && st.heat + st.eaten + st.arc < 0.5f && st.blood < 0.02f) || !Has(player, w, std::get<2>(key)))
 				continue;
-			auto w = RE::TESForm::LookupByID<RE::TESObjectWEAP>(std::get<1>(key));
-			const float how = st.broken ? 230.0f : 1.0f + st.wear;
-			if (!w || how <= o.how || Wear::CountOfItem(player, w) <= 0)
-				continue;
-			o.how = how;
-			o.snapped = st.broken;
+			KitCore::Item i;
+			i.kind = KitCore::Kind::kWeapon;
+			i.gone = i.worst.snapped = st.broken;
+			i.worst.how = st.broken ? 230.0f : 1.0f + st.wear;
 			const auto t = w->GetWeaponType();
-			o.bladed = t == RE::WEAPON_TYPE::kOneHandSword || t == RE::WEAPON_TYPE::kOneHandDagger || t == RE::WEAPON_TYPE::kOneHandAxe || t == RE::WEAPON_TYPE::kTwoHandSword ||
-			           (t == RE::WEAPON_TYPE::kTwoHandAxe && !w->HasKeywordString("WeapTypeWarhammer"));
-			o_weapon = w;
+			i.worst.bladed = t == RE::WEAPON_TYPE::kOneHandSword || t == RE::WEAPON_TYPE::kOneHandDagger || t == RE::WEAPON_TYPE::kOneHandAxe || t == RE::WEAPON_TYPE::kTwoHandSword ||
+			                 (t == RE::WEAPON_TYPE::kTwoHandAxe && !w->HasKeywordString("WeapTypeWarhammer"));
+			i.form = std::get<1>(key);
+			i.copy = std::get<2>(key);
+			i.name = w->GetName();
+			i.percent = st.broken ? 100 : std::clamp(static_cast<int>(std::lround(st.wear)), 0, 100);
+			i.units = st.broken ? s.weaponMaterialBroken : st.wear >= 50.0f ? s.weaponMaterialWorn : 0;
+			o_items.push_back(std::move(i));
 		}
-		return o;
+	}
+
+	bool MakeWhole(RE::FormID a_weapon, std::uint64_t a_copy)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		auto w = RE::TESForm::LookupByID<RE::TESObjectWEAP>(a_weapon);
+		auto it = std::ranges::find_if(g_state, [&](const auto& a_p) { return std::get<0>(a_p.first) == 0x14 && std::get<1>(a_p.first) == a_weapon && std::get<2>(a_p.first) == a_copy; });
+		if (!player || !w || it == g_state.end() || !Has(player, w, a_copy))
+			return false;
+		it->second = State{};
+		if (player->Is3DLoaded())
+			for (const bool left : { false, true })
+				if (player->GetEquippedObject(left) == w && (!a_copy || Copies::Of(Copies::Worn(player, w, left)) == a_copy))
+					Show(player, w, it->second, left);
+		Publish();
+		return true;
 	}
 
 	void RepairFree()
