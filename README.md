@@ -1,6 +1,6 @@
 # Procedural Weapon and Armor Destruction - ENB Edition
 
-This branch holds the **ENB edition** (0.3.0, made from 0.37.0 of the main edition). The main edition, for Community Shaders, is on
+This branch holds the **ENB edition** (0.3.1, made from 0.37.1 of the main edition). The main edition, for Community Shaders, is on
 [`main`](https://github.com/858e-byte/Procedural-weapon-and-armor-destruction/tree/main).
 
 Armour, shields and weapons dent, crack and break where the blows land, on any armour, without a patch. The main edition draws its

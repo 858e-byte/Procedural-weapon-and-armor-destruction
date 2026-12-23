@@ -991,7 +991,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse, { .logRotate = 4, .trampoline = true, .trampolineSize = 128 });
 	PAD::Settings::Get().Load();
 	PAD::Exclusions::Load();
-	logger::info("Procedural Armor Destruction ENB 0.3.0 loaded (made from Procedural Armor Destruction 0.37.0)");
+	logger::info("Procedural Armor Destruction ENB 0.3.1 loaded (made from Procedural Armor Destruction 0.37.1)");
 	// both editions at once would each cut the same meshes and write the same record in the save: this one stands aside, wholly
 	if (GetModuleHandleW(L"ProceduralArmorDestruction.dll") || GetFileAttributesW(L"Data\\SKSE\\Plugins\\ProceduralArmorDestruction.dll") != INVALID_FILE_ATTRIBUTES) {
 		logger::error("Procedural Armor Destruction (the Community Shaders edition) is installed too: this ENB edition does NOTHING. Keep only one of the two");

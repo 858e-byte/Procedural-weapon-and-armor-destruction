@@ -8,7 +8,7 @@ set_config("skyrim_vr", false)
 includes(path.join(os.getenv("PAD_TOOLCHAIN") or "C:\skyrim-dev/toolchain", "src/commonlibsse-ng"))
 
 set_project("ProceduralArmorDestructionENB")
-set_version("0.3.0")
+set_version("0.3.1")
 set_languages("c++23")
 set_warnings("allextra")
 add_rules("mode.release")

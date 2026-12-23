@@ -64,6 +64,7 @@ namespace PAD
 		float coverMin = 0.5f;           // ... for this share of its vertices
 		bool  weldedPlates = true;       // 0.9.2: a pauldron welded to the rest is cut out where skin is right under it
 		bool  ownBodyMorphs = true;      // 0.16.3: RaceMenu / OBody may morph the lent body (off until 0.16.1's RaceMenu fix is seen in the game)
+		bool  openOverWorn = true;       // 0.37.1: pieces worn apart from the body one (belt, skirt, stockings, sleeves...) open on what is drawn under them
 		bool  ownBody = true;            // 0.9.4: where the armour has no skin, the actor's own body is shown in place of the part. 0.31.2
 		                                 // off by default; a hole opens and a part falls only where the armour has something under it.
 		                                 // 0.32.1: on again (Cut.cpp MissingSoftBone)
@@ -355,6 +356,7 @@ namespace PAD
 				{ "Break", "bOwnBodyMorphs", T::kBool, &ownBodyMorphs, 0, 1, "Real body follows OBody / RaceMenu", "The body shown in a hole or in place of a part has the wearer's own shape (RaceMenu or OBody sliders)" },
 				{ "Break", "iBodyUnder", T::kInt, &bodyUnder, 1, 2, "Body under the armour", "1: where a part is gone. 2: your whole body under any broken piece. Never two bodies" },
 				{ "Break", "iBodyBounce", T::kInt, &bodyBounce, 1, 3, "Body bounce under the armour", "1: all stiff or all free, as the armour is. 2: free everywhere, may go through. 3: held under the plates left, free elsewhere" },
+				{ "Break", "bOpenOverWorn", T::kBool, &openOverWorn, 0, 1, "Outfits in many pieces open too", "Belts, skirts, stockings, sleeves... open where your skin or another piece is under them. Off: they only get dents and marks" },
 				{ "Break", "bOwnBody", T::kBool, &ownBody, 0, 1, "Show the real body where the armour has none", "Sleeves, greaves and pauldrons with nothing under them can come off: the arm or leg of the wearer is added" },
 				{ "Break", "bUnderBody", T::kBool, &underBody, 0, 1, "Show the hand / foot under a broken gauntlet / boot", "Experimental: the actor's own hands or feet (its skin) are shown, so one side of a one-layer gauntlet or boot can break off" },
 				{ "Break", "bWeldedPlates", T::kBool, &weldedPlates, 0, 1, "Also break welded pauldrons", "Metal and leather: a pauldron that is one with the rest of the mesh is cut out, only where the skin is right under it" },

@@ -1442,7 +1442,9 @@ namespace PAD::Rule
 		std::vector<std::uint8_t> show;  // triangles of the body to show (empty: none needed)
 		double                    seen = 0.0;  // share of the hole with a surface behind it, the body not counted
 	};
-	inline Behind LookBehind(const std::vector<Shape3D>& a_shapes, const std::vector<std::vector<std::uint8_t>>& a_sel, const Mesh* a_body)
+	// a_out (0.37.1): the way out of the hole: only what faces it is asked. A skirt made of two sheets, one turned to the leg: from that one the look went
+	// outward and met nothing, though the leg is there
+	inline Behind LookBehind(const std::vector<Shape3D>& a_shapes, const std::vector<std::vector<std::uint8_t>>& a_sel, const Mesh* a_body, const D3* a_out = nullptr)
 	{
 		Behind        out;
 		const Around  armour(a_shapes, a_sel, 13.0);
@@ -1451,6 +1453,8 @@ namespace PAD::Rule
 		std::size_t   n = 0;
 		for (auto& t : armour.tris) {
 			if (!t.mine || t.flat)
+				continue;
+			if (a_out && t.unit.Dot(*a_out) < 0.0)
 				continue;
 			const double area = t.u.Cross(t.v).Len();
 			++n;

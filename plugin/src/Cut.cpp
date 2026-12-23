@@ -1854,6 +1854,8 @@ namespace PAD::Cut
 			std::vector<Dent>                 holes;
 			std::vector<std::array<std::size_t, 3>> shapes;        // 0.31.1: vertices and triangles of each part, the lent body last; 0.32.0: and a print of its triangles
 			std::uint32_t                     answerOf = 0;  // ... the number (above) the answer was made for
+			std::shared_ptr<const std::vector<Rule::Mesh>> under;          // 0.37.1: what is worn under the piece (UnderIn)
+			std::uint64_t                     underPrint = 0;
 		};
 		std::map<std::tuple<RE::FormID, RE::FormID, bool>, LocalState> g_local;  // actor, armour, first person
 
@@ -2108,6 +2110,101 @@ namespace PAD::Cut
 			for (auto& p : a_body.mesh.pos)
 				m->pos.push_back(t * p);
 			return m;
+		}
+
+		// 0.37.1: only a
+		// piece worn on the body slot was given a body to open on. An outfit in many pieces has its skin in one of them: the others open on what the
+		// game draws under them. Its 3D parts are listed here; nothing is added to the picture. What we cut of another piece counts as whole: where it
+		// is open, a layer or a body is seen (that is our rule), and its next blow must not close the holes over it
+		struct Worn
+		{
+			RE::BSGeometry*                    geom = nullptr;  // valid during the call only
+			RE::NiSkinInstance*                skin = nullptr;
+			RE::NiPointer<RE::NiSkinPartition> parts;
+			std::uint64_t                      off = 0;  // its switched off partitions
+		};
+		std::vector<Worn> WornAround(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, std::uint64_t& o_print)
+		{
+			std::vector<Worn> out;
+			o_print = 0;
+			auto* root = a_actor ? a_actor->Get3D(false) : nullptr;
+			if (!root)
+				return out;
+			std::unordered_set<const RE::BSGeometry*> mine, ours;
+			ForEachArmorGeometry(a_actor, a_armor, [&](RE::BSGeometry* g) { mine.insert(g); });
+			for (auto& [key, p] : g_patches)  // an armour's own skin we hid: our body is shown whole in its place
+				if (std::get<0>(key) == a_actor->GetFormID() && !std::get<2>(key))
+					for (auto& g : p.hidden)
+						ours.insert(g.get());
+			std::unordered_map<const RE::BSGeometry*, const Tracked*> tracked;
+			for (auto& t : g_tracked)
+				tracked.emplace(t.geom.get(), &t);
+			std::uint64_t h = 1469598103934665603ull;
+			RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* g) {
+				constexpr auto kNext = RE::BSVisit::BSVisitControl::kContinue;
+				const std::string_view name = g->name.c_str() ? g->name.c_str() : "";
+				auto*                  skin = g->GetGeometryRuntimeData().skinInstance.get();
+				if (mine.contains(g) || g->name == kOwnBodyName || !skin || !skin->skinData || !skin->bones || !skin->skinPartition || IsCollision(g) ||
+					name.find("Ovl") != std::string_view::npos || name.find("Decal") != std::string_view::npos ||
+					(g->GetFlags().any(RE::NiAVObject::Flag::kHidden) && !ours.contains(g)))
+					return kNext;
+				for (RE::NiNode* p = g->parent; p && p != root; p = p->parent)
+					if (p->GetFlags().any(RE::NiAVObject::Flag::kHidden) || std::string_view(p->name.c_str() ? p->name.c_str() : "").find("Decal") != std::string_view::npos)
+						return kNext;
+				// cloth that swings on bones of its own is not always there
+				std::uint32_t swing = 0;
+				const auto    n = skin->skinData->GetBoneCount();
+				for (std::uint32_t i = 0; i < n; ++i)
+					swing += skin->bones[i] && std::string_view(skin->bones[i]->name.c_str() ? skin->bones[i]->name.c_str() : "").starts_with("hdtSSEPhysics") ? 1 : 0;
+				if (swing * 2 > n)
+					return kNext;
+				Worn w{ g, skin, skin->skinPartition };
+				if (auto it = tracked.find(g); it != tracked.end() && it->second->shown && it->second->shown == skin->skinPartition && it->second->original)
+					w.parts = it->second->original;
+				if (auto* dism = netimmerse_cast<RE::BSDismemberSkinInstance*>(skin))
+					if (auto& rd = dism->GetRuntimeData(); rd.partitions && rd.numPartitions == static_cast<std::int32_t>(w.parts->numPartitions))
+						for (std::int32_t j = 0; j < rd.numPartitions && j < 64; ++j)
+							if (!rd.partitions[j].visible)
+								w.off |= 1ull << j;
+				h = (h ^ reinterpret_cast<std::uintptr_t>(w.parts.get())) * 1099511628211ull;
+				h = (h ^ w.off) * 1099511628211ull;
+				out.push_back(std::move(w));
+				return kNext;
+			});
+			o_print = out.empty() ? 0 : h | 1;
+			return out;
+		}
+
+		// ... their triangles, in the rest pose of the piece a_ref belongs to
+		std::shared_ptr<const std::vector<Rule::Mesh>> UnderIn(const std::vector<Worn>& a_worn, RE::NiSkinInstance* a_ref)
+		{
+			auto out = std::make_shared<std::vector<Rule::Mesh>>();
+			for (auto& w : a_worn) {
+				RE::NiTransform t;
+				if (!BodyToArmour(w.skin, a_ref, t))
+					continue;
+				std::shared_ptr<const Mesh> m;
+				const char*                 why = nullptr;
+				if (netimmerse_cast<RE::BSDynamicTriShape*>(w.geom)) {  // a face: under a mask, a hood
+					auto face = std::make_shared<Mesh>();
+					if (!ReadMesh(w.geom, w.skin, w.parts.get(), *face, true))
+						m = face;
+				} else
+					m = MeshOf(w.geom, w.skin, w.parts.get(), true, why);
+				if (!m)
+					continue;
+				Rule::Mesh o;
+				o.pos.reserve(m->pos.size());
+				for (auto& p : m->pos)
+					o.pos.push_back(t * p);
+				std::uint32_t from = 0;
+				for (std::size_t j = 0; j < m->partEnd.size(); from = m->partEnd[j], ++j)
+					if (j >= 64 || !(w.off >> j & 1))
+						o.tris.insert(o.tris.end(), m->tris.begin() + from, m->tris.begin() + m->partEnd[j]);
+				if (!o.tris.empty())
+					out->push_back(std::move(o));
+			}
+			return out;
 		}
 
 		// a place of a 3D part's rest pose, in the frame of the bone nearest to it
@@ -3161,6 +3258,22 @@ namespace PAD::Cut
 						logger::info("local: {} / '{}': made {:.1f} units from the first part - moved into its rest pose for the work", a_armor->GetName(), of[i]->g->name.c_str(), shifts[i].Len());
 				}
 			}
+			// 0.37.1: a piece worn beside the body slot opens on what is drawn under it. Not a helmet: hair and head have rules of their own (Hair.cpp)
+			std::uint64_t underPrint = 0;
+			if (s.openOverWorn && a_actor && !a_firstPerson && !of.empty() && !a_armor->HasPartOf(S::kBody) && !a_armor->HasPartOf(S::kHead) && !a_armor->HasPartOf(S::kHair)) {
+				const auto worn = WornAround(a_actor, a_armor, underPrint);
+				if (underPrint != ls->underPrint || (underPrint && !ls->under)) {
+					RE::NiSkinInstance* ref = nullptr;
+					for (auto* g : of)
+						if (!g->skinBody && !ref)
+							ref = g->skin;
+					ls->underPrint = underPrint;
+					ls->under = ref && underPrint ? UnderIn(worn, ref) : nullptr;
+					if (s.debugLog && ls->under)
+						logger::info("under: {} / {}: may open on {} thing(s) drawn under or beside it", a_actor->GetDisplayFullName(), a_armor->GetName(), ls->under->size());
+				}
+			} else
+				ls->underPrint = 0, ls->under = nullptr;
 			const bool lend = s.ownBody && !ls->noBody;
 			if (!body && lend)
 				body = BodyFor(a_actor, a_armor, a_firstPerson);
@@ -3177,6 +3290,7 @@ namespace PAD::Cut
 				shapes.push_back(lent ? ShapeOf(lent->mesh) : std::array<std::size_t, 3>{});
 				LocalState was = std::move(*ls);
 				*ls = LocalState{};
+				ls->under = std::move(was.under), ls->underPrint = was.underPrint;
 				// 0.31.1: the same meshes in another shape (the piece put on again, RaceMenu's sliders): the damage as it was stays on it until it
 				// has been worked out again. It was shown without any meanwhile: the armour blinked whole at each change of the body
 				if (was.answer && was.shapes == shapes) {
@@ -3201,7 +3315,7 @@ namespace PAD::Cut
 				for (auto b : g->remove)
 					off = mix(off, b ? 1u : 0u);
 			}
-			std::uint64_t print = mix(off, dentKey);
+			std::uint64_t print = mix(mix(off, dentKey), underPrint);
 			off = mix(off, zoneKey >> 8);  // a part that begins to hang is shown at once
 			// 0.25.0:
 			// colours added to a piece make its vertices longer, and RaceMenu, which shapes it again, went on writing the ordinary length. None is added
@@ -3221,6 +3335,7 @@ namespace PAD::Cut
 				if (!ls->busy) {
 					ask.hits = HitsOf(a_look, skins, a_firstPerson, &shifts);
 					ask.body = ls->bodyMesh;
+					ask.under = ls->under, ask.underPrint = ls->underPrint;
 					ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
 					// 0.27.3: a helmet is small; dents as deep as a cuirass's crushed it
 					if (a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHead) || a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHair))
