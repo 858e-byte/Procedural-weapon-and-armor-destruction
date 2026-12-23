@@ -14,7 +14,8 @@ NAME = 'Procedural Weapon and Armor Destruction'
 OUT = os.path.join(ROOT, 'dist', 'public')
 PLUG = os.path.join(ROOT, 'data', 'SKSE', 'Plugins')
 P = 'ProceduralArmorDestruction'
-ME = (b'dk' + b'jea', b's' + b'bx')  # the author's folders, never in an archive (written in two parts: this file is shared too)
+# the author's folders, never in an archive: read from this computer, never written here
+ME = tuple(re.escape(x.encode()) for x in (os.path.basename(os.path.expanduser('~')), os.path.splitdrive(ROOT)[1].replace('\\', '/').strip('/').split('/')[0]))
 
 
 def ini(**change):
