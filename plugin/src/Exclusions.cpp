@@ -2,7 +2,7 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// [Exclusions] in ProceduralArmorDestruction.ini, lists separated by commas:
+// [Exclusions] in ProceduralArmorDestructionENB.ini, lists separated by commas:
 //   sPlugins = Foo.esp, Bar.esl               every piece from these files
 //   sArmors  = ArmorIronCuirass, Foo.esp|0x812 a piece by its EditorID (powerofthree's Tweaks keeps them) or file|local FormID
 //   sRaces   = DremoraRace                      every piece worn by an actor of these races

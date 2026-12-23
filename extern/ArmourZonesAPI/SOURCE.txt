@@ -1,0 +1,3 @@
+Armour Zones 2.0.4 - its public header for other mods (Docs\Armour Zones\API\ArmourZonesAPI.h of the download).
+https://www.nexusmods.com/skyrimspecialedition/mods/197505
+GPL-3.0-or-later (LICENSE.txt). Unchanged.

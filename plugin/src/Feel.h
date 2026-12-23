@@ -9,7 +9,8 @@ namespace PAD::Feel
 	{
 		kBreak,  // a piece comes off, a part falls, a strap gives
 		kLand,   // it hits the ground
-		kStruck  // a blow met another material than the piece's own (a metal buckle on a robe)
+		kStruck,  // a blow met another material than the piece's own (a metal buckle on a robe)
+		kCreak    // 0.32.0 (idea 12): it is about to break: its breaking sound, low
 	};
 
 	// a_kind: Material::Kind. Main thread. False: no sound of its own here (the caller plays another)

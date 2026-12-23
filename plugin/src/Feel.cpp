@@ -48,6 +48,8 @@ namespace PAD::Feel
 		h.SetPosition(a_at);
 		if (a_event == Event::kStruck)
 			h.SetVolume(0.6f);
+		else if (a_event == Event::kCreak)
+			h.SetVolume(0.3f);
 		return h.Play();
 	}
 

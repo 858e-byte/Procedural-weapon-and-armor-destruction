@@ -1,0 +1,16 @@
+{
+  "name": "Hammer",
+  "description": "Replaces the game's kneel (down, loop, up), only while the actor has the marker.",
+  "priority": 2147483645,
+  "conditions": [
+    {
+      "condition": "HasMagicEffect",
+      "requiredVersion": "1.0.0.0",
+      "negated": false,
+      "Magic effect": {
+        "pluginName": "ProceduralArmorDestruction.esp",
+        "formID": "FF6"
+      }
+    }
+  ]
+}

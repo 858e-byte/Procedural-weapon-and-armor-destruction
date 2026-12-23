@@ -1,5 +1,5 @@
 r"""Procedural Armor Destruction (plan 2, point 23) - a rigid shield split in two by the plugin's rule (src\Split.h, written again
-here): pictures of 12 of his shields (whole, then the two halves apart), and a dump for tools\split_test (the C++ rule must
+here): pictures of 12 of the shields (whole, then the two halves apart), and a dump for tools\split_test (the C++ rule must
 answer the same for every triangle). Only reads.
   blender -b --factory-startup --python shield_split.py -- <out.png> [seed]
   py shield_split.py --dump=<file> [seed]"""

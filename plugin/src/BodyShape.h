@@ -2,8 +2,8 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// RaceMenu shapes a worn piece with one .tri file only, the armour's: the piece of body we hang under it was never shaped (his test
-// of the 0.20.1). Here its own .tri is read (BodySlide's format), and RaceMenu is asked how far each slider of the wearer is, through
+// RaceMenu shapes a worn piece with one .tri file only, the armour's: the piece of body we hang under it was never shaped
+// Here its own .tri is read (BodySlide's format), and RaceMenu is asked how far each slider of the wearer is, through
 // the interface it gives to other plugins (read in its public sources; nothing of it is copied but the order of its functions).
 // The reader has no game code: tools\shape_test compiles it.
 #pragma once

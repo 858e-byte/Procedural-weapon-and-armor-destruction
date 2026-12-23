@@ -27,6 +27,7 @@ namespace PAD::Rigid
 	// 0.17.4 (plan 2, point 23): a_armor (a rigid shield) splits in two along its length (src\Split.h); both halves fall, as it
 	// looks now (its marks kept). False: no rigid 3D to split (it falls whole as before). Main thread, before it is unequipped
 	bool DropHalves(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const RE::NiPoint3& a_push, const RE::NiPoint3& a_centre, int a_kind);
+	RE::BSTriShape* OriginalOf(const RE::BSGeometry* a_shown);  // ENB edition: the whole shape a damaged copy stands for, or null
 	// called once when a piece has come off the third-person 3D (a sound, a message)
 	void OnFell(std::function<void(RE::FormID a_actor, RE::FormID a_armor, const RE::NiPoint3& a_at, int a_kind)> a_call);
 	void Housekeeping();

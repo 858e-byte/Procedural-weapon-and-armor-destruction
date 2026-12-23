@@ -78,7 +78,7 @@ int main(int argc, char** argv)
 			};
 			const auto was = Out(b, false), is = Out(moved, true);
 			std::printf("%-44.44s %s body: outside %5zu of %zu -> %4zu, moved %5zu, at most %.1f, pulled %zu, hidden %zu, %.0f ms\n", (p.kind.empty() ? p.shapes[0].name : p.kind).c_str(), fat > 0 ? "swollen" : "own    ", was, b.pos.size(), is, went, most, pulled, static_cast<std::size_t>(std::ranges::count(out, std::uint8_t{ 1 })), ms);
-			if (is * 4 > was + 900 || most > 3.4f || pulled > 20)
+			if (is * 4 > was + 900 || most > 4.9f /* 0.30.10: kDeep is 4.5, 3 before */ || pulled > 20)
 				++bad, std::printf("    BAD\n");
 		}
 	}

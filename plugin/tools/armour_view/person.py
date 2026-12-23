@@ -1,4 +1,4 @@
-r"""Procedural Armor Destruction - a whole person in a broken outfit, from four sides (0.25.0, his idea): cuirass, one gauntlet and one boot left, the other ones
+r"""Procedural Armor Destruction - a whole person in a broken outfit, from four sides (0.25.0): cuirass, one gauntlet and one boot left, the other ones
 off, with the wearer's own hands, feet, head, forearm and calf. From the plugin folder: py tools\armour_view\person.py"""
 import os
 import subprocess

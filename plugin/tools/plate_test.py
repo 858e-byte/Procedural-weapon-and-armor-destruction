@@ -4,7 +4,7 @@ For each skinned shape: the pieces that touch, which are taken as left / right p
 import os
 import sys
 
-ADD = r'H:\sbx\CLAUDE\MODS-STUDY\family-scene-framework\studio\_profile\scripts\addons\io_scene_nifly'
+ADD = r'C:\skyrim-dev\other-project\studio\_profile\scripts\addons\io_scene_nifly'
 sys.path.insert(0, ADD)
 from pyn import pynifly as pn  # noqa: E402
 

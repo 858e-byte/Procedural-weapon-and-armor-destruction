@@ -23,7 +23,7 @@ namespace PAD::Weapon
 		kBlunt,      // maces, hammers: chips at the ends of the head (0.20.1), the haft snaps
 		kShaft       // staves: no nick; the shaft snaps
 	};
-	// 0.29.2 (his wish: "not every weapon breaks the same way"): how its matter breaks (Grade.h, Weapons.cpp TemperOf)
+	// 0.29.2: how its matter breaks (Grade.h, Weapons.cpp TemperOf)
 	enum : int
 	{
 		kTough = 0,  // steel, iron and most metals: as up to the 0.29.1
@@ -102,10 +102,13 @@ namespace PAD::Weapon
 		D3     pos;
 		double out = -1e9;
 	};
-	inline Edge EdgeAt(const Frame& f, const std::vector<const Damage::Mesh*>& a_m, const std::vector<const std::vector<D3>*>& a_pos, double a_l, double a_side)
+	// 0.30.4: of the parts that take nicks only: the blood laid over a blade is a hair wider than it, so the edge found was often the blood's, and no nick was made
+	inline Edge EdgeAt(const Frame& f, const std::vector<const Damage::Mesh*>& a_m, const std::vector<const std::vector<D3>*>& a_pos, double a_l, double a_side, const std::vector<std::uint8_t>& a_nickable = {})
 	{
 		Edge e;
-		for (std::size_t i = 0; i < a_m.size(); ++i)
+		for (std::size_t i = 0; i < a_m.size(); ++i) {
+			if (i < a_nickable.size() && !a_nickable[i])
+				continue;
 			for (auto& t : a_m[i]->tris)
 				for (int k = 0; k < 3; ++k) {
 					const D3 &a = (*a_pos[i])[t[k]], &b = (*a_pos[i])[t[(k + 1) % 3]];
@@ -116,6 +119,7 @@ namespace PAD::Weapon
 					if (const double w = f.W(p) * a_side; w > e.out)
 						e = { static_cast<int>(i), p, w };
 				}
+		}
 		return e;
 	}
 
@@ -299,7 +303,7 @@ namespace PAD::Weapon
 		const auto f = Measure(pos, a.grip);
 		if (!f)
 			return r;
-		// 0.20.1 (his wish: one hardly sees a weapon wear): one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
+		// 0.20.1: one more every 4 of wear (6), larger; maces and hammers are chipped at the ends of their head
 		// 1. the nicks: one more every 4 of wear, at places that depend on the seed only; the first ones deepen
 		std::vector<std::vector<Damage::Site>> sites(a_m.size());
 		int count = a.kind == kShaft ? 0 : a.kind == kBlunt ? (std::min)(14, static_cast<int>(a.wear / 7.0f)) : (std::min)(24, static_cast<int>(a.wear / 4.0f)) + (std::min)(5, static_cast<int>(a.eaten * 0.35f)) + (std::min)(4, static_cast<int>(a.arc * 0.35f));
@@ -315,7 +319,7 @@ namespace PAD::Weapon
 				for (int k = 0; k < 60; ++k)
 					for (const double side : { 1.0, -1.0 }) {
 						const double from = a.kind == kBlunt ? 0.75 : 0.4, l = f->reach * (from + (0.99 - from) * k / 59.0);
-						const auto   e = EdgeAt(*f, a_m, pos, l, side);
+						const auto   e = EdgeAt(*f, a_m, pos, l, side, a_nickable);
 						if (e.part >= 0)
 							all.push_back({ l, side, e.out }), most = (std::max)(most, e.out);
 					}
@@ -333,7 +337,7 @@ namespace PAD::Weapon
 					l = edge[h % edge.size()].first + ((h >> 20) % 100) / 100.0 - 0.5;
 					side = edge[h % edge.size()].second;
 				}
-				const auto e = EdgeAt(*f, a_m, pos, l, side);
+				const auto e = EdgeAt(*f, a_m, pos, l, side, a_nickable);
 				if (e.part < 0 || (e.part < static_cast<int>(a_nickable.size()) && !a_nickable[static_cast<std::size_t>(e.part)]))
 					continue;
 				Damage::Site s;
@@ -352,6 +356,7 @@ namespace PAD::Weapon
 			}
 		}
 		Damage::Params p;
+		p.islands = 0.0f;  // 0.33.0: a blade's pieces have rules of their own (the snap)
 		p.dentDepth = 0.0f;
 		p.toughness = 0.25f;
 		p.chunkScale = a.kind == kAxe ? 0.50f : a.kind == kBlunt ? 0.24f : 0.24f + 0.10f * static_cast<float>(std::clamp((f->reach - 35.0) / 35.0, 0.0, 1.0));  // 0.42, 0.24 up to the 0.20.0; a dagger keeps its size

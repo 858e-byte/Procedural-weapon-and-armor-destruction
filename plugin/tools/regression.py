@@ -1,6 +1,6 @@
 r"""Procedural Armor Destruction (plan 2, point 36) - the same 12 outfits struck everywhere (work\lab\partout.py, seed 5), kept
 per version in work\regression\<version>, and compared picture by picture with the previous version kept there: the share of
-pixels that changed, so that a change nobody asked for shows. Only reads his mods.
+pixels that changed, so that a change nobody asked for shows. Only reads the mods.
 Usage (from the plugin folder): py tools\regression.py <version>      e.g. py tools\regression.py 0.17.2
 A first run only keeps the pictures. Takes about 10 minutes (Blender)."""
 import glob

@@ -36,7 +36,7 @@ for name, title, cls, z, tall in SETS:
             d.text((x + 14, y + 4), label, font=small, fill=(240, 190, 90))
         s.save(f'../apercu_{name}_{n}.png')
 
-# 0.24.0 (his wish): slashes and dents from near by
+# 0.24.0: slashes and dents from near by
 NEAR = [('acier', 'Acier', 0, 2, 30), ('fourrure', 'Fourrure', 1, -24, 34)]
 s = Image.new('RGB', (4 * W, 70 + 2 * (H + 44)), (24, 25, 28))
 d = ImageDraw.Draw(s)

@@ -10,7 +10,7 @@
 //      A welded mesh with no separate part is left alone (no holes at random). The body inside an armour is never cut.
 //   3. A part with nothing under it in the same armour stays: a gauntlet that is the hand itself, a boot that is the foot,
 //      a sleeve with no arm under it (else the hand, foot or arm would vanish: the game hides the body under the armour).
-//   Same rule as tools\pad_rule.py; pictures of it on his mods by tools\preview_blender.py (plugin\work\preview).
+//   Same rule as tools\pad_rule.py; pictures of it on the mods by tools\preview_blender.py (plugin\work\preview).
 //   4. A private copy of the partition (NiObject::CreateDeepCopy: everything in it made by the engine's own load) gets
 //      new triangle lists without those triangles and new index buffers; the worn mesh's skin points at it. The original
 //      is kept to show the piece whole again; a replaced partition stays alive a few seconds (a frame under way may use it).
@@ -20,19 +20,27 @@
 
 #include "Armor3D.h"
 #include "Bow.h"
+#include "CompatCore.h"
 #include "Exclusions.h"
 #include "Hang.h"
+#include "Feel.h"
 #include "Local.h"
+#include "Piece.h"
 #include "BodyShape.h"
+#include "BounceCore.h"
 #include "Remorph.h"
 #include "Rule.h"
 #include "HairFit.h"
 #include "Settings.h"
 #include "ShaderHook.h"
+#include "UnderLay.h"
 #include "Watch.h"
 
+#include <atomic>
 #include <bit>
 #include <numeric>
+#include <set>
+#include <thread>
 #include <unordered_set>
 
 namespace PAD::Cut
@@ -195,7 +203,7 @@ namespace PAD::Cut
 		// 0.16.0: our own partition to draw from. The engine's deep copy gives every partition new vertex and index lists
 		// and a new GPU index buffer; we only accept it when nothing of it is still shared with the source (changing a
 		// shared list would change every actor wearing the same armour).
-		// 0.27.7 (his log of the 0.27.6: a bandit chief's Nordic Armor, its four shapes refused at once): which check refused
+		// 0.27.7: which check refused
 		// the last copy, for the log
 		std::string g_copyWhy;
 
@@ -231,7 +239,7 @@ namespace PAD::Cut
 				else if (mine == source)
 					g_copyWhy = std::format("{}: the same lists as the source", where);
 				else if (Unused(source) && !mine->indexBuffer)
-					continue;  // 0.27.8 (his log of the 0.27.7: a Nordic Armor and a kilt): a partition the game draws nothing from, and nor do we
+					continue;  // 0.27.8: a partition the game draws nothing from, and nor do we
 				else if (!mine->rawIndexData)
 					g_copyWhy = std::format("{}: no triangle list on the CPU (source: {})", where, source && source->rawIndexData ? "has one" : "none either");
 				else if (!mine->indexBuffer)
@@ -254,7 +262,7 @@ namespace PAD::Cut
 				g_copyWhy = object ? "the engine's copy is not a skin partition" : "the engine gave no copy";
 				return nullptr;
 			}
-			// 0.28.0 (his log of the 0.27.9: the Nordic Armor's empty partitions, "the copy shares its triangle list"): the engine's copy of a
+			// 0.28.0: the engine's copy of a
 			// partition it draws nothing from keeps the source's own lists. Freed with the copy, they would be freed under the source too: they
 			// get lists of their own, the same triangles
 			if (ours.get() != a_src && ours->numPartitions == a_src->numPartitions)
@@ -294,54 +302,47 @@ namespace PAD::Cut
 			return a_p && a_p->numPartitions && a_p->partitions[0].buffData && a_p->partitions[0].buffData->vertexDesc.HasFlag(RE::BSGraphics::Vertex::VF_COLORS);
 		}
 
-		// 0.18.0 (his test of the 0.17.7: "the boots do not follow the OBody body; taking them off and on mends it"). RaceMenu keeps
+		// 0.18.0. RaceMenu keeps
 		// the shape's vertices before any body morph in "SHAPEDATA" and starts each morph from them. Since the 0.16.1 we threw
 		// that copy away whenever the vertex count changed: RaceMenu then took a new one from what was drawn, already morphed,
 		// and the next morph came on top of the first. Now its copy is set aside, and one that fits our lists takes its place:
 		// the same number of vertices as we show (no copy past the end: the crash of the 10/12), its own vertices before the
 		// morph, ours after them. Its own copy is put back with the original lists.
-		void KeepShapeData(Tracked& io_tr, RE::NiSkinPartition* a_before, RE::NiSkinPartition* a_now)
+		// 0.36.4: how many bytes RaceMenu copies into a_p, and how many it keeps
+		std::size_t BytesOf(RE::NiSkinPartition* a_p)
+		{
+			return a_p && a_p->numPartitions && a_p->partitions[0].buffData ? static_cast<std::size_t>(a_p->vertexCount) * a_p->partitions[0].buffData->vertexDesc.GetSize() : std::size_t{ 0 };
+		}
+		std::size_t KeptSize(RE::NiExtraData* a_d)
+		{
+			auto* rtti = a_d ? a_d->GetRTTI() : nullptr;
+			return rtti && rtti->GetName() && std::string_view(rtti->GetName()) == "NiBinaryExtraData" && static_cast<RE::NiBinaryExtraData*>(a_d)->data ?
+			           static_cast<std::size_t>(static_cast<RE::NiBinaryExtraData*>(a_d)->size) :
+			           std::size_t{ 0 };
+		}
+		const RE::BSFixedString& KeptKey()
 		{
 			static const RE::BSFixedString kKey{ "SHAPEDATA" };
-			auto*                          g = io_tr.geom.get();
-			auto*                          orig = io_tr.original.get();
-			if (!g || !a_now || !orig || !orig->numPartitions || !orig->partitions[0].buffData)
-				return;
-			const auto  bytesOf = [](RE::NiSkinPartition* a_p) {
-                return a_p && a_p->numPartitions && a_p->partitions[0].buffData ? static_cast<std::size_t>(a_p->vertexCount) * a_p->partitions[0].buffData->vertexDesc.GetSize() : std::size_t{ 0 };
-			};
-			const auto  sizeOf = [](RE::NiExtraData* a_d) {
-                auto* rtti = a_d ? a_d->GetRTTI() : nullptr;
-                return rtti && rtti->GetName() && std::string_view(rtti->GetName()) == "NiBinaryExtraData" && static_cast<RE::NiBinaryExtraData*>(a_d)->data ?
-				           static_cast<std::size_t>(static_cast<RE::NiBinaryExtraData*>(a_d)->size) :
-				           std::size_t{ 0 };
-			};
-			const std::size_t wants = bytesOf(orig);
-			auto*             now = g->GetExtraData(kKey);
-			if (io_tr.base && sizeOf(io_tr.base.get()) != wants)
-				io_tr.base = nullptr;  // of another shape
-			if (a_now == orig) {
-				if (io_tr.base) {
-					g->RemoveExtraData(kKey);
-					g->InsertExtraData(io_tr.base.get());
-					io_tr.base = nullptr;
-				} else if (now && sizeOf(now) != wants) {
-					g->RemoveExtraData(kKey);  // made from a copy of ours
-				}
-				return;
-			}
-			if (bytesOf(a_before) == bytesOf(a_now))
-				return;  // the same lists in size: what is there still fits
-			if (!io_tr.base && now && sizeOf(now) == wants)
+			return kKey;
+		}
+
+		// what RaceMenu keeps, made anew to fit a_now: its own vertices, then ours. Its own copy is set aside
+		void RefitKept(Tracked& io_tr, RE::NiSkinPartition* a_now)
+		{
+			auto*             g = io_tr.geom.get();
+			auto*             orig = io_tr.original.get();
+			const std::size_t wants = BytesOf(orig);
+			auto*             now = g->GetExtraData(KeptKey());
+			if (!io_tr.base && now && KeptSize(now) == wants)
 				io_tr.base.reset(now);
 			if (now)
-				g->RemoveExtraData(kKey);
+				g->RemoveExtraData(KeptKey());
 			if (!io_tr.base || a_now->vertexCount < orig->vertexCount || !a_now->partitions[0].buffData->rawVertexData)
 				return;  // RaceMenu makes one from what is drawn now, as before
 			RE::BSGraphics::VertexDesc was = orig->partitions[0].buffData->vertexDesc, is = a_now->partitions[0].buffData->vertexDesc;
 			if (was.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0 || is.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0)
 				return;
-			const std::size_t size = bytesOf(a_now);
+			const std::size_t size = BytesOf(a_now);
 			const auto*       raw = a_now->partitions[0].buffData->rawVertexData;
 			const auto*       own = static_cast<RE::NiBinaryExtraData*>(io_tr.base.get())->data;
 			std::vector<std::uint8_t> made(raw, raw + size);
@@ -349,6 +350,55 @@ namespace PAD::Cut
 				std::memcpy(&made[static_cast<std::size_t>(v) * is.GetSize()], own + static_cast<std::size_t>(v) * was.GetSize(), 12);
 			if (auto* data = RE::NiBinaryExtraData::Create("SHAPEDATA", made.data(), static_cast<std::uint32_t>(size)))
 				g->InsertExtraData(data);
+		}
+
+		void KeepShapeData(Tracked& io_tr, RE::NiSkinPartition* a_before, RE::NiSkinPartition* a_now)
+		{
+			auto* g = io_tr.geom.get();
+			auto* orig = io_tr.original.get();
+			if (!g || !a_now || !orig || !BytesOf(orig))
+				return;
+			const std::size_t wants = BytesOf(orig);
+			auto*             now = g->GetExtraData(KeptKey());
+			if (io_tr.base && KeptSize(io_tr.base.get()) != wants)
+				io_tr.base = nullptr;  // of another shape
+			if (a_now == orig) {
+				if (io_tr.base) {
+					g->RemoveExtraData(KeptKey());
+					g->InsertExtraData(io_tr.base.get());
+					io_tr.base = nullptr;
+				} else if (now && KeptSize(now) != wants) {
+					g->RemoveExtraData(KeptKey());  // made from a copy of ours
+				}
+				return;
+			}
+			// 0.36.4: the same lists in size are not enough: RaceMenu's work, done later, may have put a copy of ours back on a piece whose
+			// own short one had been given back too
+			if (Remorph::KeptStays(KeptSize(now), BytesOf(a_before), BytesOf(a_now)))
+				return;
+			RefitKept(io_tr, a_now);
+		}
+
+		// 0.36.4: looked at every frame, for RaceMenu may be asked for
+		// a new shape at any moment. What it keeps is never left shorter than what is drawn
+		void GuardKept()
+		{
+			static int told = 0;
+			for (auto& t : g_tracked) {
+				auto* skin = t.geom && t.geom->parent ? t.geom->GetGeometryRuntimeData().skinInstance.get() : nullptr;
+				auto* drawn = skin ? skin->skinPartition.get() : nullptr;
+				if (!drawn || !t.original || !BytesOf(t.original.get()))
+					continue;
+				const std::size_t kept = KeptSize(t.geom->GetExtraData(KeptKey())), bytes = BytesOf(drawn);
+				if (!Remorph::KeptTooShort(kept, bytes))
+					continue;
+				if (t.base && KeptSize(t.base.get()) != BytesOf(t.original.get()))
+					t.base = nullptr;
+				RefitKept(t, drawn);
+				if (told++ < 40)
+					logger::warn("remorph: '{}': the shape RaceMenu keeps was too short ({} bytes for {} drawn; ours {}): made to fit ({})", t.geom->name.c_str(), kept, bytes,
+						BytesOf(t.original.get()), KeptSize(t.geom->GetExtraData(KeptKey())));
+			}
 		}
 
 		// 0.15.0: a_geom draws a_p. Its shader must read vertex colours exactly when a_p has some that we added
@@ -463,7 +513,7 @@ namespace PAD::Cut
 			const auto* boneData = a_skin->skinData->GetBoneData();
 			const auto  nb = a_skin->skinData->GetBoneCount();
 			for (std::uint32_t b = 0; b < nb; ++b) {
-				if (a_skin->bones[b] && a_skin->bones[b]->name == a_mark.bone) {
+				if (a_skin->bones[b] && OnBone(a_skin->bones[b], a_mark.bone)) {
 					o_point = boneData[b].skinToBone.Invert() * a_mark.local;
 					return true;
 				}
@@ -520,7 +570,7 @@ namespace PAD::Cut
 			const auto     nb = a_skin->skinData->GetBoneCount();
 			for (auto& d : *a_look.dents) {
 				for (std::uint32_t b = 0; b < nb; ++b) {
-					if (a_skin->bones[b] && a_skin->bones[b]->name == d.bone) {
+					if (a_skin->bones[b] && OnBone(a_skin->bones[b], d.bone)) {
 						dents.push_back({ boneData[b].skinToBone.Invert() * d.local, d.radius, a_look.depth * d.strength });
 						break;
 					}
@@ -647,13 +697,22 @@ namespace PAD::Cut
 		{
 			const bool log = Settings::Get().debugLog;
 			auto       device = reinterpret_cast<ID3D11Device*>(RE::BSGraphics::Renderer::GetDevice());
-			if (!device || !a_orig || !a_shown || !a_fresh || a_shown->vertexCount < a_orig->vertexCount ||
-				(a_fresh->vertexCount != a_orig->vertexCount && a_fresh->vertexCount != a_shown->vertexCount) || a_fresh->numPartitions != a_orig->numPartitions)
+			if (!device || !a_orig || !a_shown || !a_fresh || a_shown->vertexCount < a_orig->vertexCount || a_fresh->numPartitions != a_orig->numPartitions)
 				return nullptr;
+			// 0.31.1: the other
+			// mod may have begun from a copy of ours that another blow has replaced since: neither our original's number of vertices nor that of
+			// what we show. It was taken whole: its old holes and flaps became the armour itself, and new ones came on top. Never again
+			if (a_fresh->vertexCount != a_orig->vertexCount && a_fresh->vertexCount != a_shown->vertexCount) {
+				logger::info("remorph: '{}': built from an older copy of ours ({} vertices; ours {}, shown {}): not taken", a_geom->name.c_str(), a_fresh->vertexCount, a_orig->vertexCount, a_shown->vertexCount);
+				o_bad = a_fresh->vertexCount > a_orig->vertexCount;
+				return nullptr;
+			}
 			std::vector<Remorph::P3> orig, shown, fresh;
 			std::uint32_t            so = 0, ss = 0, sf = 0;
-			if (!ReadPositions(a_orig, orig, so) || !ReadPositions(a_shown, shown, ss) || !ReadPositions(a_fresh, fresh, sf) || (so != ss && so + 4 != ss) || (so != sf && so + 4 != sf))
+			if (!ReadPositions(a_orig, orig, so) || !ReadPositions(a_shown, shown, ss) || !ReadPositions(a_fresh, fresh, sf) || (so != ss && so + 4 != ss) || (so != sf && so + 4 != sf)) {
+				o_bad = sf != 0 && !Remorph::Acceptable({}, fresh);  // 0.36.4
 				return nullptr;
+			}
 			// 0.15.0: one of ours may hold colours the original has not: each vertex without them
 			const auto Plain = [&](RE::NiSkinPartition* a_p, std::uint32_t a_j, std::uint32_t a_stride) {
 				std::vector<std::uint8_t> out;
@@ -678,8 +737,8 @@ namespace PAD::Cut
 			// 0.10.0: local damage adds vertices after the original's own, which keep their places: only those are looked at
 			shown.resize(orig.size());
 			fresh.resize(orig.size());
-			// 0.20.1 (his log of the 0.20.0: "positions out of range" on four parts after an OBody change; cutting was then switched
-			// off and the armour looked new): vertices no body shape can give. They are not taken: see Remake
+			// 0.20.1
+			// vertices no body shape can give. They are not taken: see Remake
 			{
 				std::size_t bad = 0, first = 0;
 				for (std::size_t v = 0; v < orig.size(); ++v) {
@@ -698,6 +757,8 @@ namespace PAD::Cut
 					return nullptr;
 				}
 			}
+			if (Remorph::Unchanged(orig, shown, fresh))
+				return RE::NiPointer<RE::NiSkinPartition>(a_orig);  // 0.31.1: the same shape again: our original stays, and with it all that was worked out
 			const char* why = nullptr;
 			auto        m = MeshOf(a_geom, a_skin, a_orig, true, why);  // with its pieces: the cache keeps the first reading
 			if (!m)
@@ -799,15 +860,29 @@ namespace PAD::Cut
 			std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			const bool bare = std::ranges::any_of(std::array{ "naked"sv, "femur"sv, "tibia"sv, "fibula"sv, "patella"sv, "ribcage"sv, "skeleton"sv },
 				[&](auto k) { return lower.find(k) != std::string::npos; });
-			// 0.18.0 (his log: a draugr's 'body_male_naked' and a skeleton's 'femurright' were judged metal and leather): the bare
+			// 0.18.0: the bare
 			// body or the bones of a creature, drawn with the same shader as its armour
 			if (bare)
 				return true;
 			if (lsp && IsGameMaterial(lsp->material)) {
 				// its material says it (0.9.2): up to 0.9.1 any name with "body" in it was skin too, and most such shapes are
-				// armour (studded, wolf, bodysuits: 52 of 67 in his mods), never cut nor dented
+				// armour, never cut nor dented
 				const auto f = lsp->material->GetFeature();
-				return f == RE::BSShaderMaterial::Feature::kFaceGenRGBTint || f == RE::BSShaderMaterial::Feature::kFaceGen;
+				if (f == RE::BSShaderMaterial::Feature::kFaceGenRGBTint || f == RE::BSShaderMaterial::Feature::kFaceGen)
+					return true;
+				// 0.30.0: a body's own skin texture under a plain shader is skin too
+				// (tools\skin_scan.py on TAWOBA Remastered 6.1 and TIWOBA Dawnguard: 2 of 1 349 skin shapes are drawn so)
+				if (auto* m = static_cast<RE::BSLightingShaderMaterialBase*>(lsp->material); m && m->textureSet)
+					if (const char* d = m->textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse); d && *d) {
+						std::string tex = d;
+						std::ranges::transform(tex, tex.begin(), [](unsigned char c) { return static_cast<char>(c == '/' ? '\\' : std::tolower(c)); });
+						const auto at = tex.find("actors\\character\\");
+						const auto file = tex.substr(tex.find_last_of('\\') + 1);
+						if (at != std::string::npos && tex.find("\\eyes\\") == std::string::npos && tex.find("hair") == std::string::npos &&
+							std::ranges::any_of(std::array{ "body"sv, "hands"sv, "feet"sv, "torso"sv }, [&](auto k) { return file.find(k) != std::string::npos; }))
+							return true;
+					}
+				return false;
 			}
 			// no material, or one of Community Shaders (a PBR one does not say whether it is skin): the bodies' usual names
 			for (auto k : { "cbbe"sv, "3ba"sv, "ube_body"sv, "himbo"sv, "bhunp"sv, "malebody"sv, "baseshape"sv })
@@ -929,7 +1004,10 @@ namespace PAD::Cut
 				return nullptr;
 			}
 			const auto sex = base->GetSex() == RE::SEX::kFemale ? RE::SEX::kFemale : RE::SEX::kMale;
-			const int  weight = std::clamp(static_cast<int>(std::lround(base->weight / 10.0f)) * 10, 0, 100);  // by tens: one body read for many
+			// by tens: one body read for many. 0.36.4: the head follows
+			// the exact weight; to the unit for the player and the followers, looked at from near
+			const int  step = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate() ? 1 : 10;
+			const int  weight = std::clamp(static_cast<int>(std::lround(base->weight / static_cast<float>(step))) * step, 0, 100);
 			auto [it, fresh] = g_bodies.try_emplace({ addon->GetFormID(), static_cast<int>(sex) + (a_first ? 2 : 0), weight });
 			if (!fresh)
 				return it->second;
@@ -938,6 +1016,23 @@ namespace PAD::Cut
 				return nullptr;
 			auto b = std::make_shared<Body>();
 			b->path = model;
+			// 0.32.0 (KSAB's "MixedBody" note): a body of the player's choice in third person, in place of the game's own human body only (beast
+			// races, UBE and other race bodies keep theirs). It must be there (Data\meshes); else the skin's body, as before
+			if (const auto& mine = sex == RE::SEX::kFemale ? Settings::Get().ownBodyFemaleModel : Settings::Get().ownBodyMaleModel; !a_first && !mine.empty()) {
+				std::string lower = model;
+				std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+				const bool human = lower.find("character assets\\femalebody_1.nif") != std::string::npos || lower.find("character assets\\malebody_1.nif") != std::string::npos;
+				static std::set<std::string> told;
+				if (!human) {
+					if (told.insert("race " + lower).second)
+						logger::info("own body: '{}' is not the game's human body - kept (sOwnBody{}Model is for that one)", model, sex == RE::SEX::kFemale ? "Female" : "Male");
+				} else if (auto there = LoadModel(mine); there && BodyShape(there.get())) {
+					b->path = mine;
+					if (told.insert(mine).second)
+						logger::info("own body: '{}' in place of '{}' (sOwnBody{}Model)", mine, model, sex == RE::SEX::kFemale ? "Female" : "Male");
+				} else if (told.insert("missing " + mine).second)
+					logger::warn("own body: sOwnBody{}Model '{}' cannot be read (not under Data\\meshes, or no body in it) - the skin's body is used", sex == RE::SEX::kFemale ? "Female" : "Male", mine);
+			}
 			b->addon = addon;
 			b->sex = sex;
 			b->model = LoadModel(b->path);
@@ -992,11 +1087,26 @@ namespace PAD::Cut
 			if (!plain || !Settings::Get().ownBodyMorphs || plain->tri.empty() || !BodyShape::Ready())
 				return plain;
 			// 0.23.0: asked every second (BodyChanged): nothing is worked out again while the sliders stay where they are
-			if (const auto now = BodyShape::Print(a_actor, plain->tri, plain->geom->name.c_str()); !now)
+			const auto now = BodyShape::Print(a_actor, plain->tri, plain->geom->name.c_str());
+			if (!now)
 				return plain;
-			else if (auto it = g_shaped.find({ a_actor->GetFormID(), a_first }); it != g_shaped.end() && it->second && it->second->plain == plain &&
-																				it->second->shape == (now ^ (reinterpret_cast<std::uintptr_t>(plain.get()) * 31)))
+			const auto again = now ^ (reinterpret_cast<std::uintptr_t>(plain.get()) * 31);
+			if (auto it = g_shaped.find({ a_actor->GetFormID(), a_first }); it != g_shaped.end() && it->second && it->second->plain == plain && it->second->shape == again)
 				return it->second;
+			// 0.32.0
+			// a shape seen a moment ago is taken back as it was, with what was decided on
+			// it (g_decisions know a body by its address). Two people with the same sliders share it: their bodies are the same
+			if (auto old = std::ranges::find_if(g_shapedBefore, [&](const auto& b) { return b && b->plain == plain && b->shape == again; }); old != g_shapedBefore.end()) {
+				auto  back = *old;
+				auto& mine = g_shaped[{ a_actor->GetFormID(), a_first }];
+				g_shapedBefore.erase(old);
+				if (mine)
+					g_shapedBefore.push_back(mine);
+				mine = back;
+				if (Settings::Get().debugLog)
+					logger::info("body shape: {}{}: back to a shape seen before, its body taken back", a_actor->GetDisplayFullName(), a_first ? " (first person)" : "");
+				return back;
+			}
 			std::uint64_t print = 0;
 			const auto    add = BodyShape::Offsets(a_actor, plain->tri, plain->geom->name.c_str(), plain->mesh.pos.size(), print);
 			if (!print || add.size() != plain->mesh.pos.size())
@@ -1024,9 +1134,8 @@ namespace PAD::Cut
 		}
 
 		// from the body's rest pose to the armour's, by a bone both have (some meshes are built 120 units lower)
-		bool BodyToArmour(const Body& a_body, RE::NiSkinInstance* a_armour, RE::NiTransform& o_t)
+		bool BodyToArmour(RE::NiSkinInstance* si, RE::NiSkinInstance* a_armour, RE::NiTransform& o_t)
 		{
-			auto si = a_body.geom->GetGeometryRuntimeData().skinInstance.get();
 			for (std::uint32_t i = 0; i < a_armour->skinData->GetBoneCount(); ++i) {
 				if (!a_armour->bones[i] || !std::string_view(a_armour->bones[i]->name.c_str()).starts_with("NPC "))
 					continue;
@@ -1037,6 +1146,11 @@ namespace PAD::Cut
 					}
 			}
 			return false;
+		}
+
+		bool BodyToArmour(const Body& a_body, RE::NiSkinInstance* a_armour, RE::NiTransform& o_t)
+		{
+			return BodyToArmour(a_body.geom->GetGeometryRuntimeData().skinInstance.get(), a_armour, o_t);
 		}
 
 		// what comes off a worn piece when zone a_z breaks, every 3D part looked at (Rule::DecideZone). A body armour is judged
@@ -1080,7 +1194,29 @@ namespace PAD::Cut
 			}
 			auto d = std::make_shared<Decision>(Rule::DecideZone(in, a_z, a_plates, RuleParams(), body.tris.empty() ? nullptr : &body, lend));
 			if (d->off && !d->show.empty())
+			{
 				Rule::FillBody(in, d->sel, body, d->show);  // 0.20.1: whole around the part, no gap seen from the side
+				// 0.30.2: not where the armour has a skin of its own (LocalCore.h, OverOwnSkin)
+				HairFit::Surface own;
+				for (std::size_t i = 0; i < a_piece.size(); ++i)
+					if (a_piece[i].skin && a_piece[i].m) {
+						std::vector<HairFit::V>   at;
+						std::vector<HairFit::Tri> tris;
+						for (auto& q : a_piece[i].m->pos)
+							at.push_back({ q.x, q.y, q.z });
+						for (auto& q : a_piece[i].m->tris)
+							tris.push_back({ q[0], q[1], q[2] });
+						own.Add(at, tris);
+					}
+				own.Build();
+				if (!own.Empty()) {
+					Rule::Mesh lent;
+					lent.tris.assign(body.tris.begin(), body.tris.end());
+					for (auto& q : body.pos)
+						lent.pos.push_back({ q.x, q.y, q.z });
+					Local::TakeOff(Local::OverOwnSkin(own, lent), d->show);
+				}
+			}
 			g_decisions.emplace(std::move(key), d);
 			if (o_fresh)
 				*o_fresh = true;
@@ -1149,14 +1285,36 @@ namespace PAD::Cut
 			return true;
 		}
 
+		// 0.36.1 (iBodyBounce=3): what a lent body keeps of its own physics under what is left of its armour (BounceCore.h), worked out beside the game
+		struct BounceJob
+		{
+			Bounce::Skin                body;
+			std::vector<Bounce::Plates> plates;
+			std::vector<float>          keep;
+			std::atomic<bool>           done = false;
+		};
+
 		struct Patch
 		{
-			RE::NiPointer<RE::BSGeometry> geom;
-			std::uint64_t                 hash = 0;
+			RE::NiPointer<RE::BSGeometry>              geom;
+			std::uint64_t                              hash = 0;
+			bool                                       mine = false;  // 0.30.10: its parts' switches are its own, not the loaded model's
+			std::vector<RE::NiPointer<RE::NiAVObject>> bones;  // 0.30.7: the physics' own ones it is bound to: kept as long as it is
+			std::vector<RE::NiPointer<RE::NiNode>>     helpers;  // 0.32.1: nodes of ours hung on the armour's bones (taken away with it)
+			std::vector<RE::NiPointer<RE::BSGeometry>> hidden;   // 0.32.3: the armour's own skin we hid (iOwnBodyWay=3), shown again with it
+			bool                                       flag = false;   // 0.32.7: its skin's own switch (unk98) as it was made
+			bool                                       stale = false;  // 0.32.7: to be made again at the next look (the wearer changed equipment)
+			std::vector<int>                           firm;            // 0.36.1: for each soft bone of the body, the firm one it hangs on; -1: none
+			RE::NiPointer<RE::NiSkinPartition>         plain;           // ... its lists with their own weights: each new sharing starts from them
+			std::uint64_t                              held = 0;        // ... what was left of the armour at the last look
+			std::shared_ptr<BounceJob>                 job;             // ... being worked out
+			std::chrono::steady_clock::time_point      heldAt{};
 		};
 		std::map<std::tuple<RE::FormID, RE::FormID, bool>, Patch> g_patches;  // actor, armour, first person
+		std::set<std::pair<RE::FormID, RE::FormID>>                g_lostBodies;  // 0.32.5: actor, armour: a lent body dropped with its armour's 3D
+		std::unordered_map<RE::FormID, int> g_redrawIn;  // 0.32.7: actor: how many frames until the bodies lent to it are made again
 		// taken off, kept a few seconds: a frame under way may still draw it
-		std::deque<std::pair<std::chrono::steady_clock::time_point, RE::NiPointer<RE::BSGeometry>>> g_oldPatches;
+		std::deque<std::pair<std::chrono::steady_clock::time_point, Patch>> g_oldPatches;
 
 		void TakeBody(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_first)
 		{
@@ -1165,26 +1323,94 @@ namespace PAD::Cut
 				return;
 			if (it->second.geom && it->second.geom->parent)
 				it->second.geom->parent->DetachChild2(it->second.geom.get());
+			for (auto& h : it->second.helpers)
+				if (h && h->parent)
+					h->parent->DetachChild2(h.get());
+			for (auto& g : it->second.hidden)
+				if (g && g->GetAppCulled())
+					g->SetAppCulled(false);
 			if (it->second.geom)
-				g_oldPatches.emplace_back(std::chrono::steady_clock::now(), it->second.geom);
+				g_oldPatches.emplace_back(std::chrono::steady_clock::now(), it->second);
 			g_patches.erase(it);
+		}
+
+		// 0.32.7: the skin a_armor's own 3D carries, the feet of shoes left out (high heels). Third person. 0.32.4: only the armour's own 3D is looked
+		// through: its parent can be the skeleton itself, with the head in it
+		std::vector<RE::BSGeometry*> OwnSkinOf(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+		{
+			std::vector<RE::BSGeometry*> out;
+			for (auto* arma : a_armor->armorAddons)
+				if (arma)
+					a_actor->VisitArmorAddon(a_armor, arma, [&](bool a_isFirst, RE::NiAVObject& a_obj) {
+						if (a_isFirst)
+							return;
+						RE::BSVisit::TraverseScenegraphGeometries(&a_obj, [&](RE::BSGeometry* sg) {
+							if (sg->name == kOwnBodyName || !IsSkin(sg))
+								return RE::BSVisit::BSVisitControl::kContinue;
+							bool feet = false;
+							if (auto* dism = netimmerse_cast<RE::BSDismemberSkinInstance*>(sg->GetGeometryRuntimeData().skinInstance.get())) {
+								auto& rd = dism->GetRuntimeData();
+								for (std::int32_t k = 0; k < rd.numPartitions && rd.partitions; ++k)
+									feet = feet || rd.partitions[k].slot == 37;
+							}
+							if (!feet)
+								out.push_back(sg);
+							return RE::BSVisit::BSVisitControl::kContinue;
+						});
+					});
+			return out;
 		}
 
 		// shows a_show (triangles of the body) on a_actor under a_parent (the armour's 3D). a_worn: the armour's own skin, whose
 		// look (texture) it takes, or null. False: nothing shown, the parts must stay on.
 		// a_sunk (0.13.0): how far each vertex goes in, in the body's own frame (empty: not at all)
-		bool ShowBody(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Body& a_body, const std::vector<std::uint8_t>& a_show, RE::NiNode* a_parent, RE::BSGeometry* a_worn,
+		bool ShowBody(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Body& a_body, const std::vector<std::uint8_t>& a_asked, RE::NiNode* a_parent, RE::BSGeometry* a_worn,
 			const std::vector<RE::NiPoint3>& a_sunk, bool a_first)
 		{
-			std::uint64_t hash = 1469598103934665603ull ^ reinterpret_cast<std::uintptr_t>(&a_body);
-			for (auto b : a_show)
-				hash = (hash ^ (b ? 1u : 0u)) * 1099511628211ull;
-			for (auto& d : a_sunk)
-				hash = (hash ^ (std::bit_cast<std::uint32_t>(d.x) + 3ull * std::bit_cast<std::uint32_t>(d.y) + 7ull * std::bit_cast<std::uint32_t>(d.z))) * 1099511628211ull;
-			auto& mine = g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }];
-			if (mine.geom && mine.hash == hash && mine.geom->parent == a_parent)
+			// 0.32.3: iOwnBodyWay=3: the whole body, not only what a part left open, and the
+			// skin the armour carries hidden while it is shown (HideArmourSkin): one body, ours, bound as BindOf says. Third person only
+			// 0.32.7: under an armour that
+			// carries skin of its own, way 1 shows the whole body too, that skin hidden; the holes only where the armour has none. And only under a
+			// piece worn on the body: a gauntlet or a boot lent the whole body as well
+			auto&                     mine = g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }];
+			std::vector<RE::BSGeometry*> ownSkin;
+			if (!a_first && a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody))
+				for (auto* sg : OwnSkinOf(a_actor, a_armor))
+					if (!sg->GetAppCulled() || std::ranges::any_of(mine.hidden, [&](const auto& h) { return h.get() == sg; }))
+						ownSkin.push_back(sg);
+			const bool whole = !a_first && a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) && (Settings::Get().bodyUnder == 2 || !ownSkin.empty());
+			std::vector<std::uint8_t> all;
+			if (whole)
+				all.assign(a_body.mesh.tris.size(), 1);
+			else if (a_asked.size() < a_body.mesh.tris.size()) {
+				all = a_asked;  // 0.33.1: as long as the body's list: Reduce reads it whole
+				all.resize(a_body.mesh.tris.size(), 0);
+			}
+			const std::vector<std::uint8_t>& a_show = all.empty() ? a_asked : all;
+			if (a_show.size() > a_body.mesh.tris.size() || (!a_sunk.empty() && a_sunk.size() != a_body.mesh.pos.size())) {
+				// 0.33.1: never read past its lists, whoever asks
+				logger::warn("own body: {} under {}: asked for {} triangles of a body that has {} - not shown", a_actor->GetDisplayFullName(), a_armor->GetName(),
+					a_show.size(), a_body.mesh.tris.size());
+				return false;
+			}
+			std::uint64_t hash = 1469598103934665603ull ^ reinterpret_cast<std::uintptr_t>(&a_body) ^ (whole ? 0x5A5A5A5Aull : 0ull);
+			// 0.32.5: the whole body depends on neither the
+			// holes nor how far they push it in: it is made once for a body shape, and kept while the holes change
+			if (!whole) {
+				for (auto b : a_asked)
+					hash = (hash ^ (b ? 1u : 0u)) * 1099511628211ull;
+				for (auto& d : a_sunk)
+					hash = (hash ^ (std::bit_cast<std::uint32_t>(d.x) + 3ull * std::bit_cast<std::uint32_t>(d.y) + 7ull * std::bit_cast<std::uint32_t>(d.z))) * 1099511628211ull;
+			}
+			if (mine.geom && !mine.stale && mine.hash == hash && mine.geom->parent == a_parent) {
+				if (const int off = StayDrawn(mine.geom->GetGeometryRuntimeData().skinInstance.get(), a_body.geom->GetGeometryRuntimeData().skinInstance.get()); off)
+					logger::info("own body: {} under {}: {} part(s) had been switched off, drawn again", a_actor->GetDisplayFullName(), a_armor->GetName(), off);
 				return true;
+			}
 			TakeBody(a_actor, a_armor, a_first);
+			// 0.32.0: the equipped body (UnderLay) is under this piece: nothing to lend, the parts may go
+			if (!a_first && UnderLay::Covers(a_actor, a_armor))
+				return true;
 			auto root = a_actor->Get3D(a_first);
 			if (!root || !a_parent)
 				return false;
@@ -1217,8 +1443,134 @@ namespace PAD::Cut
 			}
 			std::vector<RE::NiAVObject*> bones(nb, nullptr);
 			const Bones                  mineOf(a_actor, root, a_first);
+			// 0.30.0
+			// physics may move bones of its own that carry the skeleton's names (the butt's, the breasts'), the
+			// ones the armour's skin is bound to. The body shown in its holes takes the armour's bones first, so it moves with it;
+			// the skeleton's otherwise (as before)
+			// 0.30.7: FSMP renames the bones that it adds, so they were
+			// not found. They are looked for by the name they had, and taken only if they rest where the body's own do
+			std::unordered_map<std::string_view, RE::NiAVObject*> armourBones, renamed;
+			const auto*                                           restOf = skin->skinData->GetBoneData();
+			int                                                   elsewhere = 0;
+			// 0.32.1: where each armour bone rests, in the body's own frame, and whether the armour moves with body physics at all
+			struct Rest
+			{
+				RE::NiAVObject* node = nullptr;
+				RE::NiTransform at;
+			};
+			std::unordered_map<std::string, Rest> armourRest;
+			bool                                  armourMoves = false;
+			RE::BSVisit::TraverseScenegraphGeometries(a_parent, [&](RE::BSGeometry* ag) {
+				auto* as = ag->GetGeometryRuntimeData().skinInstance.get();
+				if (as && as != skin && as->bones && as->skinData) {
+					RE::NiTransform toArmour;
+					const bool      fits = BodyToArmour(a_body, as, toArmour);
+					for (std::uint32_t k = 0; k < as->skinData->GetBoneCount(); ++k)
+						if (auto* b = as->bones[k]; b && !b->name.empty()) {
+							armourBones.try_emplace(std::string_view(b->name.c_str()), b);
+							const auto was = Rule::NameBeforePhysics(b->name.c_str());
+							{
+								std::string plain(was.empty() ? std::string_view(b->name.c_str()) : was);
+								armourMoves = armourMoves || Rule::IsSoftBone(plain);
+								if (fits)
+									armourRest.try_emplace(std::move(plain), Rest{ b, toArmour.Invert() * as->skinData->GetBoneData()[k].skinToBone.Invert() });
+							}
+							if (was.empty() || !fits)
+								continue;
+							for (std::uint32_t i = 0; i < nb; ++i)
+								if (need[i] && skin->bones[i] && was == skin->bones[i]->name.c_str()) {
+									const auto at = as->skinData->GetBoneData()[k].skinToBone.Invert().translate;
+									if (at.GetDistance(toArmour * restOf[i].skinToBone.Invert().translate) < 4.0f)
+										renamed.try_emplace(std::string_view(skin->bones[i]->name.c_str()), b);
+									else
+										++elsewhere;
+								}
+						}
+				}
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+			int                                        moved = 0, byOldName = 0, still = 0, sameElsewhere = 0;
+			std::vector<RE::NiPointer<RE::NiAVObject>> held;
+			std::vector<RE::NiPointer<RE::NiNode>>     helpers;
+			// 0.32.1: a body physics bone the armour is not bound to, under an
+			// armour that has physics bones of its own, would swing the lent body apart from the cloth. It follows the armour instead: a node of
+			// ours, hung on the armour's nearest bone (its breast on the same side, its pelvis, its chest), resting where that body bone rests.
+			// Before (0.31.3 to 0.32.0) the body was refused there, and the parts stayed on
+			const auto substitute = [&](std::string_view a_name) -> const Rest* {
+				std::string lower(a_name);
+				std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+				const char side = lower.find("l ") != std::string::npos ? 'l' : lower.find("r ") != std::string::npos ? 'r' : 0;
+				const auto  find = [&](std::initializer_list<const char*> a_words, bool a_sided) -> const Rest* {
+					for (auto& [n, r] : armourRest) {
+						std::string l = n;
+						std::ranges::transform(l, l.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+						if (a_sided && side && l.find(std::string(1, side) + " ") == std::string::npos)
+							continue;
+						for (const char* w : a_words)
+							if (l.find(w) != std::string::npos)
+								return &r;
+					}
+					return nullptr;
+				};
+				// 0.32.2: the same bone first,
+				// FSMP's renamed copy included (armourRest is by the name before FSMP), even when it rests elsewhere than the body's (the node of
+				// ours makes up for it). Before, the first breast bone of the side came, any of the three: the body swung apart from the cloth
+				if (auto same = armourRest.find(std::string(a_name)); same != armourRest.end())
+					return &same->second;
+				const Rest* r = nullptr;
+				if (lower.find("breast") != std::string::npos)
+					r = find({ "breast" }, true);
+				else if (lower.find("butt") != std::string::npos)
+					r = find({ "butt" }, true);
+				if (!r && lower.find("breast") == std::string::npos && lower.find("belly") == std::string::npos)
+					r = find({ "pelvis" }, false);
+				return r ? r : find({ "spine2" }, false);
+			};
 			for (std::uint32_t i = 0; i < nb; ++i) {
 				auto* real = skin->bones[i] ? mineOf[skin->bones[i]->name] : nullptr;
+				if (skin->bones[i] && need[i]) {
+					const std::string_view name = skin->bones[i]->name.c_str();
+					const auto             r = renamed.find(name);
+					const auto             it = armourBones.find(name);
+					const std::string      plain(name);
+					// 0.32.2: the choice is Rule::BindOf, checked out of the game on the cases
+					switch (Rule::BindOf(Rule::IsSoftBone(name), r != renamed.end(), it != armourBones.end(), it != armourBones.end() && it->second == real,
+						armourRest.contains(plain), armourMoves)) {
+					case Rule::Bind::kArmourRenamed:
+						real = r->second;
+						++moved, ++byOldName;
+						held.emplace_back(real);
+						break;
+					case Rule::Bind::kArmour:
+						real = it->second;
+						++moved;
+						held.emplace_back(real);
+						break;
+					case Rule::Bind::kFollowNearest:
+						// 0.32.5: the skeleton's own bone, its physics. 0.36.1: iBodyBounce, 2: everywhere;
+						// 3: held afterwards where a plate still covers it (HoldBodies)
+						if (Settings::Get().bodyBounce >= 2)
+							break;
+						[[fallthrough]];
+					case Rule::Bind::kFollowSame:
+						if (const Rest* sub = substitute(name); sub && sub->node && sub->node->AsNode()) {
+							RE::NiPointer<RE::NiNode> helper(RE::NiNode::Create(0));
+							if (helper) {
+								helper->name = std::format("PAD follows {}", name);
+								helper->local = sub->at.Invert() * restOf[i].skinToBone.Invert();
+								sub->node->AsNode()->AttachChild(helper.get(), true);
+								RE::NiUpdateData ud{};
+								helper->Update(ud);
+								real = helper.get();
+								helpers.push_back(helper);
+								++(armourRest.contains(plain) ? sameElsewhere : still);
+							}
+						}
+						break;
+					case Rule::Bind::kSkeleton:
+						break;
+					}
+				}
 				if (auto* named = real && need[i] ? root->GetObjectByName(skin->bones[i]->name) : nullptr; named && named != real) {
 					static int told = 0;
 					if (told++ < 12)
@@ -1229,22 +1581,69 @@ namespace PAD::Cut
 					real = RestBone(mineOf, skin, i);  // 0.25.0
 				if (!real && need[i]) {
 					logger::warn("own body: {} has no bone '{}' - the part stays on", a_actor->GetDisplayFullName(), skin->bones[i] ? skin->bones[i]->name.c_str() : "?");
+					for (auto& h : helpers)
+						if (h->parent)
+							h->parent->DetachChild2(h.get());
 					return false;
 				}
 				bones[i] = real ? real : root;
 			}
 			auto copy = PrivateCopy(src->skinPartition.get());
 			auto places = a_body.mesh.pos;
-			for (std::size_t v = 0; v < places.size() && v < a_sunk.size(); ++v)
-				places[v] += a_sunk[v];
-			if (!copy || !Reduce(copy.get(), a_body.mesh, a_show, true) || !WritePositions(copy.get(), places))
+			// 0.32.4; 0.32.5: the whole body is never pushed in: it keeps its place,
+			// joined to the head and hands, and does not change with the holes (made once)
+			if (!whole)
+				for (std::size_t v = 0; v < places.size() && v < a_sunk.size(); ++v)
+					places[v] += a_sunk[v];
+			if (!copy || !Reduce(copy.get(), a_body.mesh, a_show, true) || !WritePositions(copy.get(), places)) {
+				for (auto& h : helpers)
+					if (h->parent)
+						h->parent->DetachChild2(h.get());
 				return false;
+			}
+			// 0.36.1: the firm bone each soft one hangs on: up the skeleton, else by its name
+			std::vector<int> firm(nb, -1);
+			if (!a_first && Settings::Get().bodyBounce == 3) {
+				const auto indexOf = [&](const char* a_name) {
+					for (std::uint32_t j = 0; a_name && *a_name && j < nb; ++j)
+						if (skin->bones[j] && bones[j] != root && std::string_view(skin->bones[j]->name.c_str()) == a_name && !Rule::IsSoftBone(a_name))
+							return static_cast<int>(j);
+					return -1;
+				};
+				for (std::uint32_t i = 0; i < nb; ++i) {
+					if (!skin->bones[i] || !need[i] || !Rule::IsSoftBone(skin->bones[i]->name.c_str()))
+						continue;
+					auto* at = mineOf[skin->bones[i]->name];
+					for (auto* p = at ? at->parent : nullptr; p && p != root && firm[i] < 0; p = p->parent)
+						firm[i] = indexOf(p->name.c_str());
+					if (firm[i] < 0)
+						firm[i] = indexOf(Bounce::FirmName(skin->bones[i]->name.c_str()).c_str());
+				}
+			}
 			for (std::uint32_t i = 0; i < nb; ++i) {
 				skin->bones[i] = bones[i];
 				skin->boneWorldTransforms[i] = &bones[i]->world;
 			}
+			if (still || sameElsewhere) {
+				static std::unordered_set<RE::FormID> told;
+				if (told.insert(a_armor->GetFormID()).second)
+					logger::info("own body: {} under {}: {} physics bone(s) followed on the armour's own (resting elsewhere), {} the armour does not have - those move with its nearest",
+						a_actor->GetDisplayFullName(), a_armor->GetName(), sameElsewhere, still);
+			}
+			if (moved || elsewhere) {
+				static int told = 0;
+				if (told++ < 8)
+					logger::info("own body: {} under {}: {} bone(s) taken from the armour's own (physics moves them), {} of them renamed by FSMP; {} left, made at another place",
+						a_actor->GetDisplayFullName(), a_armor->GetName(), moved, byOldName, elsewhere);
+			}
 			skin->rootParent = root;
 			skin->skinPartition = copy;
+			StayDrawn(skin, src);
+			const bool ownSwitches = [&]() {
+				auto* x = netimmerse_cast<RE::BSDismemberSkinInstance*>(skin);
+				auto* y = netimmerse_cast<RE::BSDismemberSkinInstance*>(src);
+				return x && (!y || x->GetRuntimeData().partitions != y->GetRuntimeData().partitions);
+			}();
 			// 0.16.1: our lent body has fewer vertices than the body it was copied from; RaceMenu must not morph it with the
 			// source's cached data (the crash of 10/12 copied past the end of a list)
 			g->RemoveExtraData("SHAPEDATA");
@@ -1260,7 +1659,7 @@ namespace PAD::Cut
 			auto worn = a_worn ? netimmerse_cast<RE::BSLightingShaderProperty*>(a_worn->GetGeometryRuntimeData().shaderProperty.get()) : nullptr;
 			if (lsp && IsGameMaterial(lsp->material)) {
 				auto* own = static_cast<RE::BSLightingShaderMaterialBase*>(lsp->material);
-				// 0.27.3 (his capture: Psyna's belly, seen through a hole, not her colour; her hand, given her skin's own textures in the 0.27.2, was right):
+				// 0.27.3:
 				// the skin's own texture set first, as the game draws her body; the armour's skin only when the skin has none
 				auto* txst = a_body.addon->skinTextures[a_body.sex];
 				if (!txst && worn && IsGameMaterial(worn->material) && worn->material->GetFeature() == own->GetFeature()) {
@@ -1286,14 +1685,25 @@ namespace PAD::Cut
 			}
 			RE::NiUpdateData ud{};
 			g->Update(ud);
-			g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }] = { g, hash };
+			std::vector<RE::NiPointer<RE::BSGeometry>> hidden;
+			// 0.32.3: the armour's own skin, never two bodies (OwnSkinOf: the feet of shoes kept)
+			if (whole)
+				for (auto* sg : ownSkin)
+					if (!sg->GetAppCulled()) {
+						sg->SetAppCulled(true);
+						hidden.emplace_back(sg);
+					}
+			auto*      dism = netimmerse_cast<RE::BSDismemberSkinInstance*>(skin);
+			const bool flag = dism && dism->GetRuntimeData().unk98;
+			g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }] = { g, hash, ownSwitches, std::move(held), std::move(helpers), std::move(hidden), flag, false };
+			g_patches[{ a_actor->GetFormID(), a_armor->GetFormID(), a_first }].firm = std::move(firm);
 			if (Settings::Get().debugLog)
 				logger::info("own body: shown on {} under {} ({} triangles, {})", a_actor->GetDisplayFullName(), a_armor->GetName(),
 					std::ranges::count(a_show, std::uint8_t{ 1 }), a_body.addon->skinTextures[a_body.sex] ? "the skin's own textures" : worn ? "the armour's own skin texture" : "the race's body texture");
 			return true;
 		}
 
-		// 0.24.0 (his tests of the 0.22.0 and 0.23.0: no wrist on some armours once a gauntlet is gone): a gauntlet that covers the forearms makes
+		// 0.24.0: a gauntlet that covers the forearms makes
 		// the game switch off the forearm of the sleeve, or of the body, under it (the partitions of their skins); our hand is shown at its end, and nothing in
 		// between. The wearer's own forearm (or calf, for a boot) is shown there, where nothing that is drawn covers it. a_zones: the sides gone
 		bool ShowLimb(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, std::uint32_t a_zones, RE::NiNode* a_parent)
@@ -1310,13 +1720,13 @@ namespace PAD::Cut
 			std::uint64_t                print = (1469598103934665603ull ^ reinterpret_cast<std::uintptr_t>(body.get())) * 1099511628211ull ^ a_zones;
 			RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* g) {
 				auto* skin = g->GetGeometryRuntimeData().skinInstance.get();
-				// 0.25.0 (his test: no calf on some armours): RaceMenu's overlays (paints, scars: "Body [Ovl0]") are a whole second skin, mostly
+				// 0.25.0: RaceMenu's overlays (paints, scars: "Body [Ovl0]") are a whole second skin, mostly
 				// see-through: they hid the calf that was missing under them
 				if (std::string_view(g->name.c_str() ? g->name.c_str() : "").find("Ovl") != std::string_view::npos)
 					return RE::BSVisit::BSVisitControl::kContinue;
 				if (mine.contains(g) || g->name == kOwnBodyName || !skin || !skin->skinData || !skin->bones || !skin->skinPartition || IsCollision(g) || g->GetFlags().any(RE::NiAVObject::Flag::kHidden))
 					return RE::BSVisit::BSVisitControl::kContinue;
-				// 0.27.5 (his crash of the 0.27.4, bGameDecals on): the game's blood decals ("SkinnedDecal" under "Skinned Decal Node") share the
+				// 0.27.5: the game's blood decals ("SkinnedDecal" under "Skinned Decal Node") share the
 				// body's skin but not a whole list of bones: reading their names read garbage. A decal covers nothing: it is skipped
 				if (std::string_view(g->name.c_str() ? g->name.c_str() : "").find("Decal") != std::string_view::npos)
 					return RE::BSVisit::BSVisitControl::kContinue;
@@ -1413,7 +1823,7 @@ namespace PAD::Cut
 			}
 			if (any)
 				known.show = show;
-			// 0.26.0: "0 triangles shown" was read as a limb missing (his log of the 0.25.0); it means what is around covers it all
+			// 0.26.0: "0 triangles shown" was read as a limb missing; it means what is around covers it all
 			if (Settings::Get().debugLog) {
 				const char* limb = (a_zones & (kLeftArm | kRightArm)) ? "forearm" : "calf";
 				if (any)
@@ -1436,14 +1846,35 @@ namespace PAD::Cut
 			std::shared_ptr<Local::Memory>    memory = std::make_shared<Local::Memory>();
 			std::shared_ptr<Local::Answer>    answer;
 			std::vector<RE::NiSkinPartition*> parts;     // what the answer and the memory are about
-			const Body*                       body = nullptr;
+			std::shared_ptr<const Body>       body;  // 0.33.1: held, not only its address: another body could be given the same one
 			std::shared_ptr<const Rule::Mesh> bodyMesh;  // in the armour's rest pose
 			std::uint64_t                     ready = 0, shown = 0;  // prints: what the answer is of; the triangles off when last shown
 			std::uint32_t                     askedFresh = 0, number = 0;
 			bool                              busy = false, noBody = false, taken = true, fell = false;
 			std::vector<Dent>                 holes;
+			std::vector<std::array<std::size_t, 3>> shapes;        // 0.31.1: vertices and triangles of each part, the lent body last; 0.32.0: and a print of its triangles
+			std::uint32_t                     answerOf = 0;  // ... the number (above) the answer was made for
 		};
 		std::map<std::tuple<RE::FormID, RE::FormID, bool>, LocalState> g_local;  // actor, armour, first person
+
+		// a mesh as an answer knows it: vertices, triangles, and a print of the triangles' corners
+		std::array<std::size_t, 3> ShapeOf(const Mesh& a_m)
+		{
+			std::size_t h = 1469598103934665603ull;
+			for (const auto& t : a_m.tris)
+				for (const auto i : t)
+					h = (h ^ static_cast<std::size_t>(i)) * 1099511628211ull;
+			return { a_m.pos.size(), a_m.tris.size(), h };
+		}
+
+		// 0.33.1
+		// are the triangles this answer shows those of a_body?
+		bool AnswerIsOf(const LocalState& a_ls, const Body* a_body)
+		{
+			if (!a_body || !a_ls.answer || a_ls.shapes.empty() || a_ls.answer->show.size() > a_body->mesh.tris.size())
+				return false;
+			return a_ls.body.get() == a_body || a_ls.shapes.back() == ShapeOf(a_body->mesh);
+		}
 		std::uint32_t                                                  g_localNumber = 0;
 		std::function<void(RE::FormID, RE::FormID)>                    g_localReady;
 
@@ -1468,7 +1899,7 @@ namespace PAD::Cut
 			std::string w = a_armor->IsClothing() ? "clothing" : a_armor->IsHeavyArmor() ? "heavy" : "light";
 			a_armor->ForEachKeyword([&](RE::BGSKeyword* a_kw) {
 				const auto id = Lower(a_kw ? a_kw->GetFormEditorID() : "");
-				// 0.21.0 (his log: a steel bascinet and its brigandine "bone 100%"): authors give a steel armour the keyword of dragon plate for
+				// 0.21.0: authors give a steel armour the keyword of dragon plate for
 				// its tempering. Bone is told by the name, the shape or the texture, never by the keyword alone
 				if (id.starts_with("armormaterial") && std::ranges::none_of(std::array{ "dragon"sv, "bone"sv, "chitin"sv, "falmer"sv, "scale"sv }, [&](auto k) { return id.find(k) != std::string::npos; }))
 					w += " " + id.substr(13);
@@ -1492,7 +1923,7 @@ namespace PAD::Cut
 				why = "too many vertices";
 			if (desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0)
 				why = "unknown vertex format";
-			// 0.25.0: a model made at another size, which its bones bring back (one in five hundred of his: 22 times too small): a dent of four units was
+			// 0.25.0: a model made at another size, which its bones bring back: a dent of four units was
 			// wider than the whole cuirass
 			if (auto* skin = a_geom->GetGeometryRuntimeData().skinInstance.get(); skin && skin->skinData && skin->skinData->GetBoneCount())
 				if (const float scale = skin->skinData->GetBoneData()[0].skinToBone.scale; scale > 1.25f || scale < 0.8f)
@@ -1732,11 +2163,11 @@ namespace PAD::Cut
 				for (std::size_t k = 0; k < a_skins.size(); ++k) {
 					auto* skin = a_skins[k];
 					for (std::uint32_t i = 0; i < skin->skinData->GetBoneCount() && !found; ++i)
-						if (skin->bones[i] && skin->bones[i]->name == b.bone) {
+						if (skin->bones[i] && OnBone(skin->bones[i], b.bone)) {
 							const auto toMesh = skin->skinData->GetBoneData()[i].skinToBone.Invert();
 							const auto by = a_shifts && k < a_shifts->size() ? (*a_shifts)[k] : Rule::D3();  // 0.28.1: into the common rest pose
 							out.push_back({ Rule::D3(toMesh * b.local) + by, Rule::D3(toMesh.rotate * b.dirLocal), b.strength,
-								static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)) });
+								static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)), EdgeOf(b.radius) });
 							found = true;
 						}
 					if (found)
@@ -1821,10 +2252,67 @@ namespace PAD::Cut
 		}
 	}
 
+	namespace
+	{
+		// 0.36.3: the mark of the physics, read in the model's own file (Data or an archive), once per model
+		bool ModelHasPhysics(const char* a_model)
+		{
+			static std::unordered_map<std::string, bool> known;
+			if (!a_model || !a_model[0])
+				return false;
+			std::string path = a_model;
+			std::ranges::transform(path, path.begin(), [](unsigned char c) { return static_cast<char>(c == '/' ? '\\' : std::tolower(c)); });
+			if (!path.starts_with("meshes\\"))
+				path = "meshes\\" + path;
+			auto [it, fresh] = known.try_emplace(path, false);
+			if (!fresh)
+				return it->second;
+			RE::BSResourceNiBinaryStream in(path);
+			const std::uint32_t          size = in.good() && in.stream ? in.stream->totalSize : 0;
+			if (size < 128 || size > 256u * 1024 * 1024)
+				return false;
+			// the names are at the head of the file, before its blocks: the first 512 KB hold them
+			std::vector<std::uint8_t> head((std::min)(size, 512u * 1024));
+			if (in.read(head.data(), static_cast<std::uint32_t>(head.size())))
+				it->second = Compat::HasPhysicsMark(head);
+			return it->second;
+		}
+
+		bool HasPhysics(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+		{
+			auto base = a_actor && a_armor ? a_actor->GetActorBase() : nullptr;
+			auto race = a_actor ? a_actor->GetRace() : nullptr;
+			if (!base)
+				return false;
+			const auto sex = base->GetSex() == RE::SEX::kFemale ? RE::SEX::kFemale : RE::SEX::kMale;
+			bool       found = false;
+			for (auto arma : a_armor->armorAddons)
+				if (arma && !found && (!race || arma->IsValidRace(race))) {
+					const char* model = arma->bipedModels[sex].GetModel();
+					found = ModelHasPhysics(model && model[0] ? model : arma->bipedModels[RE::SEX::kMale].GetModel());
+				}
+			static std::unordered_set<RE::FormID> told;
+			if (found && told.insert(a_armor->GetFormID()).second)
+				logger::info("physics: {} has HDT-SMP physics - {}", a_armor->GetName(),
+					Settings::Get().cutPhysicsParts ? "cut anyway (bCutPhysicsParts=1)" : "left whole (bCutPhysicsParts=0): wear and destruction only");
+			return found;
+		}
+	}
+
+	bool LeftWhole(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+	{
+		return HasPhysics(a_actor, a_armor) && !Settings::Get().cutPhysicsParts;
+	}
+
 	bool Apply(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look, std::uint32_t a_newZone, std::vector<FallenPart>* o_pieces)
 	{
 		const bool showing = a_look.zones || (a_look.dents && !a_look.dents->empty()) || (a_look.tears && !a_look.tears->empty()) ||
 		                     (a_look.chips && !a_look.chips->empty()) || (a_look.blows && !a_look.blows->empty());
+		if ((showing || a_look.hang) && LeftWhole(a_actor, a_armor)) {
+			if (!IsShown(a_actor, a_armor, Look{}))
+				Apply(a_actor, a_armor, Look{}, kNone, nullptr);  // switched off while it was cut: whole again
+			return false;
+		}
 		if (a_actor && !a_actor->IsPlayerRef() && !a_actor->IsPlayerTeammate()) {
 			const auto& s = Settings::Get();
 			if (!showing) {
@@ -1847,7 +2335,7 @@ namespace PAD::Cut
 		bool any = ApplyOne(a_actor, a_armor, a_look, a_newZone, o_pieces, false);
 		if (any && showing && a_actor && !a_actor->IsPlayerRef() && !a_actor->IsPlayerTeammate())
 			g_cutActors.insert(a_actor->GetFormID());
-		// 0.23.0 (his test: frames dropped in fights): the arms of the first person only while they are looked at; made when the view changes
+		// 0.23.0: the arms of the first person only while they are looked at; made when the view changes
 		if (a_actor && a_actor->IsPlayerRef() && (!showing || InFirstPerson()))
 			any = ApplyOne(a_actor, a_armor, FirstPersonLook(a_actor, a_armor, a_look), Cut::kNone, nullptr, true) || any;
 		return any;
@@ -1863,6 +2351,8 @@ namespace PAD::Cut
 	bool Remake(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
 	{
 		auto& [tries, until] = g_remade[{ a_actor->GetFormID(), a_armor->GetFormID() }];
+		if (tries && std::chrono::steady_clock::now() - until > std::chrono::minutes(5))
+			tries = 0;  // 0.36.4: another change of shape, later in the game
 		if (tries >= 3)
 			return false;
 		++tries;
@@ -1920,14 +2410,8 @@ namespace PAD::Cut
 			return false;  // switched off after failures (step 19), or excluded in the INI (step 18)
 		// HDT-SMP / FSMP: FSMP copies the vertices and triangles when it builds its physics and keeps no pointer to the
 		// partition (read in its sources, 09/12): replacing it is safe; a part gone still collides until FSMP rebuilds.
-		if (showing && IsPhysicsArmor(a_actor, a_armor)) {
-			static std::unordered_set<RE::FormID> told;
-			if (told.insert(a_armor->GetFormID()).second)
-				logger::info("physics: {} has HDT-SMP physics - {}", a_armor->GetName(),
-					s.cutPhysicsParts ? "cut anyway (bCutPhysicsParts=1)" : "left whole (bCutPhysicsParts=0): wear and destruction only");
-			if (!s.cutPhysicsParts)
-				return false;
-		}
+		if (showing && LeftWhole(a_actor, a_armor))
+			return false;
 		const std::uint32_t dentKey = DentKey(a_look);
 		const auto          started = std::chrono::steady_clock::now();
 		const bool  log = s.debugLog;
@@ -2010,6 +2494,20 @@ namespace PAD::Cut
 					bool bad = false;
 					if (geo.tr->shown && s.remorphKeepOriginal)
 						clean = Reconcile(geo.g, geo.skin, geo.tr->original.get(), geo.tr->shown.get(), fresh.get(), bad);
+					// 0.36.4: one taken whole becomes the piece's own
+					// for good. One that cannot be right is refused, whether we showed a copy of ours or not
+					if (!bad && !clean) {
+						std::vector<Remorph::P3> had, came;
+						std::uint32_t            a = 0, b = 0;
+						const bool               read = ReadPositions(fresh.get(), came, b);
+						if (!ReadPositions(geo.tr->original.get(), had, a) || !Remorph::Acceptable({}, had))
+							had.clear();  // what we had was no better: nothing to compare with
+						if (read && !Remorph::Acceptable(had, came)) {
+							bad = true;
+							logger::warn("remorph: '{}': the shape another mod gave is refused ({} vertices of {} bytes; ours {} of {})", geo.g->name.c_str(), came.size(), b,
+								geo.tr->original ? geo.tr->original->vertexCount : 0u, a);
+						}
+					}
 					if (bad) {
 						if (a_actor && Remake(a_actor, a_armor))
 							return false;
@@ -2025,6 +2523,9 @@ namespace PAD::Cut
 			if (!geo.m) {
 				if (log && !geo.skinBody)
 					logger::info("cut: '{}' not cut: {}", geo.g->name.c_str(), why ? why : "?");
+				// 0.36.4: worn so from the first look: RaceMenu is asked for it again before we give up on the piece
+				if (!geo.skinBody && why && std::string_view(why) == "positions out of range" && a_actor && Remake(a_actor, a_armor))
+					return false;
 				if (!geo.skinBody && why && (std::string_view(why) == "an index out of range" || std::string_view(why) == "unexpected counts" ||
 													   std::string_view(why) == "positions out of range"))
 					Fail(a_armor, why, true);  // lists not as expected: never touch this piece again this session
@@ -2126,7 +2627,22 @@ namespace PAD::Cut
 			// pictures of tools\helmet_split.py
 			if (a_look.split && !a_firstPerson && !geo.skinBody) {
 				RE::NiPoint3 head;
-				if (ToRest(geo.skin, Dent{ "NPC Head [Head]", {}, {}, 0.0f, 0.0f }, head)) {
+				// 0.30.9
+				// the head's place from another part of the helmet; none has it: the middle, where a helmet is made
+				bool         found = ToRest(geo.skin, Dent{ "NPC Head [Head]", {}, {}, 0.0f, 0.0f }, head);
+				for (auto& other : geos)
+					if (!found && &other != &geo && !other.skinBody)
+						found = ToRest(other.skin, Dent{ "NPC Head [Head]", {}, {}, 0.0f, 0.0f }, head);
+				if (!found && !geo.m->pos.empty()) {
+					float lo = 1e9f, hi = -1e9f;
+					for (auto& other : geos)
+						if (other.read && !other.skinBody)
+							for (auto& p : other.m->pos)
+								lo = (std::min)(lo, p.x), hi = (std::max)(hi, p.x);
+					head = {};
+					found = std::fabs(lo + hi) < 0.35f * (hi - lo);  // about as much on each side: worn on the middle, not an ear or a brooch
+				}
+				if (found) {
 					std::vector<std::uint8_t> sel(geo.m->tris.size(), 0);
 					const float               seed = static_cast<float>(a_armor->GetFormID() % 97) * 0.37f;
 					for (std::size_t t = 0; t < geo.m->tris.size(); ++t) {
@@ -2142,7 +2658,7 @@ namespace PAD::Cut
 					}
 				}
 			}
-			// 0.28.2 (his test of the 0.28.1): a cuirass in ruins, its breastplate split down the front. In the rest pose: before the
+			// 0.28.2: a cuirass in ruins, its breastplate split down the front. In the rest pose: before the
 			// spine (+y), from the bottom of the ribs (Spine) to below the neck, on one side of a ragged line down the middle. Its back,
 			// the skirt under it, the collar and the arms stay
 			if (a_look.chest && !a_firstPerson && !geo.skinBody) {
@@ -2157,7 +2673,7 @@ namespace PAD::Cut
 							return true;
 					return false;
 				};
-				// 0.28.2 (all of his 450): any bone of the torso says where Spine2 is (the skeleton's rest pose: Spine 18.5 under it,
+				// 0.28.2: any bone of the torso says where Spine2 is (the skeleton's rest pose: Spine 18.5 under it,
 				// Spine1 9.8, the pelvis 22.3, the neck 21.9 over it, the collarbones 18.5 over it and 8.4 before it)
 				static constexpr struct
 				{
@@ -2269,8 +2785,17 @@ namespace PAD::Cut
 				}
 			return sunk;
 		};
-		if (ls && ls->answer)
-			bodyShow = ls->answer->show;  // what its holes show already stays while the zones are looked at
+		if (ls && ls->answer && !ls->answer->show.empty()) {
+			// what its holes show already stays while the zones are looked at. 0.33.1: if it is of the body worn now: another one's triangles
+			// were asked of it, past the end of its list (a crash)
+			if (!body)
+				body = BodyFor(a_actor, a_armor, a_firstPerson);
+			if (AnswerIsOf(*ls, body.get()))
+				bodyShow = ls->answer->show;
+			else if (log)
+				logger::info("own body: {} under {}: another body than the one its holes were made for - they are worked out again", a_actor->GetDisplayFullName(),
+					a_armor->GetName());
+		}
 		std::uint32_t hung = 0;
 		if (std::uint32_t ask = a_zones | a_look.hang; ask && !a_firstPerson) {
 			std::vector<Asked> piece;
@@ -2361,8 +2886,11 @@ namespace PAD::Cut
 						if (geo.chest[t] && !chestCut.Takes((geo.m->pos[geo.m->tris[t][0]] + geo.m->pos[geo.m->tris[t][1]] + geo.m->pos[geo.m->tris[t][2]]) / 3.0f))
 							geo.chest[t] = 0;
 			}
-			bool shown = std::ranges::any_of(geos, [](const Geo& g) { return g.read && g.skinBody; });
-			if (!shown && s.ownBody) {
+			// 0.30.3: the armour's own skin often has nothing where the
+			// breastplate hid it. The wearer's body is added too, but where that skin is
+			const bool ownSkin = std::ranges::any_of(geos, [](const Geo& g) { return g.read && g.skinBody; });
+			bool       shown = false;
+			if (s.ownBody) {
 				if (!body)
 					body = BodyFor(a_actor, a_armor);
 				RE::NiTransform t;
@@ -2371,8 +2899,31 @@ namespace PAD::Cut
 					if (bodyShow.size() < bm.tris.size())
 						bodyShow.resize(bm.tris.size(), 0);
 					std::size_t n = 0;
+					std::vector<std::uint8_t> over;
+					if (ownSkin) {
+						HairFit::Surface own;
+						for (auto& geo : geos)
+							if (geo.read && geo.skinBody && geo.m) {
+								std::vector<HairFit::V>   at;
+								std::vector<HairFit::Tri> tris;
+								for (auto& q : geo.m->pos)
+									at.push_back({ q.x, q.y, q.z });
+								for (auto& q : geo.m->tris)
+									tris.push_back({ q[0], q[1], q[2] });
+								own.Add(at, tris);
+							}
+						own.Build();
+						Rule::Mesh lent;
+						lent.tris.assign(bm.tris.begin(), bm.tris.end());
+						for (auto& q : bm.pos) {
+							const auto p = t * q;
+							lent.pos.push_back({ p.x, p.y, p.z });
+						}
+						over = Local::OverOwnSkin(own, lent);
+						Local::Overlap(over, lent, 4);
+					}
 					for (std::size_t k = 0; k < bm.tris.size(); ++k)
-						if (chestCut.Takes(t * ((bm.pos[bm.tris[k][0]] + bm.pos[bm.tris[k][1]] + bm.pos[bm.tris[k][2]]) / 3.0f), 1.5f))
+						if ((k >= over.size() || !over[k]) && chestCut.Takes(t * ((bm.pos[bm.tris[k][0]] + bm.pos[bm.tris[k][1]] + bm.pos[bm.tris[k][2]]) / 3.0f), 1.5f))
 							bodyShow[k] = 1, ++n;
 					if (!with)
 						for (auto& geo : geos)
@@ -2381,6 +2932,7 @@ namespace PAD::Cut
 					shown = n && with && ShowBody(a_actor, a_armor, *body, bodyShow, with->g->parent, wornSkin, SunkOf(*body), false);
 				}
 			}
+			shown = shown || ownSkin;  // nothing to add, or it could not be: the armour's own skin, as before
 			for (auto& geo : geos) {
 				if (geo.chest.empty())
 					continue;
@@ -2613,16 +3165,31 @@ namespace PAD::Cut
 			if (!body && lend)
 				body = BodyFor(a_actor, a_armor, a_firstPerson);
 			const Body* lent = lend ? body.get() : nullptr;
-			if (ls->parts != parts || ls->body != lent) {
+			if (ls->parts != parts || ls->body.get() != lent) {
 				// another 3D (a new body shape, a reload): what was found on the old one says nothing of it
 				const auto askedFresh = ls->askedFresh;
 				const bool noBody = ls->noBody;
+				// 0.32.0: two meshes of the same size may hold other triangles (another mesh of the piece, a body built otherwise):
+				// the answer is kept only if their corners are the same too. Vertices that merely moved (sliders, physics) keep it
+				std::vector<std::array<std::size_t, 3>> shapes;
+				for (auto* g : of)
+					shapes.push_back(ShapeOf(*g->m));
+				shapes.push_back(lent ? ShapeOf(lent->mesh) : std::array<std::size_t, 3>{});
+				LocalState was = std::move(*ls);
 				*ls = LocalState{};
+				// 0.31.1: the same meshes in another shape (the piece put on again, RaceMenu's sliders): the damage as it was stays on it until it
+				// has been worked out again. It was shown without any meanwhile: the armour blinked whole at each change of the body
+				if (was.answer && was.shapes == shapes) {
+					ls->answer = std::move(was.answer);
+					ls->answerOf = was.answerOf;
+					ls->holes = std::move(was.holes);
+				}
+				ls->shapes = std::move(shapes);
 				ls->askedFresh = askedFresh;
 				ls->noBody = noBody;
 				ls->number = ++g_localNumber;
 				ls->parts = parts;
-				ls->body = lent;
+				ls->body = lend ? body : nullptr;
 				for (std::size_t i = 0; i < of.size() && lent && !ls->bodyMesh; ++i)
 					if (!of[i]->skinBody)
 						ls->bodyMesh = BodyIn(*lent, of[i]->skin);
@@ -2636,7 +3203,7 @@ namespace PAD::Cut
 			}
 			std::uint64_t print = mix(off, dentKey);
 			off = mix(off, zoneKey >> 8);  // a part that begins to hang is shown at once
-			// 0.25.0 (his tests: armour that no longer fits the body, places empty; his log: "vertices came back impossible", at 44 bytes a vertex for 40):
+			// 0.25.0:
 			// colours added to a piece make its vertices longer, and RaceMenu, which shapes it again, went on writing the ordinary length. None is added
 			// any more where Community Shaders draws the marks (Wear.hlsli has them all), nor to a piece RaceMenu shapes
 			const bool colours = !ShaderHook::Installed() && !Shaped(a_actor, a_armor, a_firstPerson);
@@ -2655,7 +3222,7 @@ namespace PAD::Cut
 					ask.hits = HitsOf(a_look, skins, a_firstPerson, &shifts);
 					ask.body = ls->bodyMesh;
 					ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
-					// 0.27.3 (his test: "the head really flattened" under a much struck helmet): a helmet is small; dents as deep as a cuirass's crushed it
+					// 0.27.3: a helmet is small; dents as deep as a cuirass's crushed it
 					if (a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHead) || a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kHair))
 						ask.params.dentDepth *= 0.5f, ask.params.bulge *= 0.5f;
 					ask.params.chunkScale = s.localChunk;
@@ -2679,6 +3246,7 @@ namespace PAD::Cut
 						mine.busy = false;
 						mine.ready = print;
 						mine.answer = a_answer;
+						mine.answerOf = number;
 						mine.taken = false;
 						mine.fell = a_answer && a_answer->fell;
 						if (Settings::Get().debugLog)
@@ -2811,7 +3379,7 @@ namespace PAD::Cut
 					tr->marks.push_back({ P(t.pos), RE::NiPoint3(1, 0, 0), P(t.normal), t.energy, 4 + static_cast<int>(t.element), false });
 				}
 			}
-			// 0.25.0 (his test: frames lost in fights): a blow changes one or two of the 3D parts of a piece; the others are not made again
+			// 0.25.0: a blow changes one or two of the 3D parts of a piece; the others are not made again
 			const bool    turned = [&]() {
                 for (int z = 0; z < kZoneCount; ++z)
                     if (hinge[z] && std::ranges::any_of(geo.hang[z], [](auto v) { return v != 0; }))
@@ -2820,7 +3388,7 @@ namespace PAD::Cut
 			}();
 			std::uint64_t drawn = 0;
 			if (out && out->touched && !turned) {
-				drawn = out->print;
+				drawn = (out->print ^ ls->answerOf) * 1099511628211ull;  // 0.31.1: the same blows on another shape are another picture
 				for (auto b : geo.remove)
 					drawn = (drawn ^ (b ? 3u : 5u)) * 1099511628211ull;
 				drawn |= 1;
@@ -2857,7 +3425,7 @@ namespace PAD::Cut
 					damaged = Hung(src->mesh, tags);
 				}
 			}
-			// 0.27.7 (his log of the 0.27.6: three tries in one second, all refused): the next try waits its turn; meanwhile what
+			// 0.27.7: the next try waits its turn; meanwhile what
 			// is shown stays, and Apply comes back to it
 			constexpr auto kTryGap = std::chrono::seconds(2);
 			if (out && out->touched && tr->tries > 0 && std::chrono::steady_clock::now() < tr->nextTry) {
@@ -2868,7 +3436,7 @@ namespace PAD::Cut
 				const auto& mesh = out->r.mesh;
 				damaged = hangs ? Hung(mesh, mesh.part) : NewLists(tr->original.get(), *geo.m, mesh.raw, mesh.stride, mesh.tris, mesh.part, &geo.remove, mesh.desc);
 				if (!damaged) {
-					// 0.26.0 (idea 21; his log of the 0.25.0: a bandit's kilt, once, then left as it was): tried again at the next rounds
+					// 0.26.0 (idea 21): tried again at the next rounds
 					// (0.27.7: two seconds apart) before it counts as a failure. Meanwhile the shader's marks, which need no copy, stay on it
 					constexpr int kTries = 3;
 					++tr->tries;
@@ -2994,6 +3562,27 @@ namespace PAD::Cut
 		return refused > 0 && fine == 0;
 	}
 
+	void WithOriginals(RE::Actor* a_actor, const std::function<void()>& a_do)
+	{
+		auto*                                                                                       root = a_actor ? a_actor->Get3D(false) : nullptr;
+		std::vector<std::pair<RE::NiPointer<RE::NiSkinInstance>, RE::NiPointer<RE::NiSkinPartition>>> was;
+		for (auto& t : g_tracked) {
+			auto skin = t.geom ? t.geom->GetGeometryRuntimeData().skinInstance : nullptr;
+			if (!root || !skin || !t.shown || !t.original || skin->skinPartition != t.shown)
+				continue;
+			const RE::NiAVObject* up = t.geom.get();
+			while (up && up != root)
+				up = up->parent;
+			if (!up)
+				continue;
+			was.emplace_back(skin, t.shown);
+			skin->skinPartition = t.original;
+		}
+		a_do();
+		for (auto& [skin, shown] : was)
+			skin->skinPartition = shown;
+	}
+
 	bool IsShown(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, const Look& a_look)
 	{
 		bool shown = true;
@@ -3073,7 +3662,7 @@ namespace PAD::Cut
 
 	void Dull(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, float a_amount)
 	{
-		// 0.21.0 (his pictures of the 0.20.1: after a save was loaded, the steel plates drawn flat white until the piece was put on again):
+		// 0.21.0:
 		// our copy of the material was made while the armour was still being loaded, without what reflects. With Community Shaders the
 		// shader does it (Wear.hlsli) and no material is copied any more; without it, only a material that is whole, worn a while
 		if (ShaderHook::Installed())
@@ -3131,6 +3720,28 @@ namespace PAD::Cut
 	bool IsCollisionShape(RE::BSGeometry* a_geom) { return IsCollision(a_geom); }
 	bool IsSkinShape(RE::BSGeometry* a_geom) { return IsSkin(a_geom); }
 
+	RE::NiSkinPartition* OriginalOf(RE::BSGeometry* a_geom)
+	{
+		auto* t = Find(a_geom);
+		return t ? t->original.get() : nullptr;
+	}
+
+	std::string DiffuseOf(RE::BSGeometry* a_geom)
+	{
+		auto  lsp = netimmerse_cast<RE::BSLightingShaderProperty*>(a_geom->GetGeometryRuntimeData().shaderProperty.get());
+		auto* mat = lsp ? static_cast<RE::BSLightingShaderMaterialBase*>(lsp->material) : nullptr;
+		if (!mat)
+			return {};
+		const char* path = nullptr;
+		if (IsGameMaterial(mat) && mat->textureSet)
+			path = mat->textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse);
+		else if (mat->diffuseTexture)
+			path = mat->diffuseTexture->name.c_str();
+		std::string out = Lower(path ? path : "");
+		std::ranges::replace(out, '/', '\\');
+		return out;
+	}
+
 	void NameSource(RE::BSGeometry* a_geom, RE::TESObjectARMO* a_armor, Local::Source& o_s)
 	{
 		o_s.name = Lower(a_geom->name.c_str());
@@ -3176,11 +3787,24 @@ namespace PAD::Cut
 	bool BodyChanged(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
 	{
 		bool changed = false;
-		if (!a_actor || !a_armor || !Settings::Get().ownBodyMorphs)
+		if (!a_actor || !a_armor)
+			return false;
+		// 0.32.5: its lent body was dropped with its armour's 3D (Housekeeping): drawn again
+		if (g_lostBodies.erase({ a_actor->GetFormID(), a_armor->GetFormID() })) {
+			ForEachArmorGeometry(
+				a_actor, a_armor, [&](RE::BSGeometry* g) {
+					if (auto* t = Find(g))
+						t->dentKey = kWaiting;
+				},
+				false);
+			logger::info("own body: {}: its body under {} was lost with the armour's 3D - drawn again", a_actor->GetDisplayFullName(), a_armor->GetName());
+			return true;
+		}
+		if (!Settings::Get().ownBodyMorphs)
 			return false;
 		for (const bool first : { false, true }) {
 			auto it = g_local.find({ a_actor->GetFormID(), a_armor->GetFormID(), first });
-			if (it == g_local.end() || !it->second.body || it->second.busy || it->second.body == BodyFor(a_actor, a_armor, first).get())
+			if (it == g_local.end() || !it->second.body || it->second.busy || it->second.body == BodyFor(a_actor, a_armor, first))
 				continue;
 			ForEachArmorGeometry(
 				a_actor, a_armor, [&](RE::BSGeometry* g) {
@@ -3237,13 +3861,19 @@ namespace PAD::Cut
 			tr.marks.clear();
 			tr.marked = false;
 		}
-		for (auto& [key, patch] : g_patches)
+		for (auto& [key, patch] : g_patches) {
+			for (auto& h : patch.hidden)  // 0.32.5: the armour's own skin it hid
+				if (h && h->GetAppCulled())
+					h->SetAppCulled(false);
 			if (patch.geom) {
 				if (patch.geom->parent)
 					patch.geom->parent->DetachChild2(patch.geom.get());
-				g_oldPatches.emplace_back(std::chrono::steady_clock::now(), patch.geom);
+				g_oldPatches.emplace_back(std::chrono::steady_clock::now(), patch);
 			}
+		}
 		g_patches.clear();
+		g_lostBodies.clear();  // 0.32.5
+		g_redrawIn.clear();
 		g_cut3P.clear();
 		g_body3P.clear();
 		g_hung.clear();
@@ -3320,6 +3950,284 @@ namespace PAD::Cut
 
 	std::size_t ActorsCut() { return g_cutActors.size(); }
 
+	void TakenOff(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+	{
+		if (!a_actor || !a_armor)
+			return;
+		for (const bool first : { false, true })
+			TakeBody(a_actor, a_armor, first);
+	}
+
+	void EquipmentChanged(RE::FormID a_actor)
+	{
+		if (std::ranges::any_of(g_patches, [&](const auto& e) { return std::get<0>(e.first) == a_actor && !std::get<2>(e.first) && e.second.geom; }))
+			g_redrawIn[a_actor] = 30;  // once the game has put the new 3D on
+	}
+
+	// 0.32.7: a log: the game switched off both parts of
+	// the whole body, they were put on again, and it stayed gone. The skin has a switch of its own beside its parts' (unk98), put back too; and, as
+	// equipping the armour again did, the body is made again after each change of equipment
+	namespace
+	{
+		bool PutVertexBuffers(RE::NiSkinPartition* a_copy, std::size_t a_bytes);  // below
+
+		// 0.36.1: under a plate that is left, the lent body moves as the
+		// plate does; away from it, its own physics. Looked at again when what is left of the armour changes; worked out on a thread of its own (50 ms
+		// for a heavy one), put on here
+		std::unordered_set<RE::FormID> g_noHold;  // armours that could not be read: left with the body's own physics
+
+		std::array<float, 4> WeightsAt(const std::uint8_t* a_at, std::array<std::uint8_t, 4>& o_bones)
+		{
+			std::uint16_t        h[4];
+			std::array<float, 4> w{};
+			std::memcpy(h, a_at, 8);
+			std::memcpy(o_bones.data(), a_at + 8, 4);
+			for (int k = 0; k < 4; ++k)
+				w[k] = (std::max)(0.0f, Rule::HalfToFloat(h[k]));
+			return w;
+		}
+
+		const char* AskHold(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, Patch& a_patch)
+		{
+			auto* skin = a_patch.geom->GetGeometryRuntimeData().skinInstance.get();
+			if (!skin || !skin->skinPartition || !skin->skinData)
+				return "the body has no lists";
+			if (!a_patch.plain)
+				a_patch.plain = skin->skinPartition;
+			auto job = std::make_shared<BounceJob>();
+			Mesh m;
+			if (const char* why = ReadMesh(a_patch.geom.get(), skin, a_patch.plain.get(), m))
+				return why;
+			const auto  vec = [](const RE::NiPoint3& q) { return Bounce::V{ q.x, q.y, q.z }; };
+			const auto  nb = skin->skinData->GetBoneCount();
+			auto*       list = a_patch.plain->partitions[0].buffData;
+			const auto  skinAt = [](RE::BSGraphics::TriShape* a_s) { RE::BSGraphics::VertexDesc d = a_s->vertexDesc; return d.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING); };
+			const auto  stride = [](RE::BSGraphics::TriShape* a_s) { RE::BSGraphics::VertexDesc d = a_s->vertexDesc; return static_cast<std::size_t>(d.GetSize()); };
+			job->body.tris.assign(m.tris.begin(), m.tris.end());
+			for (std::size_t v = 0; v < m.pos.size(); ++v) {
+				job->body.pos.push_back(vec(m.pos[v]));
+				std::array<std::uint8_t, 4> b{};
+				const auto                  w = WeightsAt(list->rawVertexData + v * stride(list) + skinAt(list), b);
+				float                       soft = 0.0f;
+				for (int k = 0; k < 4; ++k)
+					if (b[k] < a_patch.firm.size() && a_patch.firm[b[k]] >= 0)
+						soft += w[k];
+				job->body.soft.push_back(soft);
+			}
+			std::unordered_set<std::string> bodyBones;
+			for (std::uint32_t i = 0; i < nb; ++i)
+				if (skin->bones[i])
+					bodyBones.emplace(skin->bones[i]->name.c_str());
+			ForEachArmorGeometry(a_actor, a_armor, [&](RE::BSGeometry* g) {
+				auto* as = g->GetGeometryRuntimeData().skinInstance.get();
+				if (g->name == kOwnBodyName || g->GetAppCulled() || !as || !as->bones || !as->skinData || !as->skinPartition || IsCollision(g) || IsSkin(g))
+					return;
+				RE::NiTransform t;
+				Mesh            am;
+				if (!BodyToArmour(skin, as, t) || ReadMesh(g, as, as->skinPartition.get(), am))
+					return;
+				t = t.Invert();
+				const auto        an = as->skinData->GetBoneCount();
+				std::vector<char> kind(an, 0);  // 1: soft, 2: no part of a body
+				for (std::uint32_t i = 0; i < an; ++i)
+					if (as->bones[i] && as->bones[i]->name.c_str()) {
+						const std::string_view n = as->bones[i]->name.c_str(), was = Rule::NameBeforePhysics(n);
+						const std::string      plain(was.empty() ? n : was);
+						kind[i] = Rule::IsSoftBone(plain) ? 1 : plain.starts_with("NPC ") || plain.starts_with("CME ") || bodyBones.contains(plain) ? 0 : 2;
+					}
+				Bounce::Plates p;
+				p.tris.assign(am.tris.begin(), am.tris.end());
+				auto* al = as->skinPartition->partitions[0].buffData;
+				for (std::size_t v = 0; v < am.pos.size(); ++v) {
+					p.pos.push_back(vec(t * am.pos[v]));
+					std::array<std::uint8_t, 4> b{};
+					const auto                  w = WeightsAt(al->rawVertexData + v * stride(al) + skinAt(al), b);
+					float                       soft = 0.0f, loose = 0.0f;
+					for (int k = 0; k < 4; ++k)
+						if (b[k] < an)
+							(kind[b[k]] == 1 ? soft : loose) += kind[b[k]] ? w[k] : 0.0f;
+					p.soft.push_back(soft), p.loose.push_back(loose);
+				}
+				job->plates.push_back(std::move(p));
+			});
+			a_patch.job = job;
+			std::thread([job]() {
+				try {
+					job->keep = Bounce::Keep(job->body, job->plates);
+				} catch (...) {
+					job->keep.clear();
+				}
+				job->done.store(true, std::memory_order_release);
+			}).detach();
+			return nullptr;
+		}
+
+		const char* PutHold(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, Patch& a_patch, const BounceJob& a_job)
+		{
+			auto* skin = a_patch.geom->GetGeometryRuntimeData().skinInstance.get();
+			auto* from = a_patch.plain.get();
+			if (!skin || !from || a_job.keep.size() != from->vertexCount)
+				return "nothing worked out";
+			auto copy = PrivateCopy(from);
+			if (!copy)
+				return g_copyWhy.c_str();
+			RE::BSGraphics::VertexDesc desc = from->partitions[0].buffData->vertexDesc;
+			const std::size_t          stride = desc.GetSize(), at = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING), bytes = stride * from->vertexCount;
+			for (std::uint32_t j = 0; j < copy->numPartitions; ++j) {
+				auto *mine = copy->partitions[j].buffData, *theirs = from->partitions[j].buffData;
+				if (!mine || !theirs || !mine->rawVertexData || !mine->vertexBuffer || mine->vertexDesc.GetSize() != stride || theirs->vertexDesc.GetSize() != stride ||
+					mine->rawVertexData == theirs->rawVertexData || std::memcmp(mine->rawVertexData, theirs->rawVertexData, bytes) != 0)
+					return "its copy is not the same";
+			}
+			std::unordered_set<std::uint8_t*> seen;
+			int                               less = 0;
+			for (std::uint32_t j = 0; j < copy->numPartitions; ++j) {
+				std::uint8_t* raw = copy->partitions[j].buffData->rawVertexData;
+				if (!seen.insert(raw).second)
+					continue;
+				for (std::size_t v = 0; v < a_job.keep.size(); ++v) {
+					if (a_job.keep[v] >= 0.999f)
+						continue;
+					std::uint8_t*               vx = raw + v * stride + at;
+					std::array<std::uint8_t, 4> b{};
+					auto                        w = WeightsAt(vx, b);
+					Bounce::Hold(w, b, a_patch.firm, a_job.keep[v]);
+					std::uint16_t h[4];
+					for (int k = 0; k < 4; ++k)
+						h[k] = Rule::FloatToHalf(w[k]);
+					std::memcpy(vx, h, 8);
+					std::memcpy(vx + 8, b.data(), 4);
+					less += j == 0;
+				}
+			}
+			if (!PutVertexBuffers(copy.get(), bytes))
+				return "no new vertices";
+			if (skin->skinPartition.get() != from)
+				Retire(skin->skinPartition);
+			skin->skinPartition = copy;
+			static int told = 0;
+			if (told++ < 40 || Settings::Get().debugLog)
+				logger::info("own body: {} under {}: its physics held under what is left of the armour ({} of {} points moved by physics)", a_actor->GetDisplayFullName(), a_armor->GetName(),
+					less, std::ranges::count_if(a_job.body.soft, [](float s) { return s >= Bounce::kLoose; }));
+			return nullptr;
+		}
+
+		void HoldBodies()
+		{
+			if (Settings::Get().bodyBounce != 3)
+				return;
+			static std::uint32_t turn = 0;
+			const bool           look = ++turn % 10 == 0;
+			const auto           now = std::chrono::steady_clock::now();
+			for (auto& [key, patch] : g_patches) {
+				if (std::get<2>(key) || patch.stale || !patch.geom || !patch.geom->parent || g_noHold.contains(std::get<1>(key)) || std::ranges::none_of(patch.firm, [](int f) { return f >= 0; }))
+					continue;
+				if (patch.job ? !patch.job->done.load(std::memory_order_acquire) : patch.held && !look)
+					continue;
+				auto* actor = RE::TESForm::LookupByID<RE::Actor>(std::get<0>(key));
+				auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(std::get<1>(key));
+				if (!actor || !armor || !actor->Is3DLoaded())
+					continue;
+				const char* why = nullptr;
+				if (patch.job) {
+					const auto job = std::exchange(patch.job, nullptr);
+					why = PutHold(actor, armor, patch, *job);
+				} else {
+					if (patch.held && now - patch.heldAt < 500ms)
+						continue;
+					std::uint64_t print = 1469598103934665603ull;
+					ForEachArmorGeometry(actor, armor, [&](RE::BSGeometry* g) {
+						auto* as = g->GetGeometryRuntimeData().skinInstance.get();
+						if (g->name != kOwnBodyName)
+							print = ((print ^ reinterpret_cast<std::uintptr_t>(g)) * 1099511628211ull ^ reinterpret_cast<std::uintptr_t>(as ? as->skinPartition.get() : nullptr) ^ (g->GetAppCulled() ? 1u : 0u)) * 1099511628211ull;
+					});
+					print |= 1;
+					if (print == patch.held)
+						continue;
+					patch.held = print, patch.heldAt = now;
+					why = AskHold(actor, armor, patch);
+				}
+				if (why) {
+					g_noHold.insert(armor->GetFormID());
+					logger::warn("own body: under {}: its physics could not be held plate by plate ({}): left whole", armor->GetName(), why);
+				}
+			}
+		}
+	}
+
+	void KeepDrawn(int a_frames)
+	{
+		using clock = std::chrono::steady_clock;
+		static std::unordered_map<RE::FormID, clock::time_point> last;  // no more than once in 10 s when it is not a change of equipment
+		static int                                               told = 0;
+		const auto                                               now = clock::now();
+		GuardKept();  // 0.36.4
+		for (auto& [key, patch] : g_patches) {
+			if (!patch.geom || !patch.geom->parent)
+				continue;
+			auto*      skin = patch.geom->GetGeometryRuntimeData().skinInstance.get();
+			const int  off = patch.mine ? StayDrawn(skin, nullptr) : 0;
+			auto*      dism = netimmerse_cast<RE::BSDismemberSkinInstance*>(skin);
+			const bool flag = dism && dism->GetRuntimeData().unk98 != patch.flag;
+			if (flag)
+				dism->GetRuntimeData().unk98 = patch.flag;
+			const bool culled = patch.geom->GetAppCulled();
+			if (culled)
+				patch.geom->SetAppCulled(false);
+			if (!off && !flag && !culled)
+				continue;
+			if (told++ < 40)
+				logger::info("own body: {:08X} under {:08X}: switched off by the game, drawn again at once ({} part(s){}{})", std::get<0>(key), std::get<1>(key), off,
+					flag ? ", the skin's own switch" : "", culled ? ", the shape hidden" : "");
+			if (!std::get<2>(key) && now - last[std::get<0>(key)] > 10s) {
+				last[std::get<0>(key)] = now;
+				g_redrawIn[std::get<0>(key)] = 5;
+			}
+		}
+		// the menu's choice changed: seen at once
+		static int  way = Settings::Get().bodyUnder;
+		static int  bounce = Settings::Get().bodyBounce;
+		if (way != Settings::Get().bodyUnder || bounce != Settings::Get().bodyBounce) {
+			way = Settings::Get().bodyUnder;
+			bounce = Settings::Get().bodyBounce;
+			for (auto& [key, patch] : g_patches)
+				if (!std::get<2>(key))
+					g_redrawIn[std::get<0>(key)] = 1;
+		}
+		HoldBodies();  // 0.36.1
+		if (g_redrawIn.empty())
+			return;
+		std::vector<std::pair<RE::FormID, RE::FormID>> again;
+		for (auto it = g_redrawIn.begin(); it != g_redrawIn.end();) {
+			if ((it->second -= a_frames) > 0) {
+				++it;
+				continue;
+			}
+			for (auto& [key, patch] : g_patches)
+				if (std::get<0>(key) == it->first && !std::get<2>(key) && patch.geom) {
+					patch.stale = true;
+					again.emplace_back(std::get<0>(key), std::get<1>(key));
+				}
+			it = g_redrawIn.erase(it);
+		}
+		for (auto& [who, what] : again) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(who);
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(what);
+			if (!actor || !armor || !actor->Is3DLoaded())
+				continue;
+			ForEachArmorGeometry(
+				actor, armor, [&](RE::BSGeometry* g) {
+					if (auto* t = Find(g))
+						t->dentKey = kWaiting;
+				},
+				false);
+			if (g_localReady)
+				g_localReady(who, what);
+			if (Settings::Get().debugLog)
+				logger::info("own body: {} under {}: made again after a change of equipment or of setting", actor->GetDisplayFullName(), armor->GetName());
+		}
+	}
+
 	void Housekeeping()
 	{
 		std::erase_if(g_cutActors, [](RE::FormID a_id) {
@@ -3343,9 +4251,63 @@ namespace PAD::Cut
 		});
 		std::erase_if(g_decisions, gone);
 		std::erase_if(g_tears, gone);
-		std::erase_if(g_patches, [](const auto& e) { return !e.second.geom || !e.second.geom->parent || !e.second.geom->parent->parent; });
+		// 0.30.10: the game hangs an armour made of one 3D shape
+		// right on the body, with no node of its own (OVR Rogue Asgard Main), and the body lent under it hung there too: it stayed when the armour went
+		std::vector<std::tuple<RE::Actor*, RE::TESObjectARMO*, bool>> orphans;
+		std::unordered_set<RE::Actor*>                                wearers;
+		if (auto* player = RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded())
+			wearers.insert(player);
+		for (auto& [key, patch] : g_patches) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(std::get<0>(key));
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(std::get<1>(key));
+			if (!actor || !armor || !actor->Is3DLoaded())
+				continue;
+			wearers.insert(actor);
+			bool there = false;
+			ForEachArmorGeometry(actor, armor, [&](RE::BSGeometry*) { there = true; }, std::get<2>(key));
+			if (!there)
+				orphans.emplace_back(actor, armor, std::get<2>(key));
+		}
+		for (auto& [actor, armor, first] : orphans) {
+			logger::info("own body: {} no longer wears {}: the body lent under it is taken off", actor->GetDisplayFullName(), armor->GetName());
+			TakeBody(actor, armor, first);
+		}
+		// 0.32.5: a lent body whose armour 3D was made again is dropped here.
+		// What it hid of the armour's own skin is shown again, and the piece is drawn again at the next look (BodyChanged)
+		std::erase_if(g_patches, [](const auto& e) {
+			if (e.second.geom && e.second.geom->parent && e.second.geom->parent->parent)
+				return false;
+			for (auto& h : e.second.hidden)
+				if (h && h->GetAppCulled())
+					h->SetAppCulled(false);
+			g_lostBodies.insert({ std::get<0>(e.first), std::get<1>(e.first) });
+			return true;
+		});
+		// ... and any of ours that nobody remembers
+		std::unordered_set<const RE::BSGeometry*> known;
+		for (auto& [key, patch] : g_patches)
+			known.insert(patch.geom.get());
+		for (auto* actor : wearers)
+			for (const bool first : { false, true }) {
+				auto* root = first && !actor->IsPlayerRef() ? nullptr : actor->Get3D(first);
+				if (!root)
+					continue;
+				std::vector<RE::NiPointer<RE::BSGeometry>> lost;
+				RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* g) {
+					if (g->name == kOwnBodyName && !known.contains(g))
+						lost.emplace_back(g);
+					return RE::BSVisit::BSVisitControl::kContinue;
+				});
+				for (auto& g : lost) {
+					if (g->parent)
+						g->parent->DetachChild2(g.get());
+					g_oldPatches.emplace_back(now, Patch{ g });
+				}
+				if (!lost.empty())
+					logger::info("own body: {}: {} forgotten piece(s) of lent body taken off", actor->GetDisplayFullName(), lost.size());
+			}
 
-		// 0.27.8 (his F10 of the 0.27.7: the card's memory went from 4.9 to 6.5 GB of 6.8 in a fight): what our own copies
+		// 0.27.8: what our own copies
 		// hold on the card, every 30 s, for the log (each GPU list counted once)
 		static auto told = now;
 		if (Settings::Get().debugLog && now - told > 30s) {
@@ -3637,8 +4599,271 @@ namespace PAD::Cut
 		});
 	}
 
+	// ---------------------------------------------------------------- 0.30.4: weapons hung on bones (BonedCore.h)
+	namespace
+	{
+		struct BonedPart
+		{
+			BowCut                         cut;  // its 3D part, the game's lists, ours
+			std::shared_ptr<Mesh>          m;
+			std::shared_ptr<Local::Source> src;
+		};
+		struct BonedWeapon
+		{
+			std::uint32_t          number = 0, askedFresh = 0;
+			std::vector<BonedPart> parts;
+			Boned::Ask             ask;
+			Rule::D3               grip;
+			RE::NiPointer<RE::NiAVObject> end;  // the bone at the far end
+			std::uint64_t          ready = 0, done = 0;
+			bool                   busy = false;
+		};
+		std::map<std::tuple<RE::FormID, RE::FormID, int>, BonedWeapon> g_boned;
+		std::uint32_t                                                  g_bonedNumber = 0;
+
+		std::string BoneName(const RE::NiAVObject* a_bone) { return a_bone ? Lower(a_bone->name.c_str()) : std::string(); }
+
+		void PutBackBoned(BonedWeapon& a_w)
+		{
+			for (auto& p : a_w.parts)
+				if (p.cut.shown)
+					PutBack(p.cut);
+		}
+
+		// its parts read, its bones ranked, where the hand holds it at rest
+		bool ReadBoned(BonedWeapon& o_w, const std::vector<RE::BSGeometry*>& a_shapes, RE::NiAVObject* a_root, const char* a_name)
+		{
+			o_w.ask.kind = BonedKind(a_root);
+			std::unordered_set<const RE::NiAVObject*> mine;
+			for (auto* g : a_shapes) {
+				auto* skin = g->GetGeometryRuntimeData().skinInstance.get();
+				for (std::uint32_t b = 0; b < skin->skinData->GetBoneCount(); ++b)
+					if (skin->bones[b])
+						mine.insert(skin->bones[b]);
+			}
+			std::unordered_map<const RE::NiAVObject*, int> rank;
+			int                                            least = 255;
+			for (auto* b : mine) {
+				int k = 0;
+				for (auto* up = b->parent; up; up = up->parent) {
+					k += mine.contains(up) ? 1 : 0;
+					if (up == a_root)
+						break;
+				}
+				rank[b] = k;
+				o_w.ask.most = (std::max)(o_w.ask.most, k);
+				least = (std::min)(least, k);
+			}
+			if (o_w.ask.most > 200)
+				return false;
+			bool held = false, neck = false;
+			for (auto* g : a_shapes) {
+				auto*       skin = g->GetGeometryRuntimeData().skinInstance.get();
+				auto*       parts = skin->skinPartition.get();
+				BonedPart   p;
+				p.m = std::make_shared<Mesh>();
+				const char* why = ReadMesh(g, skin, parts, *p.m);
+				auto*       list = why ? nullptr : parts->partitions[0].buffData;
+				if (!why && list->vertexDesc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION) != 0)
+					why = "unknown vertex format";
+				const std::size_t bytes = why ? 0 : static_cast<std::size_t>(parts->vertexCount) * list->vertexDesc.GetSize();
+				for (std::uint32_t j = 1; !why && j < parts->numPartitions; ++j)
+					if (auto* o = parts->partitions[j].buffData; o->vertexDesc.GetSize() != list->vertexDesc.GetSize() || (o->rawVertexData != list->rawVertexData && std::memcmp(o->rawVertexData, list->rawVertexData, bytes) != 0))
+						why = "its partitions hold different vertices";
+				if (why) {
+					logger::info("boned: '{}' of {} keeps its shape: {}", g->name.c_str(), a_name, why);
+					continue;
+				}
+				p.src = std::make_shared<Local::Source>();
+				auto& m = p.src->mesh;
+				m.stride = list->vertexDesc.GetSize();
+				std::memcpy(&m.desc, &list->vertexDesc, sizeof(m.desc));
+				m.raw.assign(list->rawVertexData, list->rawVertexData + bytes);
+				for (auto& t : p.m->tris)
+					m.part.push_back(static_cast<std::uint32_t>(m.tris.size())), m.tris.push_back({ t[0], t[1], t[2] });
+				for (auto& q : p.m->pos)
+					p.src->pos.emplace_back(q);
+				p.src->name = Lower(g->name.c_str());
+				const std::string tex = DiffuseOf(g);  // as Rigid.cpp Read: the blood laid over it takes no nick
+				p.src->skin = tex.empty() ? p.src->name.find("blood") != std::string::npos :
+				                            tex.find("\\blood\\") != std::string::npos || tex.find("bloodedge") != std::string::npos || tex.find("bloodhitdecals") != std::string::npos;
+				std::vector<std::uint8_t> ranks(skin->skinData->GetBoneCount(), 0);
+				for (std::uint32_t b = 0; b < ranks.size(); ++b) {
+					auto* bone = skin->bones[b];
+					if (!bone)
+						continue;
+					ranks[b] = static_cast<std::uint8_t>(rank[bone]);
+					const auto rest = skin->skinData->GetBoneData()[b].skinToBone.Invert();
+					if (!held && rank[bone] == least) {
+						o_w.grip = Rule::D3(rest * (bone->world.Invert() * a_root->world.translate));
+						held = true;
+					}
+					if (!neck && rank[bone] == (std::max)(0, o_w.ask.most - 1)) {
+						o_w.ask.neck = Rule::D3(rest.translate);
+						neck = true;
+					}
+					if (!o_w.end && rank[bone] == o_w.ask.most)
+						o_w.end.reset(bone);
+				}
+				o_w.ask.rank.push_back(std::move(ranks));
+				p.cut = { RE::NiPointer<RE::BSGeometry>(g), RE::NiPointer<RE::NiSkinPartition>(parts), nullptr };
+				o_w.parts.push_back(std::move(p));
+			}
+			return !o_w.parts.empty();
+		}
+	}
+
+	std::vector<RE::BSGeometry*> BonedShapes(RE::NiAVObject* a_root)
+	{
+		std::vector<RE::BSGeometry*> out;
+		if (a_root)
+			RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* g) {
+				auto& rd = g->GetGeometryRuntimeData();
+				auto* skin = rd.skinInstance.get();
+				if (skin && skin->skinData && skin->bones && skin->skinPartition && !netimmerse_cast<RE::BSDynamicTriShape*>(g) && !g->GetAppCulled() && g->name != kOwnBodyName &&
+					netimmerse_cast<RE::BSLightingShaderProperty*>(rd.shaderProperty.get()) && !IsCollisionShape(g))
+					out.push_back(g);
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+		return out;
+	}
+
+	int BonedKind(RE::NiAVObject* a_root)
+	{
+		const auto shapes = BonedShapes(a_root);
+		for (auto* g : shapes) {
+			auto* skin = g->GetGeometryRuntimeData().skinInstance.get();
+			for (std::uint32_t b = 0; b < skin->skinData->GetBoneCount(); ++b) {
+				const auto n = BoneName(skin->bones[b]);
+				if (n.starts_with("whip"))
+					return Boned::kWhip;
+				if (n.starts_with("flail"))
+					return Boned::kFlail;
+			}
+		}
+		return shapes.empty() ? -1 : static_cast<int>(Boned::kStraight);
+	}
+
+	void TakeBoned(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, int a_view)
+	{
+		if (g_boned.empty())
+			return;
+		if (auto it = g_boned.find({ a_actor->GetFormID(), a_weapon->GetFormID(), a_view }); it != g_boned.end()) {
+			PutBackBoned(it->second);
+			g_boned.erase(it);
+		}
+	}
+
+	bool ShowBoned(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, RE::NiAVObject* a_root, int a_view, const Weapon::Ask& a_ask, std::uint32_t a_freshKey)
+	{
+		// forgotten: those no longer in a scene
+		std::erase_if(g_boned, [](auto& e) {
+			const bool gone = std::ranges::all_of(e.second.parts, [](auto& p) { return !p.cut.geom || !p.cut.geom->parent; });
+			if (gone)
+				for (auto& p : e.second.parts)
+					Retire(std::move(p.cut.shown));
+			return gone;
+		});
+		const auto key = std::tuple(a_actor->GetFormID(), a_weapon->GetFormID(), a_view);
+		const auto shapes = BonedShapes(a_root);
+		auto       it = g_boned.find(key);
+		if (it != g_boned.end() && !std::ranges::all_of(it->second.parts, [&](auto& p) { return std::ranges::find(shapes, p.cut.geom.get()) != shapes.end(); })) {
+			PutBackBoned(it->second);  // another 3D (equipped again, a reload)
+			g_boned.erase(it);
+			it = g_boned.end();
+		}
+		if (it == g_boned.end()) {
+			static std::unordered_set<RE::FormID> refused;
+			if (refused.contains(a_weapon->GetFormID()))
+				return true;
+			BonedWeapon w;
+			if (!ReadBoned(w, shapes, a_root, a_weapon->GetName())) {
+				refused.insert(a_weapon->GetFormID());
+				logger::info("boned: {} cannot be marked - it still wears down", a_weapon->GetName());
+				return true;
+			}
+			w.number = ++g_bonedNumber;
+			static std::unordered_set<RE::FormID> told;
+			if (told.insert(a_weapon->GetFormID()).second)
+				logger::info("boned: {}: {}, {} part(s), {} rank(s) of bones", a_weapon->GetName(), w.ask.kind == Boned::kWhip ? "a whip" : w.ask.kind == Boned::kFlail ? "a flail" : "a claw or the like", w.parts.size(), w.ask.most + 1);
+			it = g_boned.emplace(key, std::move(w)).first;
+		}
+		auto&         st = it->second;
+		const bool    ours = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate();
+		const float   wearStep = ours ? 4.0f : 10.0f, spellStep = ours ? 2.0f : 5.0f;  // as Rigid.cpp
+		std::uint64_t print = (static_cast<std::uint64_t>(a_ask.wear / wearStep) * 2 + (a_ask.broken ? 1 : 0) + 1) * 977 +
+		                      (static_cast<std::uint64_t>(a_ask.heat / spellStep) + static_cast<std::uint64_t>(a_ask.eaten / spellStep) * 64 + static_cast<std::uint64_t>(a_ask.arc / spellStep) * 4096) * 1000003;
+		if (st.done == print)
+			return true;
+		if (st.busy || (!ours && !a_ask.broken && st.done && Watch::Strained()))
+			return false;
+		Local::Ask ask;
+		for (auto& p : st.parts)
+			ask.parts.push_back({ p.src, {} });
+		ask.weapon = a_ask;
+		ask.weapon->grip = st.grip;
+		ask.boned = st.ask;
+		ask.memory = std::make_shared<Local::Memory>();
+		ask.rank = a_actor->IsPlayerRef() ? 0 : ours ? 1 : 2;
+		ask.fresh = !(a_view & 1) && a_freshKey && a_freshKey != st.askedFresh;
+		st.askedFresh = a_freshKey;
+		st.busy = true;
+		Local::Submit(std::move(ask), [key, print, number = st.number](std::shared_ptr<Local::Answer> a_answer, double a_ms) {
+			auto found = g_boned.find(key);
+			if (found == g_boned.end() || found->second.number != number)
+				return;
+			auto& mine = found->second;
+			mine.busy = false;
+			auto actor = RE::TESForm::LookupByID<RE::Actor>(std::get<0>(key));
+			auto item = RE::TESForm::LookupByID(std::get<1>(key));
+			if (!actor || !item || !actor->Is3DLoaded() || std::ranges::any_of(mine.parts, [](auto& p) { return !p.cut.geom->parent; }))
+				return;  // asked again when it is there
+			mine.done = print;
+			int                     made = 0;
+			std::vector<FallenPart> fallen;
+			for (std::size_t i = 0; a_answer && i < mine.parts.size() && i < a_answer->parts.size(); ++i) {
+				auto&       p = mine.parts[i];
+				const auto& out = a_answer->parts[i];
+				auto*       skin = p.cut.geom->GetGeometryRuntimeData().skinInstance.get();
+				if (!skin || (skin->skinPartition.get() != p.cut.original.get() && skin->skinPartition.get() != p.cut.shown.get()))
+					continue;  // another mod gave it other lists: theirs stay
+				RE::NiPointer<RE::NiSkinPartition> now;
+				if (out.touched) {
+					const auto& mesh = out.r.mesh;
+					now = NewLists(p.cut.original.get(), *p.m, mesh.raw, mesh.stride, mesh.tris, mesh.part, nullptr, mesh.desc);
+					if (!now) {
+						logger::warn("boned: '{}': its lists could not be made: {} - left as it is", p.cut.geom->name.c_str(), g_why);
+						continue;
+					}
+					++made;
+					if (!out.falls.empty()) {
+						auto       tris = out.falls;
+						const auto raw = Compact(mesh, tris);
+						if (auto bit = NewLists(p.cut.original.get(), *p.m, raw, mesh.stride, tris, out.fallsPart, nullptr, mesh.desc))
+							fallen.push_back({ p.cut.geom, bit });
+					}
+				}
+				skin->skinPartition = now ? now : p.cut.original;
+				Retire(std::move(p.cut.shown));
+				p.cut.shown = now;
+			}
+			if (!fallen.empty()) {
+				const auto at = mine.end ? mine.end->world.translate : actor->GetPosition();
+				Piece::Drop(actor, fallen, at, RE::NiPoint3(0.0f, 0.0f, 0.15f), Material::kMetal, std::get<1>(key));
+				Feel::Bits(actor, Material::kMetal, at);
+			}
+			if (Settings::Get().debugLog)
+				logger::info("boned: {} of {}{}: worked out in {:.1f} ms, {} part(s) changed{}", item->GetName(), actor->GetDisplayFullName(), (std::get<2>(key) & 1) ? " (first person)" : (std::get<2>(key) & 2) ? " (left hand)" : "",
+					a_ms, made, !a_answer ? " - FAILED" : !fallen.empty() ? ", its far end falls" : "");
+		});
+		return true;
+	}
+
 	void ClearBows()
 	{
+		for (auto& [key, w] : g_boned)
+			PutBackBoned(w);
+		g_boned.clear();
 		for (auto& c : g_styled)
 			PutBack(c);
 		g_styled.clear();

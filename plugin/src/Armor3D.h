@@ -2,10 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "Rule.h"
+
 #include <unordered_set>
 
 namespace PAD
 {
+	// 0.31.1: whether a mark kept on a_name belongs to this bone (FSMP gives its own bones another number each time a piece is put on)
+	inline bool OnBone(const RE::NiAVObject* a_bone, const RE::BSFixedString& a_name)
+	{
+		return a_bone->name == a_name || (a_bone->name.c_str() && a_name.c_str() && Rule::SameBone(a_bone->name.c_str(), a_name.c_str()));
+	}
+
 	// the piece of the actor's own body shown where a part came off (0.9.4): hung under the armour's 3D, never part of it
 	inline constexpr const char* kOwnBodyName = "PAD own body";
 
@@ -31,7 +39,7 @@ namespace PAD
 		}
 	}
 
-	// 0.23.0 (his captures of the 0.22.0: a lent forearm or hand hanging beside the real one): the actor's own bones by name. The game's search by name goes
+	// 0.23.0: the actor's own bones by name. The game's search by name goes
 	// through all its 3D, and worn models bring still copies of the bones they use: it could give one of those. Worn models and ours are left out
 	class Bones
 	{
@@ -70,7 +78,7 @@ namespace PAD
 		}
 	};
 
-	// 0.25.0 (his log: "Bandit Chief has no bone 'VaginaB1' - the part stays on"; a woman's body of 3BA has bones that not every skeleton has): what hangs on
+	// 0.25.0: what hangs on
 	// a bone that is missing follows the nearest one that is there, at its place of rest. Null: none is there at all
 	inline RE::NiAVObject* RestBone(const Bones& a_bones, RE::NiSkinInstance* a_skin, std::uint32_t a_which)
 	{
@@ -108,6 +116,31 @@ namespace PAD
 		return made;
 	}
 
+	// 0.30.8: the parts of a skin carry a body slot, and the game switches off, at each
+	// change of equipment, those whose slot another piece wears: the lent forearm (slot 32, the body's) under a gauntlet. Ours get a slot that no
+	// piece has, and stay drawn. a_of: the loaded model's own, never written. How many had been switched off
+	inline int StayDrawn(RE::NiSkinInstance* a_skin, const RE::NiSkinInstance* a_of)
+	{
+		constexpr std::uint16_t kNoSlot = 0xFFFE;
+		auto*                   parts = netimmerse_cast<RE::BSDismemberSkinInstance*>(a_skin);
+		if (!parts)
+			return 0;
+		auto& rd = parts->GetRuntimeData();
+		if (auto* of = netimmerse_cast<const RE::BSDismemberSkinInstance*>(a_of); !rd.partitions || (of && of->GetRuntimeData().partitions == rd.partitions)) {
+			static bool told = false;
+			if (rd.partitions && !std::exchange(told, true))
+				logger::warn("own body: its parts are the loaded model's own - the game may switch them off");
+			return 0;
+		}
+		int off = 0;
+		for (std::int32_t j = 0; j < rd.numPartitions && j < 64; ++j) {
+			off += rd.partitions[j].visible ? 0 : 1;
+			rd.partitions[j].visible = true;
+			rd.partitions[j].slot = kNoSlot;
+		}
+		return off;
+	}
+
 	// 0.23.0: of a model bound to the actor's bones, only its shapes: its own bones would be found in the actor's place
 	inline void OnlyShapes(RE::NiNode* a_model)
 	{
@@ -131,25 +164,6 @@ namespace PAD
 		}
 	}
 
-	// whether a_armor's 3D on a_actor carries HDT-SMP / FSMP physics (the "HDT Skinned Mesh Physics Object" mark on the
-	// armour's root, as FSMP reads it)
-	inline bool IsPhysicsArmor(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
-	{
-		if (!a_actor || !a_armor)
-			return false;
-		static const RE::BSFixedString kMark{ "HDT Skinned Mesh Physics Object" };
-		bool found = false;
-		for (auto arma : a_armor->armorAddons) {
-			if (!arma || found)
-				continue;
-			a_actor->VisitArmorAddon(a_armor, arma, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
-				if (!a_firstPerson && a_obj.GetExtraData(kMark))
-					found = true;
-			});
-		}
-		return found;
-	}
-
 	// hair, long hair, amulet, ring, circlet, ears only: never worn down, cut, torn or chipped (step 16: a wig's strands
 	// on the shoulders made "pauldrons", hair counted as cloth got torn, amulets got chipped)
 	inline bool IsHairOrJewellery(const RE::TESObjectARMO* a_armor)
@@ -162,7 +176,7 @@ namespace PAD
 		const auto mask = static_cast<std::uint32_t>(a_armor->GetSlotMask().underlying());
 		if (mask == 0 || (mask & ~kOnly) != 0)
 			return false;
-		// 0.21.0 (his test of the 0.20.1: "the iron or the dragon helmet could not be broken"): the game's open helmets sit on the hair's and
+		// 0.21.0: the game's open helmets sit on the hair's and
 		// the circlet's places only, as a wig does, and were taken for hair since the 0.7.9. A helmet, or a hood by its name, is not
 		if (!(mask & (static_cast<std::uint32_t>(S::kHair) | static_cast<std::uint32_t>(S::kCirclet))))
 			return true;
@@ -180,7 +194,7 @@ namespace PAD
 		return !(a_armor->HasKeywordString("ClothingHead") && says({ "hood", "hat", "cap", "cowl", "coif", "helm", "mask" }));
 	}
 
-	// 0.15.4 (seen in his game, 10/12): an object worn for the body, not an armour - GT Softbody's invisible
+	// 0.15.4: an object worn for the body, not an armour - GT Softbody's invisible
 	// "HDTSMPObjectBase" (HDT SMP Object - Simple.esp: the body's soft physics), The New Gentleman's "TNG GenitalCover"...
 	// It was worn down and "destroyed", which took the body's physics off. Never worn down, cut, listed or destroyed:
 	// a non-playable object, one with no name, or one whose name or plugin says it is a body object.

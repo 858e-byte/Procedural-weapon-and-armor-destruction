@@ -7,8 +7,11 @@
 // pose with the inverse of that bone's skinToBone: the same space as ModelPosition in the shader.
 #include "Wear.h"
 
+#include "Kit.h"
+
 #include "Armor3D.h"
 #include "Exclusions.h"
+#include "CompatCore.h"
 #include "Cut.h"
 #include "Grade.h"
 #include "Element.h"
@@ -18,8 +21,10 @@
 #include "Material.h"
 #include "Piece.h"
 #include "Rating.h"
+#include "React.h"
 #include "Spots.h"
 #include "Hair.h"
+#include "Zones.h"
 #include "Ward.h"
 #include "Rigid.h"
 #include "Weapons.h"
@@ -27,7 +32,9 @@
 #include "SaveFormat.h"
 #include "Settings.h"
 #include "Text.h"
+#include "Watch.h"
 #include "UnderBody.h"
+#include "UnderLay.h"
 
 #include <set>
 #include <mutex>
@@ -89,7 +96,9 @@ namespace PAD::Wear
 		{
 			const auto& s = Settings::Get();
 			Cut::Look   l;
-			if (s.underBody && a_actor && a_armor && a_actor->Is3DLoaded()) {
+			// 0.31.3: the hand hangs on the
+			// actor, not on the piece; one asked for a piece no longer worn stayed under the next gloves. Only for a piece worn now
+			if (s.underBody && a_actor && a_armor && a_actor->Is3DLoaded() && IsWornPiece(a_actor, a_armor)) {
 				const PieceKind     kind = KindOf(a_armor);
 				const std::uint32_t bits = kind == kKindHands ? (Cut::kLeftArm | Cut::kRightArm) : kind == kKindFeet ? (Cut::kLeftLeg | Cut::kRightLeg) : 0u;
 				if (bits && (a_st.broken & bits) && UnderBody::Show(a_actor, a_armor, kind == kKindFeet))
@@ -215,6 +224,12 @@ namespace PAD::Wear
 			std::uint32_t bare = 0;                 // Cut::Zone bits broken off
 			float         damage[kKindCount]{};     // worn, not destroyed pieces: their wear (0..100), by kind
 			std::vector<Cut::Dent> holes;           // 0.10.0: where the pieces are open
+			struct Piece
+			{
+				std::uint32_t          broken = 0;
+				std::vector<Cut::Dent> holes;
+			};
+			std::unordered_map<RE::FormID, Piece> pieces;  // 0.30.6: the same, piece by piece (OpenAt)
 		};
 		std::mutex                             g_bareLock;
 		std::unordered_map<RE::FormID, Prot> g_bare;
@@ -351,7 +366,7 @@ namespace PAD::Wear
 			return left;
 		}
 
-		// 0.18.0 (his test of the 0.17.7: "it seems to work for my player only"): enemies take a few blows only before they die
+		// 0.18.0: enemies take a few blows only before they die
 		float EnemyMult(RE::Actor* a_victim) { return !a_victim || a_victim->IsPlayerRef() || a_victim->IsPlayerTeammate() ? 1.0f : Settings::Get().enemyMult; }
 
 		// how little a piece suffers: the wearer's armour skill, the piece's rating, the wearer's level (1 = all of it)
@@ -488,7 +503,7 @@ namespace PAD::Wear
 				const auto boneData = skin->skinData->GetBoneData();
 				for (auto it = a_st.hits.rbegin(); it != a_st.hits.rend() && o_used < Render::kMaxHits; ++it) {
 					for (std::uint32_t j = 0; j < nb; ++j) {
-						if (!skin->bones[j] || skin->bones[j]->name != it->bone)
+						if (!skin->bones[j] || !OnBone(skin->bones[j], it->bone))
 							continue;
 						const RE::NiTransform toMesh = boneData[j].skinToBone.Invert();
 						put(toMesh * it->local, it->radius, toMesh.rotate * it->swingLocal, it->strength, toMesh.rotate * it->dirLocal * -1.0f,
@@ -523,7 +538,7 @@ namespace PAD::Wear
 
 		constexpr std::uint32_t kSplit = 0x300u;  // PieceState::broken: a half of the helmet is gone
 
-		// 0.24.0 (his wish): a helmet splits a little before the end (fHelmetSplitAt); what is left of it falls at 100. Every other piece: at 100, once
+		// 0.24.0: a helmet splits a little before the end (fHelmetSplitAt); what is left of it falls at 100. Every other piece: at 100, once
 		bool Gives(RE::Actor* a_victim, RE::TESObjectARMO* a_armor, const PieceState& a_st)
 		{
 			const auto& s = Settings::Get();
@@ -557,8 +572,8 @@ namespace PAD::Wear
 					}
 				}
 			}
-			// 0.17.0 (plan 2, point 43; his wish: "the ejection is not immersive"): the piece stays on, in ruins
-			// 0.28.2 (his wish: "everything must be able to be destroyed"): a piece in which nothing can break (no part comes off, no split,
+			// 0.17.0: the piece stays on, in ruins
+			// 0.28.2: a piece in which nothing can break (no part comes off, no split,
 			// no hole can open) falls whole instead of staying on unchanged
 			if (s.ruin && !half && Ruinable(a_victim, a_armor) && Ruin(a_victim, a_armor, a_st, a_centre, a_dir))
 				return;
@@ -604,6 +619,7 @@ namespace PAD::Wear
 				eq->UnequipObject(a_victim, a_armor);
 			}
 			TellPiece(a_victim, "Destroyed", a_armor->GetName());
+			React::OnBroke(a_victim, a_armor, KindOf(a_armor), React::Broke::kGone);
 			BreakFeel(a_victim, a_armor, KindOfClass(a_st.material), a_centre);
 			if (s.debugLog)
 				logger::info("destroyed: {} / {}: {} part(s) falling, {}", a_victim->GetDisplayFullName(), a_armor->GetName(), parts.size(),
@@ -641,6 +657,7 @@ namespace PAD::Wear
 				a_st.zoneDamage[z] = 100.0f;
 				Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
 				TellPiece(a_victim, "BrokenOff", Text::Zone(z));
+				React::OnBroke(a_victim, a_armor, KindOf(a_armor), React::Broke::kPart, z);
 				BreakFeel(a_victim, a_armor, KindOfClass(a_st.material), a_centre);
 				if (Settings::Get().debugLog)
 					logger::info("pair: {} / {}: {} came off alone", a_victim->GetDisplayFullName(), a_armor->GetName(), Cut::ZoneName(zone));
@@ -653,10 +670,10 @@ namespace PAD::Wear
 		// helmet still breaks and falls as before
 		bool Ruinable(RE::Actor* a_victim, RE::TESObjectARMO* a_armor)
 		{
-			// gauntlets and boots too: when no side can come off alone (the rule keeps it: nothing under it without bUnderBody,
-			// seen on 9 of 9 pairs of his mods, 11/12), the pair stays on in ruins instead of vanishing whole
-			if (!a_victim || !a_armor || !a_victim->Is3DLoaded() || a_victim->IsDead() || KindOf(a_armor) == kKindShield)
-				return false;
+			// gauntlets and boots too: when no side can come off alone
+			// the pair stays on in ruins instead of vanishing whole
+			if (!a_victim || !a_armor || !a_victim->Is3DLoaded() || a_victim->IsDead() || KindOf(a_armor) == kKindShield || Cut::LeftWhole(a_victim, a_armor))
+				return false;  // 0.36.3: left whole for its physics: it falls whole
 			bool skinned = false;
 			ForEachGeometry(a_victim, a_armor, [&](RE::BSGeometry* g) {
 				std::uint32_t nb = 0;
@@ -689,6 +706,7 @@ namespace PAD::Wear
 				if (!parts.empty())
 					Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
 				TellPiece(a_victim, "Split", a_armor->GetName());
+				React::OnBroke(a_victim, a_armor, kKindHead, React::Broke::kPart);
 				BreakFeel(a_victim, a_armor, KindOfClass(a_st.material), a_centre);
 				if (s.debugLog)
 					logger::info("ruin: {} / {}: split, the {} half {}", a_victim->GetDisplayFullName(), a_armor->GetName(), rightSide ? "right" : "left",
@@ -716,7 +734,7 @@ namespace PAD::Wear
 				Piece::Drop(a_victim, parts, a_centre, a_dir, KindOfClass(a_st.material), a_armor->GetFormID());
 				++fell;
 			}
-			// 1b. 0.28.2 (his test of the 0.28.1: "the breastplate itself never came off"): a cuirass of plates (metal, leather) splits
+			// 1b. 0.28.2: a cuirass of plates (metal, leather) splits
 			// down the front; the half on the struck side falls, the back, the straps and the other half stay on
 			const char* chest = "";
 			if (s.chestSplit && KindOf(a_armor) == kKindBody && a_st.material < 1.5f && !(a_st.broken & (kChestLeft | kChestRight))) {
@@ -779,6 +797,7 @@ namespace PAD::Wear
 			a_st.dentKey = a_st.freshKey = ++g_dentSerial;
 			a_st.struckMs = 0;
 			TellPiece(a_victim, "Ruined", a_armor->GetName());
+			React::OnBroke(a_victim, a_armor, KindOf(a_armor), React::Broke::kRuin);
 			BreakFeel(a_victim, a_armor, KindOfClass(a_st.material), a_centre);
 			if (s.debugLog)
 				logger::info("ruin: {} / {}: stays on in ruins, {} part(s) fell, {} hole site(s){}", a_victim->GetDisplayFullName(), a_armor->GetName(), fell, holes, chest);
@@ -794,8 +813,8 @@ namespace PAD::Wear
 			return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 		}
 
-		// 0.27.8 (his log of the 0.27.7: in a fight of five, the check ran five to ten times a second, 12 to 21 ms each, all on
-		// the game's thread): after an ordinary blow it runs at most four times a second; what asked meanwhile is done at the
+		// 0.27.8
+		// after an ordinary blow it runs at most four times a second; what asked meanwhile is done at the
 		// next turn (Render asks again). A part that breaks, comes loose or a piece destroyed is still shown at once
 		constexpr std::int64_t kRebuildGapMs = 250;
 		std::int64_t           g_lastRebuildMs = 0;
@@ -825,12 +844,13 @@ namespace PAD::Wear
 		return w > 0.0f && a_victim && a_victim->IsPlayerRef() && NowMs() - g_blockStartMs.load() <= static_cast<std::int64_t>(w * 1000.0f);
 	}
 
-	bool SpotOnBody(RE::Actor* a_actor, const RE::NiPoint3& a_toward, bool a_noHead, RE::NiPoint3& o_at, const char** o_part)
+	bool SpotOnBody(RE::Actor* a_actor, const RE::NiPoint3& a_toward, bool a_noHead, RE::NiPoint3& o_at, const char** o_part, std::uint32_t* io_draw)
 	{
 		auto root = a_actor ? a_actor->Get3D(false) : nullptr;
 		if (!root)
 			return false;
-		static std::uint32_t draw = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()) | 1u;
+		static std::uint32_t chance = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()) | 1u;
+		std::uint32_t&       draw = io_draw ? *io_draw : chance;
 		auto at = [&](const char* a_bone, Spots::V& o) {
 			auto b = a_bone ? root->GetObjectByName(a_bone) : nullptr;
 			if (b)
@@ -897,7 +917,58 @@ namespace PAD::Wear
 		return best;
 	}
 
-	void OnBlow(const Blow& a_blow)
+	namespace
+	{
+		// 0.32.0 (idea 2): what a creature's blow is like, by its race (a mod's creatures carry the same words in their races' names):
+		// 1 claws or teeth (three or four cuts side by side), 2 a crushing weight (a giant's club, a mammoth, a dragon: one wide dent), 0 neither
+		int BeastOf(RE::Actor* a_attacker)
+		{
+			auto* race = a_attacker ? a_attacker->GetRace() : nullptr;
+			if (!race || !race->GetFormEditorID())
+				return 0;
+			std::string id = race->GetFormEditorID();
+			std::ranges::transform(id, id.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			for (const char* w : { "giant", "mammoth", "dragon", "lurker", "gargoyle", "centurion", "ogre" })
+				if (id.find(w) != std::string::npos)
+					return 2;
+			for (const char* w : { "werewolf", "werebear", "bear", "troll", "sabrecat", "wolf", "spriggan", "hagraven", "horker", "chaurus", "skeever", "riekling" })
+				if (id.find(w) != std::string::npos)
+					return 1;
+			return 0;
+		}
+
+		void Struck(const Blow& a_blow);
+	}
+
+	// 0.32.0 (idea 2): a creature's blow takes its shape here, then goes on as any blow
+	void OnBlow(const Blow& a_given)
+	{
+		Blow b = a_given;
+		if (!b.test && b.attacker && b.weaponKind != 3)
+			if (auto* who = RE::TESForm::LookupByID<RE::Actor>(b.attacker); who && who != b.victim) {
+				const int beast = BeastOf(who);
+				switch (beast) {
+				case 1:
+					b.weaponKind = 2, b.edge = 0, b.claws = true;
+					break;
+				case 2:
+					b.weaponKind = 1, b.power = !b.blocked, b.force *= 1.3f;  // a power blow's wide dent, and more
+					break;
+				default:
+					break;
+				}
+				if (beast) {
+					static std::unordered_set<RE::FormID> told;
+					if (Settings::Get().debugLog && told.insert(who->GetRace()->GetFormID()).second)
+						logger::info("blow: {} ({}) strikes as {}", who->GetDisplayFullName(), who->GetRace()->GetFormEditorID(), b.claws ? "claws" : "a crushing weight");
+				}
+			}
+		Struck(b);
+	}
+
+	namespace
+	{
+	void Struck(const Blow& a_blow)
 	{
 		if (!a_blow.victim || !a_blow.armor || !a_blow.victim->Is3DLoaded())
 			return;
@@ -927,7 +998,7 @@ namespace PAD::Wear
 		if (bool noWear = false; Exclusions::IsExcluded(a_blow.victim, a_blow.armor, &noWear) && noWear)
 			return;  // excluded in the INI, wear included (step 18)
 
-		// 0.21.0 (his log: two blows 19 000 units away): a place that is nowhere near its wearer is not one. Somewhere on that piece,
+		// 0.21.0: a place that is nowhere near its wearer is not one. Somewhere on that piece,
 		// on the side the blow came from
 		RE::NiPoint3 where = a_blow.position;
 		if (auto* root = a_blow.victim->Get3D(false); root && !(where.GetDistance(root->world.translate) < 260.0f)) {
@@ -945,8 +1016,8 @@ namespace PAD::Wear
 			return;
 		}
 
-		// 0.23.0 (his test: "the damage is always at the same places, hardly a dent or a slash"; his log: melee blows 45 to 117 units from the piece they
-		// struck): such a place is the weapon's, not the armour's. Every one went to the nearest finger or calf, or showed nothing. The blow
+		// 0.23.0
+		// such a place is the weapon's, not the armour's. Every one went to the nearest finger or calf, or showed nothing. The blow
 		// lands on that piece, on the side it came from, at about its height
 		if (!a_blow.placed && !a_blow.zone) {
 			float closest = 1e9f;
@@ -981,7 +1052,7 @@ namespace PAD::Wear
 			}
 		}
 
-		// 0.24.0 (his log of the 0.23.0: 121 blows of 150 on the fingers and the toes, 4 on the cuirass): the place given is the weapon's as it meets
+		// 0.24.0: the place given is the weapon's as it meets
 		// the body's outline, and the hands and feet are what is nearest to it. Most of those blows land where they would: on the side they came
 		// from, by the surface of each part, on the piece worn there. An arrow's place is right; a blocked blow stays on the hands
 		if (!a_blow.placed && !a_blow.zone && !a_blow.test && !a_blow.blocked && a_blow.weaponKind != 3) {
@@ -1109,7 +1180,7 @@ namespace PAD::Wear
 				if (!a_blow.blocked)
 					energy = (std::max)(energy, s.leastSeen * a_blow.force);  // 0.23.0: skill and level slow the wear; what is seen of a blow never goes to nothing
 			}
-			// 0.18.0 (his wish: "I would like even more dents"): a plain blow on metal leaves small dents beside it. Put in before
+			// 0.18.0: a plain blow on metal leaves small dents beside it. Put in before
 			// it: the last of the list is the blow itself
 			if (energy > 0.3f && !a_blow.blocked && a_blow.weaponKind != 3) {  // 0.21.0: leather and cloth too: small cuts
 				static std::mt19937                   rng{ std::random_device{}() };
@@ -1124,8 +1195,21 @@ namespace PAD::Wear
 					AddBlow(st.blows, { h.bone, inv * (a_blow.position + away * (6.5f + 3.0f * u(rng))), h.dirLocal, energy * (st.material < 0.5f ? 0.40f + 0.15f * u(rng) : 0.50f + 0.15f * u(rng)), (st.material < 0.5f ? blade && k % 2 == 0 : blade || k == 0) ? 3.0f : 2.0f }, s.localMaxBlows);  // 0.23.0: a blade slashes metal too; 0.24.0: a mace on leather or fur: one cut, the rest bruises
 				}
 			}
+			// 0.32.0 (idea 2): claws rake: two or three more cuts beside the first, a finger apart, across the way the paw went
+			if (energy > 0.01f && a_blow.claws) {
+				RE::NiPoint3 across = dir.Cross(slid.Length() > 0.5f ? slid : RE::NiPoint3(0, 0, 1));
+				if (across.Length() > 0.1f) {
+					across.Unitize();
+					static std::mt19937 rng{ std::random_device{}() };
+					const int more = 2 + static_cast<int>(rng() % 2);
+					for (int k = 1; k <= more; ++k) {
+						const float off = (k % 2 ? 1.0f : -1.0f) * 1.6f * static_cast<float>((k + 1) / 2);
+						AddBlow(st.blows, { h.bone, inv * (a_blow.position + across * off), dirMark, energy * (0.75f + 0.05f * static_cast<float>(k)), 3.0f }, s.localMaxBlows);
+					}
+				}
+			}
 			if (energy > 0.01f) {
-				AddBlow(st.blows, { h.bone, h.local, dirMark, energy, static_cast<float>(std::clamp(a_blow.weaponKind, 0, 3) + 1) }, s.localMaxBlows);
+				AddBlow(st.blows, { h.bone, h.local, dirMark, energy, static_cast<float>(std::clamp(a_blow.weaponKind, 0, 3) + 1) + (a_blow.weaponKind == 2 ? 0.2f * static_cast<float>(std::clamp(a_blow.edge, 0, 2)) : 0.0f) }, s.localMaxBlows);
 				st.dentKey = ++g_dentSerial;
 				st.freshKey = st.dentKey;
 				st.struckMs = NowMs();
@@ -1167,6 +1251,7 @@ namespace PAD::Wear
 					RE::NiPoint3 centre = bestShoulder ? bestShoulder->world.translate : best->world.translate;
 					Piece::Drop(a_blow.victim, parts, centre, dir, KindOfClass(st.material), a_blow.armor->GetFormID());
 					TellPiece(a_blow.victim, "BrokenOff", Text::Zone(z));
+					React::OnBroke(a_blow.victim, a_blow.armor, KindOf(a_blow.armor), React::Broke::kPart, z);
 					BreakFeel(a_blow.victim, a_blow.armor, KindOfClass(st.material), centre);
 				}
 			} else if (s.hangingParts && (z < 2 || z == 4 || z == 5) && before < s.hangFrom && st.zoneDamage[z] >= s.hangFrom) {
@@ -1244,6 +1329,10 @@ namespace PAD::Wear
 				slid.Length() > 0.5f ? std::format("({:.2f} {:.2f} {:.2f}) {}", slid.x, slid.y, slid.z, a_blow.swingHow) : std::format("none ({})", a_blow.swingHow));
 		if (before < 50.0f && st.damage >= 50.0f && st.damage < 100.0f)
 			TellPiece(a_blow.victim, "Damaged", a_blow.armor->GetName());
+		// 0.32.0 (idea 12): a warning before it gives, for the player's and the followers' pieces only
+		if (s.creakAt > 0.0f && before < s.creakAt && st.damage >= s.creakAt && st.damage < 100.0f && !st.destroyed &&
+			(a_blow.victim->IsPlayerRef() || a_blow.victim->IsPlayerTeammate()))
+			Feel::Play(Feel::Event::kCreak, KindOfClass(st.material), best->world.translate);
 		if (Gives(a_blow.victim, a_blow.armor, st))
 			Destroy(a_blow.victim, a_blow.armor, st, best->world.translate, dir);
 		const auto victim = a_blow.victim;
@@ -1258,12 +1347,13 @@ namespace PAD::Wear
 			Feel::Play(Feel::Event::kBreak, Material::kLeather, bestShoulder ? bestShoulder->world.translate : a_blow.position);
 		}
 	}
+	}  // namespace (Struck)
 
 	namespace
 	{
 		bool Rusts(RE::TESObjectARMO* a_armor);  // below
 
-		// 0.19.0 (his question: "steel may be a conductor?" - it is): how much a piece suffers from each element, by what it is
+		// 0.19.0: how much a piece suffers from each element, by what it is
 		// made of. a_weapon: 4 fire, 5 frost, 6 lightning, 7 acid and poison, 8 decay. Its material keyword says it; a metal
 		// with none counts as steel
 		float ShareOf(RE::TESObjectARMO* a_armor, int a_weapon)
@@ -1443,6 +1533,7 @@ namespace PAD::Wear
 		RE::NiPoint3                          dir(u(rng), u(rng), -0.2f);
 		if (a_caster)
 			dir = a_victim->GetPosition() - a_caster->GetPosition();
+		React::OnElement(a_victim, a_element, dragon);
 		dir.z *= 0.5f;
 		if (dir.Length() < 1.0f)
 			dir = RE::NiPoint3(0.0f, 1.0f, 0.0f);
@@ -1451,7 +1542,7 @@ namespace PAD::Wear
 		const auto         deed = Element::DeedOf(a_element);
 		if (OnShieldElement(a_victim, a_element, deed, energy, dir))
 			return;
-		// 0.21.0 (his wish: weapons that rust, melt and break under the spells they stop): no shield, a weapon raised towards it. It takes
+		// 0.21.0: no shield, a weapon raised towards it. It takes
 		// the spell; half of it still gets to the armour
 		float past = 1.0f;
 		if (s.weaponSpells && deed.weapon >= 4 && a_victim->IsBlocking())
@@ -1476,7 +1567,7 @@ namespace PAD::Wear
 				b.direction = dir;
 				b.power = a_magnitude >= 60.0f;
 				b.force = deed.force * ForceOf(a_element);
-				// 0.20.1 (his wish: the abstract spells of his mods too): how strong the spell is counts, as for fire; it did not
+				// 0.20.1: how strong the spell is counts, as for fire; it did not
 				b.look = s.elementMarks * std::clamp(std::sqrt(energy), 0.7f, 1.6f);
 				b.weaponKind = deed.weapon;
 				b.source = ElementName(a_element);
@@ -1534,7 +1625,7 @@ namespace PAD::Wear
 			if (before < 50.0f && st.damage >= 50.0f && st.damage < 100.0f)
 				TellPiece(a_victim, "Damaged", armor->GetName());
 			Brand(st, { best->name, best->world.Invert() * at, best->world.rotate.Transpose() * dir, force * s.elementMarks, static_cast<float>(deed.weapon + 1) });
-			// 0.24.0 (his wish: acid leaves rust too): around each of its places (Wear.hlsli), and the metals that rust do so a little all over
+			// 0.24.0: around each of its places (Wear.hlsli), and the metals that rust do so a little all over
 			if (deed.weapon == 7 && st.material < 0.5f && s.rust && Rusts(armor))
 				st.rust = (std::min)(0.8f, (std::max)(st.rust, 0.10f) + 0.03f * force);
 			// lightning runs through a metal that carries it: it comes out elsewhere on the piece, weaker
@@ -1643,7 +1734,7 @@ namespace PAD::Wear
 		}
 	}
 
-	// 0.23.0 (his test of the 0.22.0: "(damaged)" stayed on repaired pieces, and after a new start): each copy carried is looked at, worn or not.
+	// 0.23.0: each copy carried is looked at, worn or not.
 	// The game keeps our name in the save: one of ours is known by its words, not only by what this session renamed
 	void SyncNames()
 	{
@@ -1671,7 +1762,7 @@ namespace PAD::Wear
 						st = &it->second;
 					else if (auto k = copy ? g_bag.bag.find(copy) : g_bag.bag.end(); k != g_bag.bag.end() && k->second.form == armor->GetFormID())
 						st = &k->second.state;
-					// 0.27.1 (his test: a holed cuirass named as new; it was under 50): "(damaged)" from 10, what Improve would mend first (Smith.cpp)
+					// 0.27.1: "(damaged)" from 10, what Improve would mend first (Smith.cpp)
 					const std::string want = !s.showStateInName || !st ? "" : st->destroyed || st->ruined ? ours[1] : st->damage >= 10.0f ? ours[0] : "";
 					auto*             text = list->GetByType<RE::ExtraTextDisplayData>();
 					const std::string_view now = text && text->displayName.c_str() ? text->displayName.c_str() : "";
@@ -1721,9 +1812,9 @@ namespace PAD::Wear
 			auto*      sky = RE::Sky::GetSingleton();
 			const bool rain = sky && sky->currentWeather && sky->currentWeatherPct > 0.5f && sky->currentWeather->data.flags.any(RE::TESWeather::WeatherDataFlag::kRainy);
 			std::unordered_map<RE::FormID, float> wet;  // per person: how fast (a second's share of the whole)
-			int                                   can = 0;   // 0.27.1 (his test: "rust does nothing"; nothing in his log): pieces rusting now
+			int                                   can = 0;   // 0.27.1: pieces rusting now
 			for (auto& [key, st] : g_state) {
-				// 0.27.2 (his log: "it rains - 0 piece(s) can rust", everything mended just before): a whole piece rusts too, at about a third of the speed
+				// 0.27.2: a whole piece rusts too, at about a third of the speed
 				if (st.material >= 0.5f || st.destroyed || st.rust >= 1.0f)
 					continue;
 				auto actor = RE::TESForm::LookupByID<RE::Actor>(key.first);
@@ -1803,7 +1894,7 @@ namespace PAD::Wear
 
 	namespace
 	{
-		// 0.27.8 (his log of the 0.27.7: the check took 16 to 20 ms of the game's thread, after every blow): where it goes,
+		// 0.27.8: where it goes,
 		// step by step, for the log
 		struct Laps
 		{
@@ -1830,6 +1921,137 @@ namespace PAD::Wear
 				return out;
 			}
 		};
+
+		// 0.33.0: some bandits and Forsworn come with armour that has already seen fights: marks, holes, now and then a part missing,
+		// never in ruins. The same person is always the same (drawn from their number), whether one goes away and comes back. One person per check
+		std::unordered_set<RE::FormID> g_worn;  // looked at since their 3D is there
+
+		void WornBefore()
+		{
+			const auto& s = Settings::Get();
+			if (s.preWornChance <= 0 || Watch::Strained())
+				return;
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto* pl = RE::ProcessLists::GetSingleton();
+			auto* dh = RE::TESDataHandler::GetSingleton();
+			if (!player || !player->Is3DLoaded() || !pl || !dh)
+				return;
+			static const std::array<RE::TESFaction*, 2> kWho{ dh->LookupForm<RE::TESFaction>(0x1BCC0, "Skyrim.esm"), dh->LookupForm<RE::TESFaction>(0x43599, "Skyrim.esm") };  // bandits, Forsworn
+			std::erase_if(g_worn, [](RE::FormID a_id) {
+				auto a = RE::TESForm::LookupByID<RE::Actor>(a_id);
+				return !a || !a->Is3DLoaded();
+			});
+			for (auto& h : pl->highActorHandles) {
+				auto  ptr = h.get();
+				auto* actor = ptr.get();
+				if (!actor || actor == player || !actor->Is3DLoaded() || actor->IsDead() || g_worn.contains(actor->GetFormID()))
+					continue;
+				if (actor->GetPosition().GetDistance(player->GetPosition()) > 5000.0f)
+					continue;  // later, when it is nearer
+				g_worn.insert(actor->GetFormID());
+				auto* base = actor->GetActorBase();
+				if (!Counts(actor) || actor->IsPlayerTeammate() || !base || base->IsUnique() || !std::ranges::any_of(kWho, [&](auto* f) { return f && actor->IsInFaction(f); }))
+					continue;
+				if (std::ranges::any_of(g_state, [&](const auto& e) { return e.first.first == actor->GetFormID(); }))
+					continue;  // struck already, or from the save
+				std::uint32_t draw = (actor->GetFormID() * 2654435761u) ^ (base->GetFormID() * 40503u) ^ 0x5bd1e995u;
+				const auto    U = [&]() {
+                    draw = draw * 1664525u + 1013904223u;
+                    return static_cast<float>(draw >> 8) / 16777216.0f;
+				};
+				U(), U();
+				if (U() * 100.0f >= static_cast<float>(s.preWornChance))
+					continue;
+				const float how = std::clamp(s.preWornStrength, 0.05f, 1.0f) * (0.35f + 0.65f * U());  // 0..1
+				// the pieces: the cuirass always, the others more often than not
+				std::vector<std::pair<RE::TESObjectARMO*, int>> pieces;  // and the blows found for each
+				std::uint32_t                                   seen = 0;
+				for (std::uint32_t bit = 0; bit < 32; ++bit) {
+					if (seen & (1u << bit))
+						continue;
+					auto* armor = actor->GetWornArmor(static_cast<RE::BGSBipedObjectForm::BipedObjectSlot>(1u << bit));
+					if (!armor)
+						continue;
+					seen |= static_cast<std::uint32_t>(armor->GetSlotMask().underlying());
+					const bool skip = KindOf(armor) != kKindBody && U() > 0.6f;
+					if (skip || IsHairOrJewellery(armor) || IsBodyObject(armor) || KindOf(armor) == kKindShield || !IsWornPiece(actor, armor) || Exclusions::IsLegendary(armor))
+						continue;
+					if (bool noWear = false; Exclusions::IsExcluded(actor, armor, &noWear))
+						continue;
+					pieces.emplace_back(armor, 0);
+				}
+				if (pieces.empty())
+					continue;
+				const int most = 3 + static_cast<int>(how * 9.0f);
+				for (int tries = 0; tries < 50; ++tries) {
+					const float        a = U() * 6.2831853f;
+					const RE::NiPoint3 toward(std::cos(a), std::sin(a), 0.0f);
+					RE::NiPoint3       at;
+					if (!SpotOnBody(actor, toward, false, at, nullptr, &draw))
+						continue;
+					auto* there = PieceAt(actor, at);
+					auto  it = std::ranges::find(pieces, there, &std::pair<RE::TESObjectARMO*, int>::first);
+					if (it == pieces.end() || it->second >= (KindOf(there) == kKindBody ? most : (most + 1) / 2))
+						continue;
+					RE::NiAVObject* bone = nullptr;
+					float           bestD = 18.0f;
+					ForEachGeometry(actor, there, [&](RE::BSGeometry* g) {
+						std::uint32_t nb = 0;
+						if (auto skin = Skin(g, nb))
+							for (std::uint32_t j = 0; j < nb; ++j)
+								if (auto b = skin->bones[j]; b && b->world.translate.GetDistance(at) < bestD) {
+									bestD = b->world.translate.GetDistance(at);
+									bone = b;
+								}
+					});
+					if (!bone)
+						continue;
+					auto& st = g_state[{ actor->GetFormID(), there->GetFormID() }];
+					if (!it->second++) {
+						Tag(st, actor, there);
+						st.material = MaterialOf(there);
+						st.seed = static_cast<float>(there->GetFormID() % 997) * 0.731f;
+						st.damage = 15.0f + 65.0f * how;
+						st.wear = 0.1f + 0.5f * how;
+					}
+					AddBlow(st.blows, { bone->name, bone->world.Invert() * at, bone->world.rotate.Transpose() * (toward * -1.0f), 0.8f + 1.8f * how * (0.5f + U()), U() < 0.6f ? 3.0f : 2.0f }, s.localMaxBlows);
+					st.dentKey = ++g_dentSerial;  // no freshKey: shown as it is, nothing falls and nothing is heard
+				}
+				// a part gone long ago
+				bool lost = false;
+				for (auto& [armor, n] : pieces) {
+					if (!n || KindOf(armor) != kKindBody || U() > 0.15f + 0.6f * how)
+						continue;
+					auto& st = g_state[{ actor->GetFormID(), armor->GetFormID() }];
+					const int first = static_cast<int>(U() * 4.0f);
+					for (int k = 0; k < 4 && !lost; ++k) {
+						const int           z = std::array{ 0, 1, 4, 5 }[static_cast<std::size_t>((first + k) % 4)];
+						const std::uint32_t zone = Cut::Bit(z);
+						const auto          were = st.blows;
+						st.broken |= zone;
+						std::erase_if(st.blows, [&](const Cut::Dent& b) { return Cut::ZoneOfBone(b.bone.c_str()) == zone; });
+						std::vector<Cut::FallenPart> parts;
+						Cut::Apply(actor, armor, LookOf(st, actor, armor), zone, &parts);
+						if (parts.empty()) {
+							st.broken &= ~zone;
+							st.solid |= zone;
+							st.blows = were;
+							continue;
+						}
+						st.zoneDamage[z] = 100.0f;
+						lost = true;
+					}
+				}
+				if (s.debugLog) {
+					std::string what;
+					for (auto& [armor, n] : pieces)
+						if (n)
+							what += std::format("{}{} ({} marks)", what.empty() ? "" : ", ", armor->GetName(), n);
+					logger::info("worn before: {} {:08X}: {:.0f} %, {}{}", actor->GetDisplayFullName(), actor->GetFormID(), how * 100.0f, what.empty() ? "nothing could be marked" : what, lost ? ", a part gone" : "");
+				}
+				return;  // one per check
+			}
+		}
 	}
 
 	void Rebuild()
@@ -1863,6 +2085,8 @@ namespace PAD::Wear
 		lap("body objects");
 		Rusting();
 		lap("rust");
+		WornBefore();
+		lap("worn before");
 		EnchantFade::Tick();
 		lap("enchantment fade");
 		if (Settings::Get().perCopy) {
@@ -1880,10 +2104,13 @@ namespace PAD::Wear
 		lap("copies");
 		auto snap = std::make_shared<Render::Snapshot>();
 		std::unordered_map<RE::FormID, Prot> bare;
+		std::unordered_map<RE::FormID, RE::TESObjectARMO*> wantBody;  // 0.32.0: the worn body piece broken or worn down, per person (UnderLay)
 		std::unordered_map<RE::FormID, std::pair<int, RE::TESObjectARMO*>> hairSide;  // 0.17.6: per person, the half of a worn split helmet that is gone
+		std::vector<Hair::Open> open;  // 0.30.5: the worn helmets, for Dynamic Helmet Hair
 		for (auto it = g_state.begin(); it != g_state.end();) {
 			lap("pieces: the rest");
 			auto actor = RE::TESForm::LookupByID<RE::Actor>(it->first.first);
+			Zones::Learn(actor);  // 0.30.6
 			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(it->first.second);
 			if (!actor || !armor) {
 				it = g_state.erase(it);
@@ -1911,7 +2138,10 @@ namespace PAD::Wear
 				continue;
 			}
 			if (actor->Is3DLoaded()) {
-				if (!(it->second.broken & (Cut::kLeftArm | Cut::kRightArm | Cut::kLeftLeg | Cut::kRightLeg)) || it->second.destroyed)
+				if (!it->second.destroyed && (it->second.broken || it->second.damage >= 25.0f) && armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) && IsWornPiece(actor, armor))
+					wantBody[actor->GetFormID()] = armor;  // 0.32.0
+				// 0.31.3: and as soon as the piece is taken off (its broken state is kept for when it is put on again)
+				if (!(it->second.broken & (Cut::kLeftArm | Cut::kRightArm | Cut::kLeftLeg | Cut::kRightLeg)) || it->second.destroyed || !IsWornPiece(actor, armor))
 					UnderBody::Hide(actor, armor);
 				lap("body under");
 				if (Settings::Get().dullWorn && !actor->IsDead())  // step 8 (trial): less shine past 50
@@ -1941,6 +2171,24 @@ namespace PAD::Wear
 					auto&               side = hairSide[it->first.first];
 					if (IsWornPiece(actor, armor) && (b & 0x300u))
 						side = { (b & 0x100u) ? -1 : 1, armor };
+					if (Hair::OtherToTell() && !it->second.destroyed && IsWornPiece(actor, armor)) {
+						// what is open, and on which 3D: a dent alone changes nothing for the hair
+						std::uint64_t k = 1469598103934665603ull;
+						const auto    mix = [&](std::uint64_t a_v) { k = (k ^ a_v) * 1099511628211ull; };
+						const auto    holes = Settings::Get().localDamage ? Cut::LocalOf(actor, armor, false).holes : std::vector<Cut::Dent>{};
+						mix(armor->GetFormID());
+						mix(b);
+						for (auto& h : holes)
+							mix(static_cast<std::uint64_t>(h.radius * 2.0f) + 1);
+						ForEachGeometry(actor, armor, [&](RE::BSGeometry* g) { mix(reinterpret_cast<std::uintptr_t>(g)); });
+						const bool any = b || !holes.empty();
+						const auto was = std::ranges::find(open, actor, &Hair::Open::actor);  // a helmet and a circlet: both count
+						const Hair::Open now{ actor, any ? k | 1 : 0, Cut::IsShown(actor, armor, LookOf(it->second, actor, armor)) };
+						if (was == open.end())
+							open.push_back(now);
+						else if (now.open)
+							was->open = was->open ? (was->open ^ now.open) | 1 : now.open, was->shown = was->shown && now.shown;
+					}
 				}
 				bool worn = false;
 				ForEachGeometry(actor, armor, [&](RE::BSGeometry* g) {
@@ -1961,7 +2209,9 @@ namespace PAD::Wear
 					d = (std::max)(d, it->second.damage);
 					if (Settings::Get().localDamage)
 						for (auto& h : Cut::LocalOf(actor, armor, false).holes)
-							pr.holes.push_back(h);
+							pr.holes.push_back(h), pr.pieces[armor->GetFormID()].holes.push_back(h);
+					if (it->second.broken)
+						pr.pieces[armor->GetFormID()].broken = it->second.broken;
 				}
 				lap("holes");
 			}
@@ -1975,6 +2225,7 @@ namespace PAD::Wear
 		for (auto& [id, side] : hairSide)
 			if (auto a = RE::TESForm::LookupByID<RE::Actor>(id))
 				Hair::Sync(a, side.first, side.second);
+		Hair::TellOther(open);
 		lap("hair");
 		// 0.15.0: the armour rating of what is worn goes down with it
 		{
@@ -2081,7 +2332,7 @@ namespace PAD::Wear
 			Copies::Publish(0, std::move(worth));
 		}
 		lap("prices");
-		// 0.23.0 (his test: mended parts stayed invisible until the piece was taken off and put on again): the game makes their 3D again, as it does then
+		// 0.23.0: the game makes their 3D again, as it does then
 		if (!g_refit.empty())
 			if (auto* ui = RE::UI::GetSingleton(); ui && !ui->IsMenuOpen("Crafting Menu") && !ui->GameIsPaused()) {
 				const auto who = std::exchange(g_refit, {});
@@ -2103,6 +2354,15 @@ namespace PAD::Wear
 		Cut::Housekeeping();
 		lap("cut housekeeping");
 		UnderBody::Housekeeping();
+		// 0.32.0: the equipped body (iOwnBodyWay=2): the player always (a body still worn from a save is taken off), the others asked
+		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+			auto at = wantBody.find(player->GetFormID());
+			UnderLay::Update(player, at == wantBody.end() ? nullptr : at->second);
+		}
+		for (auto& [id, piece] : wantBody)
+			if (auto* who = RE::TESForm::LookupByID<RE::Actor>(id); who && !who->IsPlayerRef())
+				UnderLay::Update(who, piece);
+		UnderLay::EndOfTick();
 		Hair::Housekeeping();
 		Rigid::Housekeeping();
 		lap("other housekeeping");
@@ -2157,16 +2417,20 @@ namespace PAD::Wear
 	void Clear()
 	{
 		Piece::Clear();
+		Zones::Clear();
 		Hair::Clear();  // 0.17.6: before the hair's cut partitions are dropped
 		UnderBody::Clear();
+		UnderLay::Clear();  // 0.32.0
 		Cut::ClearLocal();
 		Rigid::Clear();
 		Weapons::Clear();
 		Rating::Clear();
+		React::Clear();
 		g_state.clear();
 		g_bag = {};
 		g_ground.clear();
 		g_refit.clear();
+		g_worn.clear();
 		{
 			std::scoped_lock l(g_bareLock);
 			g_bare.clear();
@@ -2330,33 +2594,98 @@ namespace PAD::Wear
 			RE::SendHUDMessage::ShowHUDMessage(std::format("{}: {}", Text::Zone(z), Text::GetOr("TestSolid", "nothing can come off here")).c_str());
 	}
 
+	namespace
+	{
+		// what mending it takes, in units of its material
+		int UnitsOf(const PieceState& a_st)
+		{
+			const auto& s = Settings::Get();
+			int         units = 0;
+			for (int z = 0; z < Cut::kZoneCount; ++z) {
+				if (a_st.broken & Cut::Bit(z))
+					units += s.materialPerBroken;
+				else if (a_st.zoneDamage[z] >= 50.0f)
+					units += s.materialPerDamaged;
+			}
+			if (a_st.destroyed || a_st.ruined)
+				units += s.materialPerDestroyed;
+			else if (a_st.damage >= 50.0f)
+				units += s.materialPerDamagedPiece;
+			return units;
+		}
+
+		void Whole(RE::Actor* a_owner, Held& a_held)
+		{
+			auto& st = *a_held.st;
+			if (a_held.shown && (st.broken || st.dentKey))
+				if (auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(a_held.key.second)) {
+					Cut::Apply(a_owner, armor, Cut::Look{}, Cut::kNone, nullptr);
+					g_refit.insert(a_owner->GetFormID());
+				}
+			const float mat = st.material, seed = st.seed;
+			const auto  copy = st.copy;
+			st = PieceState{};
+			st.copy = copy;
+			st.material = mat;
+			st.seed = seed;
+		}
+	}
+
+	void List(std::vector<KitCore::Item>& o_items)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		if (!player)
+			return;
+		for (auto& held : AllHeld()) {
+			const auto& st = *held.st;
+			auto        armor = held.key.first == player->GetFormID() ? RE::TESForm::LookupByID<RE::TESObjectARMO>(held.key.second) : nullptr;
+			if (!armor || CountOfItem(player, armor) <= 0 || (Nothing(st) && !st.dentKey))
+				continue;
+			KitCore::Item i;
+			i.gone = st.destroyed || st.ruined;
+			i.worst.how = 1.0f + st.damage + 30.0f * static_cast<float>(std::popcount(st.broken)) + (i.gone ? 200.0f : 0.0f);
+			i.worst.matter = st.material < 0.5f ? 0 : st.material < 1.5f ? 1 : 2;
+			i.worst.shield = KindOf(armor) == kKindShield;
+			i.kind = armor->IsClothing() && !i.worst.shield ? KitCore::Kind::kClothes : KitCore::Kind::kArmor;
+			i.form = held.key.second;
+			i.copy = st.copy;
+			i.name = armor->GetName();
+			i.percent = i.gone ? 100 : std::clamp(static_cast<int>(std::lround(st.damage)), 0, 100);
+			i.units = UnitsOf(st);
+			o_items.push_back(std::move(i));
+		}
+	}
+
+	bool MakeWhole(RE::FormID a_armor, std::uint64_t a_copy)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(a_armor);
+		if (!player || !armor || CountOfItem(player, armor) <= 0)
+			return false;
+		for (auto& held : AllHeld()) {
+			if (held.key.first != player->GetFormID() || held.key.second != a_armor || held.st->copy != a_copy)
+				continue;
+			Whole(player, held);
+			React::OnMended(false);
+			Rebuild();
+			return true;
+		}
+		return false;
+	}
+
 	void RepairPlayer()
 	{
 		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player)
 			return;
 		int n = 0;
-		for (auto& held : AllHeld()) {
-			auto& key = held.key;
-			auto& st = *held.st;
-			if (key.first != player->GetFormID())
-				continue;
-			if (held.shown && (st.broken || st.dentKey))
-				if (auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.second)) {
-					Cut::Apply(player, armor, Cut::Look{}, Cut::kNone, nullptr);
-					g_refit.insert(player->GetFormID());
-				}
-			{
-				const float mat = st.material, seed = st.seed;
-				const auto  copy = st.copy;
-				st = PieceState{};
-				st.copy = copy;
-				st.material = mat;
-				st.seed = seed;
+		for (auto& held : AllHeld())
+			if (held.key.first == player->GetFormID()) {
+				Whole(player, held);
+				++n;
 			}
-			++n;
-		}
 		Weapons::RepairFree();
+		React::OnMended(false);  // 0.35.0: a kit, no powder: nobody speaks of powder
 		Rebuild();
 		RE::SendHUDMessage::ShowHUDMessage(Text::Get("TestRepaired").c_str());
 		logger::info("repair: {} piece(s) of the player made whole", n);
@@ -2481,6 +2810,7 @@ namespace PAD::Wear
 		logger::info("save: {} piece(s) kept", n);
 		SaveGround(a_intfc);
 		Weapons::Save(a_intfc);
+		Kit::Save(a_intfc);
 	}
 
 	void Load(SKSE::SerializationInterface* a_intfc)
@@ -2490,6 +2820,10 @@ namespace PAD::Wear
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
 			if (type == 'PADG') {
 				LoadGround(a_intfc, length);
+				continue;
+			}
+			if (type == 'PADK') {
+				Kit::Load(a_intfc);
 				continue;
 			}
 			if (type == 'PADW') {
@@ -2567,9 +2901,10 @@ namespace PAD::Wear
 	}
 
 	// ---------------------------------------------------------------- 0.3-0.5: less protection where armour is gone or worn
-	float ProtectionMult(RE::Actor* a_victim, const RE::NiPoint3& a_position)
+	float ProtectionMult(RE::Actor* a_victim, const RE::NiPoint3& a_position, bool a_arrow)
 	{
 		const auto& s = Settings::Get();
+		const bool  zones = s.locationalDamageFound || (a_arrow && s.archeryDamageFound);  // another mod has its own damage by zone for this blow
 		if (!a_victim)
 			return 1.0f;
 		Prot pr;
@@ -2606,7 +2941,10 @@ namespace PAD::Wear
 			}
 		}
 		// 0.15.0: the armour rating itself goes down now; this only where the game was not seen to follow
-		float m = 1.0f + ((s.ratingLoss > 0.0f && Rating::Works()) || (a_victim->IsPlayerRef() && Copies::SimpleRules()) ? 0.0f : s.wornProtectionLoss) * std::clamp(pr.damage[region] / 100.0f, 0.0f, 1.0f);
+		// 0.30.1: TrueArmor protects by the kind of armour and the zone, the rating is only a bonus there: the loss is counted on the blow
+		// 0.36.3: and for the player too when Equipment Durability System has the numbers
+		const bool onBlow = Compat::LossOnBlow(s.ratingLoss > 0.0f && Rating::Works(), s.trueArmorFound && s.withTrueArmor, Zones::SystemOn(), a_victim->IsPlayerRef() && Copies::SimpleRules());
+		float      m = 1.0f + (onBlow ? s.wornProtectionLoss : 0.0f) * std::clamp(pr.damage[region] / 100.0f, 0.0f, 1.0f);
 		// 0.10.0: a hole: more damage there, not elsewhere
 		for (auto& h : pr.holes)
 			if (auto node = root->GetObjectByName(h.bone); node && (node->world * h.local).GetDistance(a_position) <= h.radius + 5.0f) {
@@ -2615,7 +2953,7 @@ namespace PAD::Wear
 				break;
 			}
 		if (!pr.bare || s.bareDamageMult == 1.0f)
-			return s.locationalDamageFound ? 1.0f + (m - 1.0f) * s.withLocationalDamage : m;
+			return zones ? 1.0f + (m - 1.0f) * s.withLocationalDamage : m;
 		const std::uint32_t bits = pr.bare;
 		// the same test as for the wear: the nearest zone bone, at most 15 units away
 		static constexpr std::pair<std::string_view, std::uint32_t> kBones[]{
@@ -2639,9 +2977,55 @@ namespace PAD::Wear
 			}
 		}
 		m = (zone & bits) ? m * s.bareDamageMult : m;
-		if (s.locationalDamageFound)
+		if (zones)
 			m = 1.0f + (m - 1.0f) * s.withLocationalDamage;
 		return m;
+	}
+
+	bool OpenAt(RE::Actor* a_victim, RE::FormID a_piece, const RE::NiPoint3& a_at, float a_slack)
+	{
+		auto* root = a_victim ? a_victim->Get3D(false) : nullptr;
+		if (!root)
+			return false;
+		Prot::Piece p;
+		{
+			std::scoped_lock l(g_bareLock);
+			const auto       it = g_bare.find(a_victim->GetFormID());
+			if (it == g_bare.end())
+				return false;
+			const auto of = it->second.pieces.find(a_piece);
+			if (of == it->second.pieces.end())
+				return false;
+			p = of->second;
+		}
+		for (auto& h : p.holes)
+			if (auto* node = root->GetObjectByName(h.bone); node && (node->world * h.local).GetDistance(a_at) <= h.radius + a_slack)
+				return true;
+		const auto local = [&](const char* a_bone, RE::NiPoint3& o_at) {
+			auto* node = root->GetObjectByName(a_bone);
+			if (node)
+				o_at = node->world.Invert() * a_at;
+			return node != nullptr;
+		};
+		RE::NiPoint3 at;
+		// the half of a helmet that fell (0x100 the left one), as Cut splits it: by the plane through the head's bone
+		if ((p.broken & 0x300u) && local("NPC Head [Head]", at) && at.Length() < 25.0f && at.x * ((p.broken & 0x100u) ? -1.0f : 1.0f) > 0.5f)
+			return true;
+		// the half of a breastplate: in front, to that side of the middle
+		if ((p.broken & (kChestLeft | kChestRight)) && local("NPC Spine2 [Spn2]", at) && at.Length() < 18.0f && at.y > 0.0f &&
+			at.x * ((p.broken & kChestLeft) ? -1.0f : 1.0f) > 0.5f)
+			return true;
+		if (!(p.broken & 0xFFu))
+			return false;
+		float          bestD = 15.0f;
+		std::uint32_t  zone = Cut::kNone;
+		for (const char* name : { "NPC L UpperArm [LUar]", "NPC R UpperArm [RUar]", "NPC L Clavicle [LClv]", "NPC R Clavicle [RClv]", "NPC L Forearm [LLar]", "NPC R Forearm [RLar]",
+				 "NPC L Hand [LHnd]", "NPC R Hand [RHnd]", "NPC L Thigh [LThg]", "NPC R Thigh [RThg]", "NPC L Calf [LClf]", "NPC R Calf [RClf]", "NPC L Foot [Lft ]", "NPC R Foot [Rft ]",
+				 "NPC Spine2 [Spn2]", "NPC Spine1 [Spn1]", "NPC Pelvis [Pelv]" })
+			if (auto* node = root->GetObjectByName(name))
+				if (const float d = node->world.translate.GetDistance(a_at); d < bestD)
+					bestD = d, zone = Cut::ZoneOfBone(name);
+		return (zone & p.broken & 0xFFu) != 0;
 	}
 
 	// ---------------------------------------------------------------- 0.3: repair at the smithy
@@ -2738,7 +3122,41 @@ namespace PAD::Wear
 
 	// step 10: a blacksmith nearby (JobBlacksmithFaction 0x5091D, JobTrainerSmithingFaction 0xE3A50 of Skyrim.esm, read
 	// in the file on 09/12) mends everything the player carries, as the forge would, for gold instead of material
-	void SmithRepair()
+	bool IsSmith(RE::Actor* a_actor)
+	{
+		auto dh = RE::TESDataHandler::GetSingleton();
+		if (!a_actor || !dh)
+			return false;
+		static RE::TESFaction* factions[2]{ dh->LookupForm<RE::TESFaction>(0x5091D, "Skyrim.esm"), dh->LookupForm<RE::TESFaction>(0xE3A50, "Skyrim.esm") };
+		return (factions[0] && a_actor->IsInFaction(factions[0])) || (factions[1] && a_actor->IsInFaction(factions[1]));
+	}
+
+	// 0.30.0: what a blacksmith asks for everything the player carries (0: nothing to mend) - the prompt shows it
+	int SmithQuote()
+	{
+		const auto& s = Settings::Get();
+		auto        player = RE::PlayerCharacter::GetSingleton();
+		if (!player)
+			return 0;
+		int price = 0;
+		for (auto& held : AllHeld()) {
+			auto& st = *held.st;
+			if (held.key.first != player->GetFormID())
+				continue;
+			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(held.key.second);
+			if (!armor || CountOf(player, armor) <= 0 || (!st.destroyed && st.damage <= 0.0f && !st.broken && !st.dentKey))
+				continue;
+			const float value = static_cast<float>((std::max)(static_cast<RE::TESValueForm*>(armor)->value, 10));
+			float       p = value * s.smithPrice * (st.destroyed ? 1.0f : std::clamp(st.damage / 100.0f, 0.1f, 1.0f));
+			p += value * 0.1f * static_cast<float>(std::popcount(st.broken));
+			if (s.smithMax > 0.0f)
+				p = (std::min)(p, s.smithMax);
+			price += (std::max)(1, static_cast<int>(std::ceil(p)));
+		}
+		return price;
+	}
+
+	void SmithRepair(RE::Actor* a_smith)
 	{
 		const auto& s = Settings::Get();
 		auto        player = RE::PlayerCharacter::GetSingleton();
@@ -2746,9 +3164,9 @@ namespace PAD::Wear
 		if (!player || !dh || !s.smithRepair)
 			return;
 		RE::TESFaction* factions[2]{ dh->LookupForm<RE::TESFaction>(0x5091D, "Skyrim.esm"), dh->LookupForm<RE::TESFaction>(0xE3A50, "Skyrim.esm") };
-		RE::Actor*      smith = nullptr;
+		RE::Actor*      smith = a_smith;
 		float           bestD = s.smithRange;
-		if (auto pl = RE::ProcessLists::GetSingleton())
+		if (auto pl = smith ? nullptr : RE::ProcessLists::GetSingleton())
 			for (auto& h : pl->highActorHandles) {
 				auto a = h.get();
 				if (!a || a->IsDead() || a->IsHostileToActor(player))
@@ -2778,20 +3196,26 @@ namespace PAD::Wear
 				continue;
 			if (!st.destroyed && st.damage <= 0.0f && !st.broken && !st.dentKey)
 				continue;
-			const float value = static_cast<float>((std::max)(armor->GetGoldValue(), 10));
+			// 0.30.0: the game's value counts the enchantment, so an enchanted or modded piece
+			// cost thousands. The record's own value (without enchantment), and a cap per piece
+			const float value = static_cast<float>((std::max)(static_cast<RE::TESValueForm*>(armor)->value, 10));
 			float       p = value * s.smithPrice * (st.destroyed ? 1.0f : std::clamp(st.damage / 100.0f, 0.1f, 1.0f));
 			p += value * 0.1f * static_cast<float>(std::popcount(st.broken));
+			if (s.smithMax > 0.0f)
+				p = (std::min)(p, s.smithMax);
 			price += static_cast<int>(std::ceil(p));
 			todo.emplace_back(armor, &st, held.shown);
 		}
 		if (todo.empty()) {
 			RE::SendHUDMessage::ShowHUDMessage(Text::F("SmithNothing", who).c_str());
+			logger::info("smith repair: {} finds nothing to mend", who);
 			return;
 		}
-		auto       gold = dh->LookupForm<RE::TESBoundObject>(0xF, "Skyrim.esm");
-		const int  have = gold ? CountOf(player, gold) : 0;
+		auto*      gold = RE::TESForm::LookupByID<RE::TESObjectMISC>(0xF);  // 0.30.8: looked up as a TESBoundObject, which is no type of form: never found, always refused
+		const int  have = (std::max)(gold ? CountOf(player, gold) : 0, static_cast<int>(player->GetGoldAmount()));  // 0.30.0: the game's own count too
 		if (!gold || have < price) {
 			RE::SendHUDMessage::ShowHUDMessage(Text::F("SmithNoGold", who, price, have).c_str());
+			logger::info("smith repair: refused, {} asks {} gold, {} there", who, price, have);
 			return;
 		}
 		player->RemoveItem(gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, smith);
@@ -2807,15 +3231,16 @@ namespace PAD::Wear
 			st->material = keepMat;
 			st->seed = seed;
 		}
+		React::OnMended(false);
 		RE::SendHUDMessage::ShowHUDMessage(Text::F("SmithPrice", who, price).c_str());
 		logger::info("smith repair: {} mended {} piece(s) for {} gold", who, todo.size(), price);
 		Rebuild();
 	}
 
-	std::set<RE::FormID> Mendable()
+	std::map<RE::FormID, std::set<std::uint64_t>> Mendable()
 	{
-		std::set<RE::FormID> out;
-		auto                 player = RE::PlayerCharacter::GetSingleton();
+		std::map<RE::FormID, std::set<std::uint64_t>> out;
+		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player)
 			return out;
 		for (auto& held : AllHeld()) {
@@ -2825,12 +3250,12 @@ namespace PAD::Wear
 			if (!st.broken && !AnyZone(st) && st.damage <= 0.0f && st.rust <= 0.0f && !st.destroyed && !st.ruined)
 				continue;
 			if (auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(held.key.second); armor && CountOf(player, armor) > 0)
-				out.insert(held.key.second);
+				out[held.key.second].insert(st.copy);
 		}
 		return out;
 	}
 
-	int RepairAtBench(bool a_forge, RE::TESObjectARMO* a_only, const std::set<RE::FormID>* a_skip)
+	int RepairAtBench(bool a_forge, RE::TESObjectARMO* a_only, const std::set<RE::FormID>* a_skip, std::uint64_t a_copy)
 	{
 		const auto& s = Settings::Get();
 		if (!a_only && (a_forge ? !s.repairAtForge : !s.repairAtArmorTable))
@@ -2855,6 +3280,8 @@ namespace PAD::Wear
 				continue;
 			if (a_only && mended)
 				break;
+			if (a_only && a_copy && st.copy != a_copy)
+				continue;  // 0.30.1: another copy than the line chosen
 			if (a_skip && mine && a_skip->contains(key.second))
 				continue;  // 0.27.4: shown in the improve menu: Improve mends it
 			if (!mine && !(s.repairFollowers && owner->IsPlayerTeammate() && owner->Is3DLoaded() &&
@@ -2864,18 +3291,7 @@ namespace PAD::Wear
 			if (!armor || CountOf(owner, armor) <= 0)
 				continue;  // not in their hands any more
 			const std::string whose = mine ? std::string(armor->GetName()) : Text::Owner(owner) + armor->GetName();
-			int units = 0;
-			for (int z = 0; z < Cut::kZoneCount; ++z) {
-				const std::uint32_t bit = Cut::Bit(z);
-				if (st.broken & bit)
-					units += s.materialPerBroken;
-				else if (st.zoneDamage[z] >= 50.0f)
-					units += s.materialPerDamaged;
-			}
-			if (st.destroyed || st.ruined)
-				units += s.materialPerDestroyed;
-			else if (st.damage >= 50.0f)
-				units += s.materialPerDamagedPiece;
+			const int units = UnitsOf(st);
 			if (units == 0 && !AnyZone(st) && st.damage <= 0.0f && st.rust <= 0.0f)
 				continue;  // nothing to mend (fine marks alone wear off on their own later)
 			const auto [mat, per] = MaterialFor(armor);
@@ -2902,13 +3318,30 @@ namespace PAD::Wear
 			{
 				const float keepMat = st.material, seed = st.seed;
 				const auto  copy = st.copy;
+				// 0.32.0 (idea 6): mended by hand at the armour table or the grindstone, metal and leather keep a few of their blows, faint:
+				// a dent or a scratch to tell its story. Only the forge (sitting at it, or a blacksmith paid) makes it new
+				std::vector<Cut::Dent> scars;
+				if (!a_forge && s.benchScars > 0 && keepMat < 1.5f) {
+					scars = st.blows;
+					std::ranges::sort(scars, [](const Cut::Dent& x, const Cut::Dent& y) { return x.strength > y.strength; });
+					if (scars.size() > static_cast<std::size_t>(s.benchScars))
+						scars.resize(static_cast<std::size_t>(s.benchScars));
+					for (auto& d : scars)
+						d.strength = (std::min)(d.strength * 0.3f, 0.35f);
+				}
 				st = PieceState{};
 				st.copy = copy;
 				st.material = keepMat;
 				st.seed = seed;
+				if (!scars.empty()) {
+					st.blows = std::move(scars);
+					st.dentKey = ++g_dentSerial;
+				}
 			}
 			changed = true;
 			++mended;
+			if (owner->IsPlayerRef())
+				React::OnMended(false);
 			const std::string matName = mat ? mat->GetName() : "";
 			const std::string paid = need > 0 ? Text::F("Paid", need, matName) : std::string(mat ? "" : Text::Get("Free"));
 			RE::SendHUDMessage::ShowHUDMessage(Text::F("Repaired", whose, paid).c_str());
@@ -2977,7 +3410,7 @@ namespace PAD::Wear
 				continue;
 			const auto [mat, per] = MaterialFor(armor);
 			if (mat) {
-				// 0.27.1 (his test: slept, nothing happened; his log said nothing): followers seldom carry ingots. Theirs first, else the player's
+				// 0.27.1: followers seldom carry ingots. Theirs first, else the player's
 				RE::Actor* from = CountOf(who, mat) >= per ? who : CountOf(player, mat) >= per ? static_cast<RE::Actor*>(player) : nullptr;
 				if (!from) {
 					logger::info("rest: {} could not patch up {}: no {} (needs {}, with them or with you)", who->GetDisplayFullName(), armor->GetName(), mat->GetName(), per);
@@ -3002,6 +3435,147 @@ namespace PAD::Wear
 	{
 		std::scoped_lock l(g_viewLock);
 		return g_view;
+	}
+
+	// 0.30.0: how the player's worn armour looks, for the reactions of the people around: 0 fine, 1 battered (worn down past
+	// half), 2 torn (a part came off, split), 3 in ruins (a piece in ruins or destroyed, or several parts gone)
+	int LookOfActor(RE::Actor* a_actor)
+	{
+		if (!a_actor)
+			return 0;
+		int look = 0, parts = 0;
+		for (auto& [key, st] : g_state) {
+			if (key.first != a_actor->GetFormID())
+				continue;
+			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.second);
+			if (!armor || !IsWornPiece(a_actor, armor) || KindOf(armor) == kKindShield)
+				continue;
+			parts += std::popcount(st.broken & 0xFFu);
+			if (st.ruined || (st.destroyed && KindOf(armor) == kKindBody))
+				look = 3;
+			else if (st.broken)
+				look = (std::max)(look, 2);
+			else if (st.damage >= 50.0f)
+				look = (std::max)(look, 1);
+		}
+		if (parts >= 2)
+			look = 3;
+		return look;
+	}
+
+	ReactCore::Scene PlayerScene()
+	{
+		ReactCore::Scene o;
+		auto             player = RE::PlayerCharacter::GetSingleton();
+		if (!player)
+			return o;
+		o.look = LookOfActor(player);
+		const auto id = player->GetFormID();
+		float      worst = 0.0f, rust = 0.0f;
+		bool       marked = false;
+		for (auto& [key, st] : g_state) {
+			if (key.first != id)
+				continue;
+			auto armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.second);
+			if (!armor || !IsWornPiece(player, armor))
+				continue;
+			marked = marked || !Nothing(st);
+			rust = (std::max)(rust, st.rust);
+			const auto kind = KindOf(armor);
+			const auto lost = [&](int a_left) { return (st.broken & (Cut::Bit(a_left) | Cut::Bit(a_left + 1))) != 0; };
+			if (kind == kKindHead)
+				o.helmetSplit = o.helmetSplit || (st.broken & 0x300u);
+			if (kind == kKindBody) {
+				o.chest = o.chest || (st.broken & (kChestLeft | kChestRight));
+				o.shoulder = o.shoulder || lost(0);
+				o.greave = o.greave || lost(6);
+			}
+			if (kind == kKindHands)
+				o.gauntlet = o.gauntlet || lost(2);
+			if (kind == kKindFeet) {
+				o.boot = o.boot || lost(6);
+				o.greave = o.greave || (!lost(6) && st.damage >= 50.0f);
+			}
+			// what it is made of: the most worn piece that shows
+			if (kind != kKindShield && st.damage >= 50.0f && st.damage > worst) {
+				worst = st.damage;
+				const std::string name = armor->GetName();
+				o.fur = st.material >= 0.5f && (name.find("Fur") != std::string::npos || name.find("fourrure") != std::string::npos || armor->HasKeywordString("ArmorMaterialBearStormcloak"));
+				o.leather = !o.fur && st.material >= 0.5f && st.material < 1.5f;
+				o.metal = st.material < 0.5f;
+			}
+		}
+		o.rust = rust >= 0.4f;
+		if (o.metal)
+			o.has |= ReactCore::kNeedMetal;
+		if (o.shoulder)
+			o.has |= ReactCore::kNeedShoulder;
+		if (o.greave)
+			o.has |= ReactCore::kNeedGreave;
+		// holes in the cuirass: on the front or the back of the trunk, by the way the player faces
+		if (auto* root = player->Get3D(false); root && o.look > 0) {
+			const RE::NiPoint3     ahead(root->world.rotate.entry[0][1], root->world.rotate.entry[1][1], root->world.rotate.entry[2][1]);
+			std::vector<Cut::Dent> holes;
+			{
+				std::scoped_lock l(g_bareLock);
+				if (auto it = g_bare.find(id); it != g_bare.end())
+					holes = it->second.holes;
+			}
+			for (auto& h : holes) {
+				if (!h.bone.c_str() || std::string_view(h.bone.c_str()).find("Spine") == std::string_view::npos)
+					continue;
+				if (auto* bone = root->GetObjectByName(h.bone)) {
+					const float side = (bone->world * h.local - bone->world.translate).Dot(ahead);
+					o.chest = o.chest || side > 4.0f;
+					o.back = o.back || side < -4.0f;
+				}
+			}
+		}
+		auto* body = player->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kBody);
+		o.intact = body && !body->IsClothing() && !marked;
+		return o;
+	}
+
+	// 0.30.0: called as the
+	// change begins, while the pieces are still worn. Each worn piece takes fBeastDamage; one that reaches 100 is destroyed as
+	// by a blow (parts fly off, it falls or stays in ruins). Legendary pieces keep their rule.
+	void OnBeastChange(RE::Actor* a_actor)
+	{
+		const auto& s = Settings::Get();
+		if (!a_actor || !s.beastShred || s.beastDamage <= 0.0f || !a_actor->Is3DLoaded() || !Counts(a_actor))
+			return;
+		std::vector<RE::TESObjectARMO*> worn;
+		for (auto& [obj, data] : a_actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); }))
+			if (data.second && data.second->IsWorn())
+				if (auto armor = obj->As<RE::TESObjectARMO>(); armor && (s.beastShield || KindOf(armor) != kKindShield) && IsWornPiece(a_actor, armor))
+					worn.push_back(armor);
+		const RE::NiPoint3 centre = a_actor->GetPosition() + RE::NiPoint3(0.0f, 0.0f, 90.0f);
+		int                torn = 0;
+		for (auto armor : worn) {
+			auto& st = g_state[{ a_actor->GetFormID(), armor->GetFormID() }];
+			Tag(st, a_actor, armor);
+			if (st.destroyed)
+				continue;
+			if (st.hits.empty() && st.wear == 0.0f && st.damage == 0.0f) {
+				st.material = MaterialOf(armor);
+				st.seed = static_cast<float>(armor->GetFormID() % 997) * 0.731f;
+			}
+			st.damage = (std::min)(100.0f, st.damage + s.beastDamage);
+			if (s.legendary && s.legendaryNeverDestroyed && Exclusions::IsLegendary(armor))
+				st.damage = (std::min)(st.damage, 99.0f);
+			if (st.damage >= 100.0f) {
+				RE::NiPoint3 out = RE::NiPoint3(std::sin(static_cast<float>(torn) * 2.4f), std::cos(static_cast<float>(torn) * 2.4f), 0.3f);
+				Destroy(a_actor, armor, st, centre, out);
+			}
+			TellPiece(a_actor, "Shredded", armor->GetName());
+			++torn;
+		}
+		if (torn) {
+			if (a_actor->IsPlayerRef())
+				React::OnShifted();
+			logger::info("beast: {} changes - {} worn piece(s) torn (+{} each)", a_actor->GetDisplayFullName(), torn, s.beastDamage);
+			Rebuild();
+		}
 	}
 
 	void TestBlowOnPiece(int a_kind)
@@ -3109,7 +3683,7 @@ namespace PAD::Wear
 			if (!a_test)
 				energy *= Suffers(a_victim, armor) * (s.legendary && Exclusions::IsLegendary(armor) ? s.legendaryWearMult : 1.0f);
 			Cut::Dent blow;
-			// 0.17.1 (plan 2, point 22): a shield with bones (14 of 161 in his mods, plugin\work\etude2\releve_nifs.txt) is drawn
+			// 0.17.1 (plan 2, point 22): a shield with bones (14 of 161 in) is drawn
 			// by Cut.cpp as the armour is: its blow goes on its nearest bone. A rigid one, in its own frame (Rigid.cpp)
 			RE::NiAVObject* bone = nullptr;
 			float           bestD = 40.0f;

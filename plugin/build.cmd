@@ -1,7 +1,7 @@
 @echo off
-rem Builds ProceduralArmorDestruction.dll with the portable xmake; caches and packages under H:, nothing on C:.
+rem Builds ProceduralArmorDestructionENB.dll with the portable xmake; caches and packages under H:, nothing on C:.
 setlocal
-set TOOL=H:\sbx\CLAUDE\MODS-STUDY\toolchain
+set TOOL=C:\skyrim-dev\toolchain
 set XMAKE_GLOBALDIR=%TOOL%\xmake-home
 set XMAKE_PKG_CACHEDIR=%TOOL%\xmake-home\cache
 set XMAKE_PKG_INSTALLDIR=%TOOL%\xmake-home\packages

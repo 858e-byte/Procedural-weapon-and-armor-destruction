@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - ProceduralArmorDestruction.dll
+// Procedural Armor Destruction - ProceduralArmorDestructionENB.dll
 // Copyright (C) 2026 nozarashi001
 // Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 // This program comes WITHOUT ANY WARRANTY. See LICENSE.txt or <https://www.gnu.org/licenses/>.

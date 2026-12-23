@@ -32,6 +32,10 @@ namespace PAD::Rigid
 			std::uint64_t                               ready = 0, done = 0;
 			std::uint32_t                               askedFresh = 0;
 			bool                                        busy = false;
+			// 0.30.3: 35 models are made at another size, which a node of theirs brings back (the steel war axe 90 times
+			// too big, the daedric, dwarven and dragonbone warhammers...): a nick of three units could not be seen on them. A weapon is worked on at
+			// the size it is drawn, and what comes out is put back at its own
+			float                                       scale = 1.0f;
 		};
 		std::map<std::tuple<RE::FormID, RE::FormID, int>, State> g_state;  // the last: 1 first person, 2 a weapon in the left hand (0.20.0)
 		std::uint32_t                                             g_number = 0;
@@ -99,6 +103,14 @@ namespace PAD::Rigid
 			return out;
 		}
 
+		void Resize(std::vector<std::uint8_t>& io_raw, std::uint32_t a_stride, double a_by)
+		{
+			for (std::size_t at = 0; a_stride && at + a_stride <= io_raw.size(); at += a_stride) {
+				const auto p = Rule::ReadPosition(&io_raw[at]);
+				Rule::WritePosition(&io_raw[at], static_cast<float>(p.x * a_by), static_cast<float>(p.y * a_by), static_cast<float>(p.z * a_by));
+			}
+		}
+
 		std::shared_ptr<Local::Source> Read(RE::BSTriShape* a_s, RE::TESObjectARMO* a_armor)
 		{
 			auto*                      list = a_s->GetGeometryRuntimeData().rendererData;
@@ -126,7 +138,11 @@ namespace PAD::Rigid
 				// a weapon: its materials are not asked; the blood laid over its blade gets no nick of its own
 				s->name = a_s->name.c_str();
 				std::ranges::transform(s->name, s->name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-				s->skin = s->name.find("blood") != std::string::npos;
+				// 0.30.3: the texture says it, not the name: 103 weapons have their blood under another name ("Bld",
+				// "Effectblade"...) and took their nicks on it, unseen; 6 have "blood" in the name of a real part (Bloodthirst)
+				const std::string tex = Cut::DiffuseOf(a_s);
+				s->skin = tex.empty() ? s->name.find("blood") != std::string::npos :
+				                        tex.find("\\blood\\") != std::string::npos || tex.find("bloodedge") != std::string::npos || tex.find("bloodhitdecals") != std::string::npos;
 			}
 			return s;
 		}
@@ -268,12 +284,18 @@ namespace PAD::Rigid
 					Take(it->second);
 					g_state.erase(it);
 				}
+				if (a_weapon)
+					Cut::TakeBoned(a_actor, a_weapon, std::get<2>(key));
 				return true;
 			}
 			auto* root = a_weapon ? WeaponRoot(a_actor, a_weapon, a_first, a_left) : RootOf(a_actor, a_armor, a_first);
 			if (!root)
 				return false;
 			auto shapes = ShapesOf(root);
+			// 0.30.4: a flail or a whip, or a claw (nothing of it without bones): the way of the worn pieces
+			if (a_weapon)
+				if (const int kind = Cut::BonedKind(root); kind > 0 || (kind == 0 && shapes.empty()))
+					return Cut::ShowBoned(a_actor, a_weapon, root, std::get<2>(key), *a_wear, a_look.freshKey);
 			if (shapes.empty())
 				return true;
 			auto& st = g_state[key];
@@ -284,6 +306,12 @@ namespace PAD::Rigid
 				st = State{};
 				st.askedFresh = asked;
 				st.number = ++g_number;
+				if (a_weapon)
+					if (auto* body = a_actor->Get3D(a_first); body && body->world.scale > 1e-4f)
+						if (const float k = shapes.front()->world.scale / body->world.scale; std::isfinite(k) && k > 1e-4f && (k < 0.8f || k > 1.25f)) {
+							st.scale = k;
+							logger::info("rigid: {}: its model is made {:.2f} times its size - worked on at the size it is drawn", name, 1.0f / k);
+						}
 				for (auto* s : shapes) {
 					auto src = Read(s, a_armor);
 					if (!src) {
@@ -291,14 +319,19 @@ namespace PAD::Rigid
 						src = std::make_shared<Local::Source>();
 						src->skin = true;  // seen, never marked
 					}
+					if (st.scale != 1.0f) {
+						Resize(src->mesh.raw, src->mesh.stride, st.scale);
+						for (auto& p : src->pos)
+							p = p * static_cast<double>(st.scale);
+					}
 					st.originals.emplace_back(s);
 					st.sources.push_back(src);
 				}
 				st.shown.assign(shapes.size(), nullptr);
 			}
 			const auto&   s = Settings::Get();
-			// 0.27.9 (his log of the 0.27.7: a bandit chief's spear worked out again and again, 11 to 27 ms each, in the queue of the
-			// holes): an enemy's weapon changes its look by steps 2.5 times as large (the player's and followers' as before)
+			// 0.27.9
+			// an enemy's weapon changes its look by steps 2.5 times as large (the player's and followers' as before)
 			const bool    ours = a_actor->IsPlayerRef() || a_actor->IsPlayerTeammate();
 			const float   wearStep = ours ? 4.0f : 10.0f, spellStep = ours ? 2.0f : 5.0f;
 			std::uint64_t print = a_weapon ? (static_cast<std::uint64_t>(a_wear->wear / wearStep) * 2 + (a_wear->broken ? 1 : 0) + 1) * 977 +  // 6 up to the 0.20.1: the new nicks waited
@@ -319,12 +352,12 @@ namespace PAD::Rigid
 				const RE::NiTransform toShape = shapes.front()->world.Invert() * root->world;
 				if (a_weapon) {
 					ask.weapon = *a_wear;
-					ask.weapon->grip = Rule::D3(toShape.translate);
+					ask.weapon->grip = Rule::D3(toShape.translate) * static_cast<double>(st.scale);
 				}
 				for (std::size_t i = 0; !a_weapon && i < a_look.blows->size(); ++i)
 					if (auto& b = (*a_look.blows)[i]; b.bone == kFrame)
 						ask.hits.push_back({ Rule::D3(toShape * b.local), Rule::D3(toShape.rotate * b.dirLocal), b.strength,
-							static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)) });
+							static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(b.radius)) - 1, 0, 8)), Cut::EdgeOf(b.radius) });
 				ask.params.dentDepth = s.localDepth; ask.params.bulge = s.localBulge;
 				ask.params.chunkScale = s.localChunk;
 				ask.params.toughness = s.localToughness;
@@ -341,6 +374,13 @@ namespace PAD::Rigid
 					auto& mine = found->second;
 					mine.busy = false;
 					mine.ready = print;
+					if (a_answer && mine.scale != 1.0f) {
+						const double back = 1.0 / mine.scale;
+						for (auto& out : a_answer->parts)
+							if (out.touched)
+								Resize(out.r.mesh.raw, out.r.mesh.stride, back);
+						a_answer->fallAt = a_answer->fallAt * back;
+					}
 					mine.answer = a_answer;
 					auto actor = RE::TESForm::LookupByID<RE::Actor>(std::get<0>(key));
 					auto item = RE::TESForm::LookupByID(std::get<1>(key));
@@ -471,6 +511,15 @@ namespace PAD::Rigid
 		return shown;
 	}
 
+	RE::BSTriShape* OriginalOf(const RE::BSGeometry* a_shown)
+	{
+		for (auto& [key, st] : g_state)
+			for (std::size_t i = 0; i < st.originals.size() && i < st.shown.size(); ++i)
+				if (st.shown[i].get() == a_shown)
+					return st.originals[i].get();
+		return nullptr;
+	}
+
 	void EachShown(RE::Actor* a_actor, RE::TESObjectWEAP* a_weapon, bool a_left, const std::function<void(RE::BSGeometry*)>& a_do)
 	{
 		for (const bool first : { false, true }) {
@@ -488,6 +537,8 @@ namespace PAD::Rigid
 							use = it->second.shown[i].get();
 				a_do(use);
 			}
+			for (auto* g : Cut::BonedShapes(root))  // 0.30.4
+				a_do(g);
 		}
 	}
 
@@ -529,7 +580,7 @@ namespace PAD::Rigid
 				pos[i].push_back({ static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z) });
 			tris[i] = src[i]->mesh.tris;
 		}
-		// 0.29.2 (his wish): a shield of glass, stalhrim or bone flies in shards round its middle; any other splits in two as before
+		// 0.29.2: a shield of glass, stalhrim or bone flies in shards round its middle; any other splits in two as before
 		const int  g_ = Grade::OfForm(a_armor, 0);
 		const bool brittle = g_ == Grade::kGlass || g_ == Grade::kStalhrim || g_ == Grade::kBone;
 		const int  pieces = brittle ? 4 + static_cast<int>(a_armor->GetFormID() % 2) : 2;

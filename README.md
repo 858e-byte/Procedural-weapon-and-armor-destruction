@@ -1,27 +1,31 @@
-# Procedural Weapon and Armor Destruction
+# Procedural Weapon and Armor Destruction - ENB Edition
 
-An SKSE plugin for Skyrim Special Edition / Anniversary Edition: armour, shields and weapons that dent, crack and break
-**where the blows land**, on any armour (base game or mods), without preparing the meshes and without Community Shaders.
+This branch holds the **ENB edition** (0.3.0, made from 0.37.0 of the main edition). The main edition, for Community Shaders, is on
+[`main`](https://github.com/858e-byte/Procedural-weapon-and-armor-destruction/tree/main).
 
-- Each blow marks the place it hits, by its kind: a mace or hammer dents metal, a blade cuts a groove or slits cloth and
-  leather, an arrow punches a hole. Past a few blows on the same place, a piece of the plate comes off and falls.
-- Separate parts (pauldrons, tassets, arm and leg plates) come off whole when something stays under them.
-- Shields break where they parry; weapons get nicked, a blade bends, then snaps.
-- Spells act by element and material: fire melts metal and burns cloth, frost cracks, lightning runs through steel, acid and
-  poison corrode; spells from other mods are recognised. Bone, scales and chitin crack instead of denting.
-- Each copy of an item has its own wear; loot stays damaged; worn things are worth less. The armour rating goes down with the wear.
-- Repair at the armour table or the forge with the armour's own material, in the field, or by a blacksmith.
-- In-game menu with SKSE Menu Framework (status, test buttons, every setting, profiles).
+Armour, shields and weapons dent, crack and break where the blows land, on any armour, without a patch. The main edition draws its
+scratches, rust, blood and scorching through Community Shaders, which turns itself off under ENB. This edition draws them, with the
+same code (`plugin/shaders/PAD/Wear.hlsli`), into **copies of the textures the gear already uses**; the game and ENB then draw the gear
+as usual. Nothing is added to the game's or to ENB's shaders.
 
-**Status: in development, not released.** Built with CommonLibSSE-NG and xmake (`plugin\build.cmd`), packed by
-`plugin\pack.ps1`.
+**Install this edition or the main one, never both.** If both are there, this one does nothing and says so.
+
+**Status: beta, not released.** The marks, the holes and the falling pieces were seen in game under ENB 0.505 with an earlier build
+(0.1.0). This version has only been checked out of the game.
+
+## What differs from the main edition
+- `plugin/src/MarkCore.h`, `plugin/src/Render.cpp`, `plugin/shaders/PAD/Merge.hlsl`: the marks drawn into the copies.
+- `plugin/src/ShaderHook.cpp`: touches no shader any more.
+- `[ENB]` in the INI and the menu: size of the copies, video memory.
 
 ## Requirements
-SKSE, Address Library for SKSE Plugins. Recommended: Core Impact Framework (tells the mod about each blow; without it, blows are
-read from the game). Optional: SKSE Menu Framework (in-game menu), Community Shaders (extra fine marks).
+SKSE, Address Library for SKSE Plugins. Recommended: Core Impact Framework, SKSE Menu Framework. Optional: Open Animation Replacer
+(the gestures of the repair kit).
+
+## Building
+See [BUILD.md](BUILD.md).
 
 ## Licence
-GPL-3.0-or-later (`plugin\LICENSE.txt`), as required by CommonLibSSE-NG. Credits and the notices of what it is built with:
-`plugin\THIRD_PARTY.txt`.
+GPL-3.0-or-later (`plugin/LICENSE.txt`). Credits and notices: `plugin/THIRD_PARTY.txt`.
 
 Author: nozarashi001

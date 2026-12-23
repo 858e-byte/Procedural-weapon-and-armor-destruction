@@ -9,6 +9,7 @@
 #include "Copies.h"
 #include "Cut.h"
 #include "Grade.h"
+#include "React.h"
 #include "Rigid.h"
 #include "Settings.h"
 #include "Text.h"
@@ -66,8 +67,8 @@ namespace PAD::Weapons
 						}
 				}
 			}
-			// 0.23.0 (his test: a worn weapon put in a chest or dropped came back as new): the game dropped its number on the way. A worn copy of
-			// the same weapon he no longer carries is that one
+			// 0.23.0: the game dropped its number on the way. A worn copy of
+			// the same weapon one no longer carries is that one
 			if (Settings::Get().perCopy && a_actor->IsPlayerRef())
 				if (auto* list = Copies::Worn(a_actor, a_w, a_left))
 					for (auto it = g_state.begin(); it != g_state.end(); ++it) {
@@ -247,7 +248,7 @@ namespace PAD::Weapons
 			const float before = st.wear;
 			st.wear = (std::min)(s.weaponBreak ? 100.0f : 95.0f, st.wear + a_amount);
 			const bool bow = IsBow(a_w);
-			// 0.20.1 (his wish: one hardly sees that a weapon wears): a word at 30 and at 85 too
+			// 0.20.1: a word at 30 and at 85 too
 			if (before < 30.0f && st.wear >= 30.0f)
 				Tell(a_actor, bow ? "BowTired" : "WeaponTired", bow ? "'s string is wearing thin" : " shows its first damage", a_w);
 			if (before < 85.0f && st.wear >= 85.0f && st.wear < 100.0f && s.weaponBreak)
@@ -269,6 +270,7 @@ namespace PAD::Weapons
 						h.Play();
 					}
 				}
+				React::OnSnapped(a_actor, a_w);
 				logger::info("weapon: {} of {} has snapped", a_w->GetName(), a_actor->GetDisplayFullName());
 			}
 			// the look changes every 4 of wear only (6 up to the 0.20.0)
@@ -394,7 +396,7 @@ namespace PAD::Weapons
 		const auto& s = Settings::Get();
 		if (!s.weaponWear || !(s.weaponSpells || s.weaponLook || s.weaponBlood))
 			return;
-		// 0.27.1 (his test of the 0.26.0: the blood seen only after a reload, and gone once the weapon was put away and taken again): the copy in hand
+		// 0.27.1: the copy in hand
 		// often had no number yet, or had lost it, and was not matched to its state. What is in each hand now is asked to At, which finds its state
 		// as the wear does
 		std::set<RE::FormID> who;
@@ -420,12 +422,12 @@ namespace PAD::Weapons
 				if (!spells && !look && !blood)
 					continue;
 				Render::WearData d{};
-				// the shader's own wear: scuffs, then a flaking finish (Wear.hlsli). 0.27.1 (his test: nothing seen on staves, halberds, javelins at 36):
+				// the shader's own wear: scuffs, then a flaking finish (Wear.hlsli). 0.27.1:
 				// the flaking begins at 0.30 and was 2 % of itself there; a weapon is seen close and small, it shows its wear sooner
 				d[0] = look ? std::clamp(0.25f + 1.1f * st.wear / 100.0f, 0.001f, 1.0f) : 0.001f;
 				d[2] = static_cast<float>(w->GetFormID() % 997) * 0.731f;
 				{
-					// 0.29.0 (his wish: dragon bone weapons are not steel): its finer matter, the class stays metal
+					// 0.29.0: its finer matter, the class stays metal
 					static std::unordered_map<RE::FormID, int> known;
 					auto [g_, fresh] = known.try_emplace(w->GetFormID(), 0);
 					if (fresh) {
@@ -630,9 +632,9 @@ namespace PAD::Weapons
 						continue;
 					const bool hand = id ? left : InLeft(actor, w);
 					Show(actor, w, it->second, hand);
-					// 0.17.1 (plan 2, point 19; his wish: "once broken it becomes unusable, like Wuuthrad"): it leaves the hand and
+					// 0.17.1: it leaves the hand and
 					// cannot be taken up again until a forge mends it (OnEquip)
-					// 0.20.1 (his test: draugr that no longer attack): the player's only. An NPC took it up again at once, we took it away again,
+					// 0.20.1: the player's only. An NPC took it up again at once, we took it away again,
 					// every second, and it did nothing else. NPCs go on striking with what is left of it, weaker
 					if (auto& st = it->second; st.broken && actor->IsPlayerRef() && s.weaponWear && s.snappedUnusable && NowMs() - st.snapMs > 1500)
 						if (auto eq = RE::ActorEquipManager::GetSingleton()) {
@@ -648,16 +650,16 @@ namespace PAD::Weapons
 		Publish();
 	}
 
-	std::set<RE::FormID> Mendable()
+	std::map<RE::FormID, std::set<std::uint64_t>> Mendable()
 	{
-		std::set<RE::FormID> out;
+		std::map<RE::FormID, std::set<std::uint64_t>> out;
 		for (auto& [key, st] : g_state)
 			if (std::get<0>(key) == 0x14 && (st.wear >= 1.0f || st.broken || st.heat + st.eaten + st.arc >= 0.5f || st.blood >= 0.02f))
-				out.insert(std::get<1>(key));
+				out[std::get<1>(key)].insert(std::get<2>(key));
 		return out;
 	}
 
-	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only, const std::set<RE::FormID>* a_skip)
+	int RepairAtBench(bool a_forge, RE::TESObjectWEAP* a_only, const std::set<RE::FormID>* a_skip, std::uint64_t a_copy)
 	{
 		const auto& s = Settings::Get();
 		auto        player = RE::PlayerCharacter::GetSingleton();
@@ -671,6 +673,8 @@ namespace PAD::Weapons
 			const bool mine = owner == player;
 			if (a_only && (!mine || w != a_only || mended))
 				continue;
+			if (a_only && a_copy && id != a_copy)
+				continue;  // 0.30.1: another copy than the line chosen
 			if (a_skip && mine && w && a_skip->contains(w->GetFormID()))
 				continue;  // 0.27.4: shown in the improve menu: Improve mends it
 			if (!owner || !w || (st.wear < 1.0f && st.heat + st.eaten + st.arc < 0.5f && st.blood < 0.02f) ||
@@ -708,6 +712,53 @@ namespace PAD::Weapons
 		return mended;
 	}
 
+	namespace
+	{
+		bool Has(RE::Actor* a_who, RE::TESObjectWEAP* a_w, std::uint64_t a_copy) { return a_copy ? Copies::Has(a_who, a_w, a_copy) : Wear::CountOfItem(a_who, a_w) > 0; }
+	}
+
+	void List(std::vector<KitCore::Item>& o_items)
+	{
+		const auto& s = Settings::Get();
+		auto        player = RE::PlayerCharacter::GetSingleton();
+		if (!player || !s.weaponWear)
+			return;
+		for (auto& [key, st] : g_state) {
+			auto w = std::get<0>(key) == 0x14 ? RE::TESForm::LookupByID<RE::TESObjectWEAP>(std::get<1>(key)) : nullptr;
+			if (!w || (st.wear < 1.0f && !st.broken && st.heat + st.eaten + st.arc < 0.5f && st.blood < 0.02f) || !Has(player, w, std::get<2>(key)))
+				continue;
+			KitCore::Item i;
+			i.kind = KitCore::Kind::kWeapon;
+			i.gone = i.worst.snapped = st.broken;
+			i.worst.how = st.broken ? 230.0f : 1.0f + st.wear;
+			const auto t = w->GetWeaponType();
+			i.worst.bladed = t == RE::WEAPON_TYPE::kOneHandSword || t == RE::WEAPON_TYPE::kOneHandDagger || t == RE::WEAPON_TYPE::kOneHandAxe || t == RE::WEAPON_TYPE::kTwoHandSword ||
+			                 (t == RE::WEAPON_TYPE::kTwoHandAxe && !w->HasKeywordString("WeapTypeWarhammer"));
+			i.form = std::get<1>(key);
+			i.copy = std::get<2>(key);
+			i.name = w->GetName();
+			i.percent = st.broken ? 100 : std::clamp(static_cast<int>(std::lround(st.wear)), 0, 100);
+			i.units = st.broken ? s.weaponMaterialBroken : st.wear >= 50.0f ? s.weaponMaterialWorn : 0;
+			o_items.push_back(std::move(i));
+		}
+	}
+
+	bool MakeWhole(RE::FormID a_weapon, std::uint64_t a_copy)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		auto w = RE::TESForm::LookupByID<RE::TESObjectWEAP>(a_weapon);
+		auto it = std::ranges::find_if(g_state, [&](const auto& a_p) { return std::get<0>(a_p.first) == 0x14 && std::get<1>(a_p.first) == a_weapon && std::get<2>(a_p.first) == a_copy; });
+		if (!player || !w || it == g_state.end() || !Has(player, w, a_copy))
+			return false;
+		it->second = State{};
+		if (player->Is3DLoaded())
+			for (const bool left : { false, true })
+				if (player->GetEquippedObject(left) == w && (!a_copy || Copies::Of(Copies::Worn(player, w, left)) == a_copy))
+					Show(player, w, it->second, left);
+		Publish();
+		return true;
+	}
+
 	void RepairFree()
 	{
 		for (auto& [key, st] : g_state)
@@ -725,7 +776,7 @@ namespace PAD::Weapons
 	void TestWear()
 	{
 		const auto s_perCopy = []() { return Settings::Get().perCopy; };  // two of the same: each its own
-		// 0.18.0 (his test: "the weapon in my left hand is ignored"): both hands, not the right one only
+		// 0.18.0: both hands, not the right one only
 		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player)
 			return;

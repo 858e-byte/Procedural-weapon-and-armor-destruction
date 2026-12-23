@@ -1,0 +1,3 @@
+SkyPrompt/API.hpp: the public client header of SkyPrompt (Quantumyilmaz, Nexus 148703), MIT, unchanged.
+From https://github.com/QTR-Modding/SkyPromptAPI (include/SkyPrompt/API.hpp, main branch), read on 2026-12-18.
+Header only: SkyPrompt itself is installed by the player and stays optional (without it the functions return their defaults).

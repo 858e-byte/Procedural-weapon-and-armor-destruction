@@ -1,6 +1,6 @@
 r"""Procedural Armor Destruction (plan 2, point 46) - a helmet split in two, by the rule the plugin would use: the plane through
 the head's bone, square to the side the blow came from (left or right), with a ragged edge; the struck half goes, the other
-stays. Pictures of 10 of his helmets with the game's head under them. Only reads.
+stays. Pictures of 10 of the helmets with the game's head under them. Only reads.
   blender -b --factory-startup --python helmet_split.py -- <out.png> [seed] [--hair=<hair nif>]
 --hair (0.17.6, bHelmetHair): the hair under each helmet, as the 0.17.6 showed it: only where the half is gone.
 Since the 0.22.0 all of it shows, tucked under the rest: tools\hair_test\preview.py."""

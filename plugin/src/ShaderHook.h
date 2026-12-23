@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - puts the wear code into Lighting.hlsl while Community Shaders compiles it.
+// Procedural Armor Destruction - whether the marks are drawn (ENB edition: ShaderHook.cpp)
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 

@@ -107,6 +107,21 @@ namespace PAD::Watch
 			g_seconds = 0.0, g_frames = 0, g_lowest = 0, g_mostCut = 0, g_mostWaiting = 0;
 		}
 
+		// ENB 0.1.2: the same outside a fight, once a minute
+		double    g_calmSeconds = 0.0;
+		long long g_calmFrames = 0;
+		void Calm(double a_dt)
+		{
+			if (auto* ui = RE::UI::GetSingleton(); a_dt <= 0.0 || a_dt > 0.5 || !ui || ui->GameIsPaused())
+				return;
+			g_calmSeconds += a_dt;
+			if (++g_calmFrames; g_calmSeconds < 60.0)
+				return;
+			if (Settings::Get().debugLog)
+				logger::info("fps: last {:.0f} s outside a fight: {:.0f} on average", g_calmSeconds, static_cast<double>(g_calmFrames) / g_calmSeconds);
+			g_calmSeconds = 0.0, g_calmFrames = 0;
+		}
+
 		void Frames(Clock::time_point a_now)
 		{
 			auto player = RE::PlayerCharacter::GetSingleton();
@@ -124,6 +139,8 @@ namespace PAD::Watch
 				g_secondFrames = 0;
 				return;
 			}
+			if (!fighting)
+				Calm(dt);
 			if (!fighting || dt <= 0.0 || dt > 0.5)  // a menu, a loading screen: not counted
 				return;
 			g_seconds += dt;

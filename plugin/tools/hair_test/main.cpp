@@ -113,7 +113,7 @@ int main(int argc, char** argv)
 		for (auto& h : hairs) {
 			const bool   smp = h.name.find("(smp)") != std::string::npos;
 			const auto   t1 = std::chrono::steady_clock::now();
-			const Result r = Fit(scene, h.pos, h.tris, smp, p.blend);
+			const Result r = Fit(scene, h.pos, h.tris, smp, p.blend, p.ease);
 			const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
 			// what went through the metal before and after
 			std::size_t before = 0, after = 0, farMoved = 0, nan = 0, grown = 0, locked = 0, free = 0;

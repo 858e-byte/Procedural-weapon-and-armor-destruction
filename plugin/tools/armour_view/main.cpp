@@ -247,7 +247,7 @@ int main(int argc, char** argv)
 			ctx->OMSetDepthStencilState(nullptr, 0);
 		}
 	};
-	// 0.25.0 (his idea): a whole person, every piece of the file. A kind says more: "SKIN" a hand, a foot or a head, drawn as it is; "LEFT" or "RIGHT": of a
+	// 0.25.0: a whole person, every piece of the file. A kind says more: "SKIN" a hand, a foot or a head, drawn as it is; "LEFT" or "RIGHT": of a
 	// pair, only that side is left, the other came off (then the wearer's own forearm or calf is shown there: Cut.cpp ShowLimb)
 	HairFit::Surface worn;   // everything drawn but the naked body, at its height
 	const Lab::Shape* nude = nullptr;
@@ -283,6 +283,17 @@ int main(int argc, char** argv)
 			continue;
 		}
 
+	if (const char* fat = getenv("PAD_FAT"))  // 0.30.1: the lent body bigger than the armour was made for, by so many units (another BodySlide preset)
+		for (auto& s : piece.shapes)
+			if (s.name == "NAKED BODY") {
+				Damage::Mesh m;
+				m.stride = s.stride, m.desc = s.desc, m.raw = s.raw;
+				const auto at = Damage::Positions(m);
+				for (std::size_t v = 0; v < at.size(); ++v) {
+					const D3 q = at[v] + Damage::Detail::Unit(Damage::Detail::Bytes(&s.raw[v * s.stride + m.At(3)])) * std::atof(fat);
+					Rule::WritePosition(&s.raw[v * s.stride], static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z));
+				}
+			}
 	// the plugin's own question
 	Local::Ask       ask;
 	std::vector<int> from;
@@ -383,12 +394,63 @@ int main(int argc, char** argv)
 		for (auto& q : p.src->pos)
 			lo = (std::min)(lo, q.z), hi = (std::max)(hi, q.z);
 	std::fprintf(stderr, "height %.1f to %.1f, %zu hits\n", lo, hi, ask.hits.size());
+	if (getenv("PAD_NOFLAPS"))
+		ask.params.flaps = false;
+	if (getenv("PAD_ISLANDS"))  // 0.33.0: 0: the pieces cut off all round stay, as before
+		ask.params.islands = static_cast<float>(std::atof(getenv("PAD_ISLANDS")));
 	if (getenv("PAD_OPENALL"))  // 0.29.1: a shield, as Rigid.cpp asks it: a hole may open on nothing
 		ask.openAll = true;
 	if (const char* e = getenv("PAD_ENERGY"))  // 0.29.1: stronger blows
 		for (auto& h : ask.hits)
 			h.energy *= static_cast<float>(std::atof(e));
+	// 0.30.3: PAD_CHEST: the front right half of the breastplate gone, as Cut.cpp does in ruins (about the same rule); "old": the lent body was not added
+	// there when the armour has a skin of its own; "new": added but where that skin is
+	const char* chest = getenv("PAD_CHEST");
+	const auto  Chest = [](const D3& m, double top, double more) {
+		const double s = m.x, z = m.z - top, wave = 1.6 * std::sin(m.z * 0.55) + 0.8 * std::sin(m.z * 1.9) - more;
+		return m.y > -1.0 - more && z < -10.0 + more && z > -42.0 - more && s > wave && s < 15.0 + 2.0 * more;
+	};
+	double top = -1e9;
+	for (auto& p : ask.parts)
+		for (auto& q : p.src->pos)
+			top = (std::max)(top, q.z);
+	if (chest)
+		for (auto& p : ask.parts)
+			if (!p.src->skin) {
+				p.removed.assign(p.src->mesh.tris.size(), 0);
+				for (std::size_t t = 0; t < p.removed.size(); ++t) {
+					const auto& T = p.src->mesh.tris[t];
+					p.removed[t] = Chest((p.src->pos[T[0]] + p.src->pos[T[1]] + p.src->pos[T[2]]) * (1.0 / 3), top, 0.0);
+				}
+			}
 	auto answer = Local::Work(ask, Load, {});
+	if (chest && ask.body && std::string_view(chest) == "new") {
+		HairFit::Surface own;
+		for (auto& p : ask.parts)
+			if (p.src->skin) {
+				std::vector<HairFit::V>   at;
+				std::vector<HairFit::Tri> tris;
+				for (auto& q : p.src->pos)
+					at.push_back({ static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z) });
+				for (auto& t : p.src->mesh.tris)
+					tris.push_back({ static_cast<std::uint16_t>(t[0]), static_cast<std::uint16_t>(t[1]), static_cast<std::uint16_t>(t[2]) });
+				own.Add(at, tris);
+			}
+		own.Build();
+		auto over = Local::OverOwnSkin(own, *ask.body);
+		Local::Overlap(over, *ask.body, 4);
+		answer.show.resize(ask.body->tris.size(), 0);
+		std::size_t in = 0, added = 0;
+		for (std::size_t t = 0; t < ask.body->tris.size(); ++t) {
+			const auto& T = ask.body->tris[t];
+			if (!Chest((D3(ask.body->pos[T[0]]) + D3(ask.body->pos[T[1]]) + D3(ask.body->pos[T[2]])) * (1.0 / 3), top, 1.5))
+				continue;
+			++in;
+			if (t >= over.size() || !over[t])
+				answer.show[t] = 1, ++added;
+		}
+		std::fprintf(stderr, "chest: %zu triangles of the body there, %zu not over the armour's own skin\n", in, added);
+	}
 
 		holes += static_cast<int>(answer.holes.size()), lastEnergy = energy;
 	const float wear = weapon ? (std::min)(1.0f, 0.06f * static_cast<float>(count)) : 0.0f;
@@ -428,6 +490,13 @@ int main(int argc, char** argv)
 		if (cls == 0 && (kind == "acid" || kind == "poison"))
 			d[8] = (std::min)(0.8f, 0.10f + 0.01f * energy * static_cast<float>(count));
 		auto tris = m.tris;
+		if (chest && !o.touched && !ask.parts[i].removed.empty()) {
+			std::size_t k = 0;
+			for (std::size_t t = 0; t < tris.size(); ++t)
+				if (!ask.parts[i].removed[t])
+					tris[k++] = tris[t];
+			tris.resize(k);
+		}
 		const auto at = Damage::Positions(m);
 		if (side)
 			std::erase_if(tris, [&](auto& x) { return (at[x[0]].x + at[x[1]].x + at[x[2]].x) * side < 0; });

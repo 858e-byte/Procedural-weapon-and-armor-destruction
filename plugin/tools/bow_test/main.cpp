@@ -1,5 +1,5 @@
 ﻿// Procedural Armor Destruction 0.16.3 - the plugin's string rule (src\Bow.h) against the Python one (tools\bow_check.py), on the
-// shapes of his bows that bow_check.py --dump wrote. Usage: bow_test <dump.bin>. "ALL OK" when every triangle has the same answer.
+// shapes of the bows that bow_check.py --dump wrote. Usage: bow_test <dump.bin>. "ALL OK" when every triangle has the same answer.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
 #include <array>

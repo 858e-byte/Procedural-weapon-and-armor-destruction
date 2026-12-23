@@ -3,6 +3,7 @@
 /*
 !/.gitignore
 !/README.md
+!/BUILD.md
 
 !/plugin/
 /plugin/*
@@ -10,6 +11,7 @@
 !/plugin/shaders/
 !/plugin/tools/
 !/plugin/data/
+!/plugin/kit/
 !/plugin/xmake.lua
 !/plugin/build.cmd
 !/plugin/pack.ps1
@@ -22,6 +24,8 @@
 /extern/*
 !/extern/SKSEMenuFramework/
 !/extern/CoreImpactFramework/
+!/extern/SkyPromptAPI/
+!/extern/ArmourZonesAPI/
 
 # working scripts with paths of his own computer
 /plugin/tools/doc_check.py

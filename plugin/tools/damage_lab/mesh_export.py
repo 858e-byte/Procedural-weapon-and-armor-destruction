@@ -53,11 +53,20 @@ def s_bytes(t):
     return struct.pack('<I', len(b)) + b
 
 
-def pack_rigid(s):
+def drawn_scale(s):
+    """0.30.3: the size its nodes give a rigid shape in the game (as Rigid.cpp: State::scale)"""
+    k, p = s.transform.scale, s.parent
+    while p is not None and hasattr(p, 'transform'):
+        k *= p.transform.scale
+        p = getattr(p, 'parent', None)
+    return k if k > 1e-4 and not 0.8 <= k <= 1.25 else 1.0
+
+
+def pack_rigid(s, scale=1.0):
     """a rigid shape's vertices in the engine's layout (position, bitangent x, uv, normal, bitangent y, tangent, bitangent z)"""
     import numpy as np
     n = len(s.verts)
-    v, uv, nr = np.array(s.verts, '<f4').reshape(-1, 3), np.array(s.uvs, '<f2').reshape(-1, 2), np.array(s.normals, float).reshape(-1, 3)
+    v, uv, nr = np.ascontiguousarray((np.array(s.verts, float).reshape(-1, 3) * scale).astype('<f4')), np.array(s.uvs, '<f2').reshape(-1, 2), np.array(s.normals, float).reshape(-1, 3)
     if os.environ.get('PAD_STAND'):  # 0.29.0: a shield lying flat, its face down (-z), stood up facing the eye (+y) for armour_view
         v = np.ascontiguousarray(np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).astype('<f4'))
         nr = np.stack([nr[:, 0], -nr[:, 2], nr[:, 1]], 1)
@@ -90,7 +99,7 @@ def export(out, items, drop=()):  # drop: the skin partitions the game switches 
                 else:
                     if any(k in s.name.lower() for k in ('blood', 'lighting', 'scb', 'scabbard', 'sheath')):
                         continue
-                    vsize, desc, raw = pack_rigid(s)
+                    vsize, desc, raw = pack_rigid(s, 1.0 if os.environ.get('PAD_RAWSIZE') else drawn_scale(s))
                 t = s.textures or {}
                 try:
                     st = int(s.shader.properties.Shader_Type)

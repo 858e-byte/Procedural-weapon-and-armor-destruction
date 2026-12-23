@@ -101,8 +101,8 @@ namespace PAD::Menu
 			const auto view = Wear::PlayerView();
 			Silhouette(view);
 			if (Copies::SimpleFound())  // 0.20.0
-				UI::TextDisabled("%s", Copies::SimpleRules() ? Text::GetOr("MenuSimpleOn", "Simple Degradation is on: your armour rating and weapon damage are left to it").c_str() :
-																Text::GetOr("MenuSimpleOff", "Simple Degradation is off, or told to share: this mod lowers your armour rating and weapon damage").c_str());
+				UI::TextDisabled("%s: %s", Copies::RulerName(), Copies::SimpleRules() ? Text::GetOr("MenuSimpleOn", "it is on: your armour rating and weapon damage are left to it").c_str() :
+																Text::GetOr("MenuSimpleOff", "it is off, or told to share: this mod lowers your armour rating and weapon damage").c_str());
 			UI::SeparatorText(Text::Get("MenuYourArmour").c_str());
 			if (view.empty())
 				UI::TextDisabled("%s", Text::Get("MenuNothingWorn").c_str());
@@ -156,7 +156,7 @@ namespace PAD::Menu
 					RE::SendHUDMessage::ShowHUDMessage(p.empty() ? "Procedural Armor Destruction: diagnostic report could not be written" :
 					                                               "Procedural Armor Destruction: diagnostic report written next to the log");
 				});
-			Help(Text::GetOr("MenuDiagnosticHelp", "Writes ProceduralArmorDestruction_diagnostic.txt next to the log, to join to a bug report").c_str());
+			Help(Text::GetOr("MenuDiagnosticHelp", "Writes ProceduralArmorDestructionENB_diagnostic.txt next to the log, to join to a bug report").c_str());
 			if (UI::Button(Text::GetOr("MenuFieldRepair", "Patch up in the field").c_str()))
 				SKSE::GetTaskInterface()->AddTask([]() { Wear::FieldRepair(); });
 			Help(Text::GetOr("MenuFieldRepairHelp", "Half the material: a destroyed piece becomes damaged (wearable), a damaged one 25. Parts that came off need a forge").c_str());
@@ -216,10 +216,27 @@ namespace PAD::Menu
 			switch (e.type) {
 			case Settings::Type::kBool:
 				if (UI::Checkbox(label.c_str(), static_cast<bool*>(e.ptr)))  // 0.9.5: a box ticked is kept at once
-					g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+					g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestructionENB.ini") :
 					                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
 				break;
 			case Settings::Type::kInt:
+				if (const bool under = std::string_view(e.key) == "iBodyUnder"; under || std::string_view(e.key) == "iBodyBounce") {  // 0.32.7: a choice by name, kept at once
+					auto&                          v = *static_cast<int*>(e.ptr);
+					const std::vector<std::string> names = under ?
+					                                           std::vector{ Text::GetOr("MenuBody1", "1 - where a part is gone"), Text::GetOr("MenuBody2", "2 - the whole body") } :
+					                                           std::vector{ Text::GetOr("MenuBounce1", "1 - as the armour is"), Text::GetOr("MenuBounce2", "2 - free everywhere"), Text::GetOr("MenuBounce3", "3 - plate by plate") };
+					const int                      count = static_cast<int>(names.size());
+					if (UI::BeginCombo(label.c_str(), names[v >= 1 && v <= count ? v - 1 : 0].c_str())) {
+						for (int i = 1; i <= count; ++i)
+							if (UI::Selectable(names[i - 1].c_str(), v == i) && v != i) {
+								v = i;
+								g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestructionENB.ini") :
+								                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
+							}
+						UI::EndCombo();
+					}
+					break;
+				}
 				UI::SliderInt(label.c_str(), static_cast<int*>(e.ptr), static_cast<int>(e.min), static_cast<int>(e.max));
 				break;
 			case Settings::Type::kKey:
@@ -237,7 +254,7 @@ namespace PAD::Menu
 		{
 			UI::Separator();
 			if (UI::Button(Text::GetOr("MenuSave", "Save to the INI").c_str()))
-				g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+				g_saveNote = s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestructionENB.ini") :
 				                        Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)");
 			Help(Text::GetOr("MenuSaveHelp", "Boxes are saved as you tick them; sliders last until the game is closed unless saved here").c_str());
 			UI::SameLine();
@@ -253,8 +270,8 @@ namespace PAD::Menu
 				UI::TextDisabled("%s", g_saveNote.c_str());
 		}
 
-		// 0.27.1 (his test: "Who wears armour down" not found; "a menu of its own for this kind of thing would be better, everything in Settings gets
-		// hard to find"): one page per subject instead of one long page; the settings asked for most, on the first one
+		// 0.27.1
+		// one page per subject instead of one long page; the settings asked for most, on the first one
 		struct Page
 		{
 			const char*                                   name;   // SKSE Menu Framework's, and the key of its French title
@@ -265,12 +282,12 @@ namespace PAD::Menu
 			static const std::vector<Page> pages{
 				{ "Settings: armour", { { "Pieces", "Pieces (helmet, cuirass, gauntlets, boots)" }, { "Break", "Parts (pauldrons, tassets, arm and leg plates)" },
 										{ "Protection", "Protection" }, { "Enchanted", "Enchanted armour" }, { "Legendary", "Legendary pieces" } } },
-				{ "Settings: look of the damage", { { "Local", "Damage where the blow lands" }, { "Dents", "Dents (no Community Shaders needed)" }, { "Tears", "Tears (cloth, leather)" },
-													{ "Chips", "Chips (visor bands, horns, trims)" }, { "Feel", "Hanging parts, sounds, sparks" }, { "Marks", "Fine marks (Community Shaders only)" } } },
+				{ "Settings: look of the damage", { { "Local", "Damage where the blow lands" }, { "Dents", "Dents" }, { "Tears", "Tears (cloth, leather)" },
+													{ "Chips", "Chips (visor bands, horns, trims)" }, { "Feel", "Hanging parts, sounds, sparks" }, { "Marks", "Fine marks" }, { "ENB", "Marks: textures and video memory" } } },
 				{ "Settings: weapons", { { "WeaponWear", "Weapons wear down and snap" }, { "Weapons", "Weapons" } } },
 				{ "Settings: spells", { { "Magic", "Spells: fire, frost, lightning, acid, stone" } } },
 				{ "Settings: repair and wear", { { "Repair", "Repair" }, { "Wear", "Blows" } } },
-				{ "Settings: general", { { "General", "General" } } },
+				{ "Settings: general", { { "General", "General" }, { "React", "Reactions of the people around" } } },
 			};
 			return pages;
 		}
@@ -310,12 +327,12 @@ namespace PAD::Menu
 				if (picked && pick != s.language) {
 					s.language = pick;
 					Text::Load(s.language);
-					g_saveNote = (s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestruction.ini") :
+					g_saveNote = (s.Save() ? Text::GetOr("MenuSaved", "Saved to ProceduralArmorDestructionENB.ini") :
 					                         Text::GetOr("MenuSaveFailed", "Could not write the INI (read-only?)")) +
 					             " - " + Text::GetOr("MenuLanguageNext", "the menu's page names change at the next start");
 				}
 			}
-			Help(Text::GetOr("MenuLanguageHelp", "Which ProceduralArmorDestruction_<LANGUAGE>.ini the texts come from. Choose one if your game stays in English with a translation patch. A text missing from the file stays in English").c_str());
+			Help(Text::GetOr("MenuLanguageHelp", "Which ProceduralArmorDestructionENB_<LANGUAGE>.ini the texts come from. Choose one if your game stays in English with a translation patch. A text missing from the file stays in English").c_str());
 			UI::Separator();
 		}
 
@@ -372,7 +389,7 @@ namespace PAD::Menu
 			logger::info("menu: SKSE Menu Framework not installed - settings in the INI only");
 			return;
 		}
-		SKSEMenuFramework::SetSection("Procedural Armor Destruction");
+		SKSEMenuFramework::SetSection("Procedural Armor Destruction ENB");
 		static std::string status = Text::GetOr("MenuPageStatus", "Status");  // 0.29.4: translated too (kept: the menu may keep the pointer)
 		std::ranges::replace(status, '/', '-');
 		SKSEMenuFramework::AddSectionItem(status.c_str(), RenderStatus);

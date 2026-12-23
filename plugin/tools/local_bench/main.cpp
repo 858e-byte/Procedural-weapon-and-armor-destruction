@@ -1,5 +1,5 @@
-// Procedural Armor Destruction - how long the local damage of one piece takes as its blows add up (0.27.9, his log of the
-// 0.27.7: the Wind Ruler cuirass, 1 to 1.5 s a blow past 60 blows). Each blow is worked out as the game does: all the blows
+// Procedural Armor Destruction - how long the local damage of one piece takes as its blows add up (0.27.9)
+// Each blow is worked out as the game does: all the blows
 // so far, the memory kept from the last time, the newest blow fresh. Usage: local_bench <in.padm> [blows] [piece]
 // SPDX-License-Identifier: GPL-3.0-or-later
 #define PAD_LOCAL_PROFILE
@@ -85,7 +85,7 @@ int main(int argc, char** argv)
 		for (auto& part : ask.parts)
 			tris += part.src->mesh.tris.size();
 		std::printf("piece %d: %zu part(s), %zu triangles%s\n", piece, ask.parts.size(), tris, ask.body ? ", with the body" : "");
-		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.40f, ask.params.chunkScale = 1.5f;  // his settings of the 0.27.7
+		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.40f, ask.params.chunkScale = 1.5f;  // the settings of the 0.27.7
 		ask.params.maxNew = 16000;
 		ask.memory = std::make_shared<Local::Memory>();
 		std::mt19937 rng(5);

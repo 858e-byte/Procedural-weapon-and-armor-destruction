@@ -1,4 +1,4 @@
-r"""Procedural Armor Destruction - step 5: lists first-person meshes (1stperson*.nif) of his mods and of the base game copy,
+r"""Procedural Armor Destruction - step 5: lists first-person meshes (1stperson*.nif) of the mods and of the base game copy,
 each with its third-person counterpart when found. Files only read.
 Usage: py firstperson_list.py <mods folder> <vanilla meshes folder> <out.jsonl>"""
 import json

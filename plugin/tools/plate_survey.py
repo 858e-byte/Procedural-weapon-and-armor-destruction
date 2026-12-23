@@ -8,7 +8,7 @@ import os
 import sys
 import time
 
-ADD = r'H:\sbx\CLAUDE\MODS-STUDY\family-scene-framework\studio\_profile\scripts\addons\io_scene_nifly'
+ADD = r'C:\skyrim-dev\other-project\studio\_profile\scripts\addons\io_scene_nifly'
 sys.path.insert(0, ADD)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pyn import pynifly as pn  # noqa: E402

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 nozarashi001
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// His rule (12/12): the whole hair shows, on both sides; what the helmet still covers is tucked under it. So, in the space of the head's bone:
+// The rule (12/12): the whole hair shows, on both sides; what the helmet still covers is tucked under it. So, in the space of the head's bone:
 //   1. a ray from the middle of the skull through each vertex: the shell it meets is how far that vertex may go;
 //   2. next to the shell (its rim, the broken edge, a hole) that limit opens little by little, so the hair leaves it without a step;
 //   3. hair past its limit is pressed under it, its layers kept in order, never into the skull;
@@ -99,6 +99,15 @@ namespace PAD::HairFit
 			return back;
 		}
 
+		// 0.30.8: whether a face hides a_o from someone out there along a_d, looking back at it: one whose front looks the same way (the game does not
+		// draw the back of a face)
+		bool Hides(const V& a_o, const V& a_d, float a_most) const
+		{
+			bool hit = false;
+			Visit(a_o, a_d, 0.0f, a_most, [&](const T& t, float) { return hit = hit || t.e1.Cross(t.e2).Dot(a_d) > 0.0f; });
+			return hit;
+		}
+
 	private:
 		struct T
 		{
@@ -177,7 +186,13 @@ namespace PAD::HairFit
 					const V     r = s.Cross(t.e1);
 					const float v = a_d.Dot(r) / det, d = t.e2.Dot(r) / det;
 					if (u >= -1e-5f && v >= -1e-5f && u + v <= 1.00001f && d >= a_from && d <= a_to)
-						a_met(t, d);
+					{
+						if constexpr (std::is_same_v<decltype(a_met(t, d)), bool>) {  // true: enough
+							if (a_met(t, d))
+								return;
+						} else
+							a_met(t, d);
+					}
 				}
 			}
 		}
@@ -239,6 +254,7 @@ namespace PAD::HairFit
 		float reach = 9.0f;    // past this distance from the shell, the hair is left as it was made
 		float layer = 0.6f;    // the thickness its pressed layers share
 		float blend = 3.0f;    // physics come back over this distance from what is covered
+		float ease = 1.0f;     // 0.32.0: along the hair, two neighbours go in by amounts that differ by at most this x the way between them (0: off)
 	};
 
 	// the head and what is left of the helmet, in the space of the head's bone
@@ -313,6 +329,66 @@ namespace PAD::HairFit
 			const float at = room > 1e-3f ? from + room * (1.0f - std::exp(-(l - from) / room)) : from;
 			const float s = away / _p.reach, hold = 1.0f - s * s * (3.0f - 2.0f * s);  // less and less, away from the shell
 			return o + d * (l + ((std::min)(at, l) - l) * hold);
+		}
+
+		// 0.32.0: a strand pressed deep under the metal
+		// next to one left free made a step, its edges drawn out. How far each vertex went in along its own ray is bounded by its neighbours':
+		// at most a_slope x the way between them (a cone over the hair). Only further in, never into the skull: nothing comes through the metal
+		// that did not before (a ray with metal on it only gets shorter)
+		void Ease(const std::vector<V>& a_pos, const std::vector<Tri>& a_tris, std::vector<V>& io_fit, float a_slope) const
+		{
+			const std::size_t n = a_pos.size();
+			if (a_slope <= 0.0f || io_fit.size() != n || _shell.Empty())
+				return;
+			std::vector<V>     from(n), dir(n);
+			std::vector<float> len(n, 0.0f), in(n, 0.0f), least(n, 0.0f);
+			std::vector<std::uint8_t> ok(n, 0);
+			bool any = false;
+			for (std::size_t v = 0; v < n; ++v) {
+				if (!a_pos[v].Finite() || !io_fit[v].Finite())
+					continue;
+				len[v] = Ray(a_pos[v], from[v], dir[v]);
+				if (len[v] <= kAxis)
+					continue;
+				ok[v] = 1;
+				in[v] = (std::min)((io_fit[v] - from[v]).Dot(dir[v]) - len[v], 0.0f);
+				const float skin = _head.Farthest(from[v], dir[v]);
+				least[v] = (skin > 0.0f && len[v] >= skin ? skin + 0.05f : 0.5f) - len[v];  // the most it may go in
+				any = any || in[v] < -1e-3f;
+			}
+			if (!any)
+				return;
+			// neighbours by the triangles
+			std::vector<std::vector<std::uint32_t>> next(n);
+			for (const auto& t : a_tris)
+				for (int e = 0; e < 3; ++e) {
+					const std::uint32_t a = t[e], b = t[(e + 1) % 3];
+					if (a < n && b < n && a != b && ok[a] && ok[b])
+						next[a].push_back(b), next[b].push_back(a);
+				}
+			using E = std::pair<float, std::uint32_t>;
+			std::priority_queue<E, std::vector<E>, std::greater<>> q;
+			for (std::size_t v = 0; v < n; ++v)
+				if (ok[v] && in[v] < -1e-3f)
+					q.push({ in[v], static_cast<std::uint32_t>(v) });
+			std::vector<std::uint8_t> changed(n, 0);
+			while (!q.empty()) {
+				const auto [d, u] = q.top();
+				q.pop();
+				if (d > in[u] + 1e-6f)
+					continue;
+				for (const auto w : next[u]) {
+					const float want = (std::max)(in[u] + a_slope * (a_pos[u] - a_pos[w]).Len(), least[w]);
+					if (want < in[w] - 1e-4f) {
+						in[w] = want;
+						changed[w] = 1;
+						q.push({ want, w });
+					}
+				}
+			}
+			for (std::size_t v = 0; v < n; ++v)
+				if (changed[v])
+					io_fit[v] = from[v] + dir[v] * (len[v] + in[v]);
 		}
 
 	private:
@@ -449,7 +525,7 @@ namespace PAD::HairFit
 		return keep;
 	}
 
-	inline Result Fit(const Scene& a_s, const std::vector<V>& a_pos, const std::vector<Tri>& a_tris, bool a_physics, float a_blend)
+	inline Result Fit(const Scene& a_s, const std::vector<V>& a_pos, const std::vector<Tri>& a_tris, bool a_physics, float a_blend, float a_ease = 1.0f)
 	{
 		Result r;
 		r.pos = a_pos;
@@ -462,6 +538,11 @@ namespace PAD::HairFit
 			r.pos[v] = a_s.Fit(a_pos[v], c);
 			covered[v] = c ? 1 : 0;
 			r.covered += c ? 1 : 0;
+		}
+		a_s.Ease(a_pos, a_tris, r.pos, a_ease);  // 0.32.0
+		for (std::size_t v = 0; v < a_pos.size(); ++v) {
+			if (!a_pos[v].Finite())
+				continue;
 			out[v] = a_s.Outside(r.pos[v]) ? 1 : 0;
 			if (const float way = (r.pos[v] - a_pos[v]).Len(); way > 1e-4f) {
 				++r.moved;
@@ -502,7 +583,7 @@ namespace PAD::HairFit
 		return hide;
 	}
 
-	// 0.23.0 (his capture: the gums seen in the middle of a helmet): the mouth, the eyes, the brows: what the metal covers is not drawn at all
+	// 0.23.0: the mouth, the eyes, the brows: what the metal covers is not drawn at all
 	inline std::vector<std::uint8_t> Covered(const Scene& a_s, const std::vector<V>& a_pos, const std::vector<Tri>& a_tris)
 	{
 		std::vector<std::uint8_t> in(a_pos.size(), 0), hide(a_tris.size(), 0);

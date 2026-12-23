@@ -4,6 +4,6 @@
 
 namespace PAD::Diagnostic
 {
-	// writes ProceduralArmorDestruction_diagnostic.txt next to the log; returns its path ("" if it failed). Main thread.
+	// writes ProceduralArmorDestructionENB_diagnostic.txt next to the log; returns its path ("" if it failed). Main thread.
 	std::string Write();
 }

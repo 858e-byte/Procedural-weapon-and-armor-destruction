@@ -105,7 +105,7 @@ int main(int argc, char** argv)
 			std::printf(",\"nothing_to_strike\":1}\n");
 			continue;
 		}
-		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.40f, ask.params.chunkScale = 1.5f;  // his settings of the 0.27.7 (local_bench)
+		ask.params.dentDepth = 4.5f, ask.params.bulge = 2.3f, ask.params.toughness = 0.40f, ask.params.chunkScale = 1.5f;  // the settings of the 0.27.7 (local_bench)
 		ask.params.maxNew = 16000;
 		ask.memory = std::make_shared<Local::Memory>();
 		std::mt19937                     rng(5);

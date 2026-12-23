@@ -1,4 +1,4 @@
-// Procedural Armor Destruction - desk test of src\Element.h on every harmful effect of his plugins (work\spell_survey.py writes
+// Procedural Armor Destruction - desk test of src\Element.h on every harmful effect of the plugins (work\spell_survey.py writes
 // them: plugin, editor id, name, resistance, keywords). Usage: element <spells.tsv> [list]
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../src/Element.h"

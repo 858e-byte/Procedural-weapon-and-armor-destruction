@@ -1,5 +1,5 @@
 // Procedural Armor Destruction - the words shown to the player, in the game's language
-// Data\SKSE\Plugins\ProceduralArmorDestruction_<LANGUAGE>.ini, [Text] (LANGUAGE = the game's sLanguage, e.g. FRENCH);
+// Data\SKSE\Plugins\ProceduralArmorDestructionENB_<LANGUAGE>.ini, [Text] (LANGUAGE = the game's sLanguage, e.g. FRENCH);
 // a missing file or key falls back to the English below. {} = a value filled in, in order.
 // 0.29.4: the language can be chosen in our INI ([General] sLanguage) or the menu, instead of the game's.
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -16,6 +16,43 @@ namespace PAD::Text
 		{
 			static const std::unordered_map<std::string, std::string> t{
 				{ "OwnerPlayer", "Your " },
+				{ "Shredded", "{}{} is torn to shreds!" },  // 0.30.0
+				{ "KitTitle", "Field Repair Kit" },  // 0.36.0: laid on the ground, activated
+				{ "KitDoMend", "Mend a piece" },
+				{ "KitDoMove", "Move it" },
+				{ "KitDoTake", "Take it back" },
+				{ "KitDoLeave", "Leave it" },
+				{ "KitLaid", "The repair kit is laid out: activate it to mend your gear" },
+				{ "KitMoving", "Look where it goes. Activate: put it there. Ready Weapon: leave it where it was" },
+				{ "KitPlacing", "Look where it goes. Activate: put it there. Ready Weapon: back in your bag" },  // 0.36.2
+				{ "KitTaken", "You take the repair kit back" },
+				{ "KitOld", "The repair kit is now a thing to lay on the ground: use it or drop it (Misc)" },
+				{ "KitWhat", "What do you want to mend?" },  // 0.37.0: the piece is chosen
+				{ "KitKind0", "Armour" },
+				{ "KitKind1", "Clothes" },
+				{ "KitKind2", "Weapons" },
+				{ "KitWear", "{}, {}%" },
+				{ "KitWorn", "worn" },
+				{ "KitDamaged", "damaged" },
+				{ "KitGone", "destroyed" },
+				{ "KitMarks", "marks only" },
+				{ "KitCost", "Cost: {} {} (you carry {})" },
+				{ "KitFree", "Cost: nothing" },
+				{ "KitShort", "You do not have enough" },
+				{ "KitMendIt", "Mend it" },
+				{ "KitMore", "More" },
+				{ "KitBack", "Back" },
+				{ "KitNothing", "Nothing you carry needs mending" },
+				{ "KitCombat", "You cannot mend anything in a fight" },
+				{ "KitNotNow", "You cannot use the repair kit here" },
+				{ "KitNoRoom", "Something is in the way: the repair kit does not fit there" },
+				{ "KitSlope", "The ground is not flat enough there for the repair kit" },  // 0.35.5
+				{ "KitStopped", "You are interrupted: nothing is mended" },
+				{ "ReactSay", "{}: \"{}\"" },
+				{ "SmithAsk", "Can you mend my armour? ({} gold)" },
+				{ "SmithOffer", "Have {} mend your gear ({} gold)" },
+				{ "SmithOfferKey", "{} - press {}" },
+				{ "SmithKeyName", "G" },
 				{ "FieldRepaired", "{} patched up in the field{}" },
 				{ "NameDamaged", "{} (damaged)" },
 				{ "NameDestroyed", "{} (destroyed)" },
@@ -87,7 +124,7 @@ namespace PAD::Text
 			return l;
 		}
 
-		constexpr auto kPrefix = "ProceduralArmorDestruction_";
+		constexpr auto kPrefix = "ProceduralArmorDestructionENB_";
 		constexpr auto kFolder = "Data\\SKSE\\Plugins\\";
 	}
 
@@ -105,7 +142,7 @@ namespace PAD::Text
 	// the language whose file was read last ("" before Load)
 	inline const std::string& Language() { return detail::Loaded(); }
 
-	// 0.29.4: the languages there is a file for (ProceduralArmorDestruction_<LANGUAGE>.ini with a [Text] section, so not
+	// 0.29.4: the languages there is a file for (ProceduralArmorDestructionENB_<LANGUAGE>.ini with a [Text] section, so not
 	// _Materials or _Spells), in capitals
 	inline std::vector<std::string> Languages()
 	{
